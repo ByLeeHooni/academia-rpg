@@ -26,7 +26,7 @@ js/
   state.js          estado, salvamento, versões, migrações, log de atividades, acesso
   ui-ficha.js       ficha: sanfonas, abas, amizade/corações, janela da biblioteca
   ui-campaign.js    campanha: log agrupado, avisos do Mestre
-  pages.js          páginas (ID Cards, campanhas, ameaças, biblioteca, patentes, ficha)
+  pages.js          páginas (ID Cards, campanhas, ameaças, biblioteca, ficha)
   render.js         renderização, animações das barras e rotas
   actions.js        ações dos botões e eventos globais
   background.js     fundo animado

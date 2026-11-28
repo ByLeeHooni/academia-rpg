@@ -15,7 +15,7 @@ Quando alguém altera uma ficha, quem está na mesma sala vê a mudança na hora
 
 ## Como funciona
 
-- Uma tabela `docs (room, key, data)`: cada ficha é uma linha (`char:<id>`), mais `meta` (campanhas, ameaças, biblioteca, patentes), `pend` (avisos do Mestre) e `log`.
+- Uma tabela `docs (room, key, data)`: cada ficha é uma linha (`char:<id>`), mais `meta` (campanhas, ameaças, biblioteca), `pend` (avisos do Mestre) e `log`.
 - Cada alteração envia só o que mudou. As demais pessoas recebem por Realtime e a tela é atualizada, mantendo o cursor de quem está digitando.
 - O log de atividades é **mesclado** entre pessoas; o resto vale a última alteração.
 - Ao entrar numa sala que já tem dados, os dados locais são substituídos pelos da sala (cópia guardada em `acad2_antes_da_sala` no navegador).

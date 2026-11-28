@@ -1,5 +1,5 @@
 /* Estado, persistência, versões, migrações, log de atividades e regras de acesso. */
-let S={chars:[NC("Agente Exemplo")],camps:[{id:uid(),name:"Primeiro Julgamento",date:new Date().toLocaleDateString("pt-BR"),role:"Mestre",n:1}],threats:[],home:[],ranks:[{name:"Estudante",pts:0},{name:"Operador",pts:20}],combat:[],turn:0,rolls:[],versions:[]};
+let S={chars:[NC("Agente Exemplo")],camps:[{id:uid(),name:"Primeiro Julgamento",date:new Date().toLocaleDateString("pt-BR"),role:"Mestre",n:1}],threats:[],home:[],combat:[],turn:0,rolls:[],versions:[]};
 S.chars[0].talent="Detetive";
 try{const r=localStorage.getItem("acad2");if(r)S=Object.assign(S,JSON.parse(r))}catch(e){}
 S.lib=S.lib||{powers:[{name:"Contra-argumento",cat:"Julgamento",cost:"5 Concentração",cd:"1 turno",lvl:1,desc:"Anula uma afirmação falsa durante o julgamento."}],rit:[{name:"Cartucho de bala",cat:"Pista",loc:"Ginásio",rel:"Vítima",desc:"Encontrado perto do corpo. Calibre incompatível com a arma do suspeito."}],inv:[{name:"E-Handbook",cat:"Geral",qty:1,weight:1,desc:"Terminal de estudante da Academia."},{name:"Faca antiga",cat:"Arma",dmg:"1d4",crit:"x2",qty:1,weight:1}]};

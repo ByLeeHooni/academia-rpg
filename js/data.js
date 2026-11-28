@@ -1,6 +1,6 @@
 /* Dados fixos: atributos, ficha padrão, listas editáveis, abas e rótulos. */
 const ATTRS=[["CRI","Criatividade"],["MAN","Manipulação"],["COM","Compostura"],["PER","Percepção"],["INT","Intelecto"],["PRE","Presença"]],SK={"Investigação":3,"Argumentação":1,"Lógica":4,"Atenção":3,"Furtividade":0,"Eletrônicos":4,"Autópsia":4,"Pressão":5};
-const NC=n=>({id:uid(),ts:Date.now(),name:n||"Novo ID Card",origin:"",cls:"",player:"",talent:"",quote:"",avatar:"",date:new Date().toLocaleDateString("pt-BR"),camp:"",pp:0,rank:"",
+const NC=n=>({id:uid(),ts:Date.now(),name:n||"Novo ID Card",origin:"",cls:"",player:"",talent:"",quote:"",avatar:"",date:new Date().toLocaleDateString("pt-BR"),camp:"",
 attrs:ATTRS.map(([n,f])=>({n,f,v:1})),vit:[{n:"HP",c:40,m:40,k:"#ffffff"},{n:"Concentração",c:30,m:30,k:"#8a8a8a"},{n:"Esperança",c:35,m:35,k:"#d0d0d0"}],
 skills:["Investigação","Argumentação","Lógica","Atenção","Furtividade","Eletrônicos","Autópsia","Pressão"].map(n=>({n,a:SK[n]??0,t:0,o:0})),powers:[],inv:[],clues:[],trial:[],desc:"",sec:{}});
 const AC=["#d9b36c","#b08ad9","#7fa6d9","#6fc2b0","#b5c97a","#d98a9a"]; /* cor suave de cada atributo ao passar o mouse */

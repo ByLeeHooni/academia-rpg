@@ -4,7 +4,7 @@ const SY={sb:null,room:(()=>{try{return localStorage.getItem("acad_room")||""}ca
 const cj=v=>JSON.stringify(v,(k,x)=>x&&typeof x==="object"&&!Array.isArray(x)?Object.fromEntries(Object.keys(x).sort().map(y=>[y,x[y]])):x);
 const syUI=(t,ok)=>{const e=$("#sy");if(e){e.textContent=t;e.style.color=ok?"#fff":""}};
 const mergeLog=(a,b)=>{const m=new Map();[...a,...b].forEach(e=>{const k=e.id||e.t0+"|"+e.who+"|"+e.key,o=m.get(k);if(!o||e.t1>o.t1||(e.t1===o.t1&&e.n>o.n))m.set(k,e)});return[...m.values()].sort((x,y)=>x.t0-y.t0).slice(-800)};
-const syDocs=()=>{const d={};S.chars.forEach(c=>d["char:"+c.id]=c);d.meta={camps:S.camps,threats:S.threats,home:S.home,ranks:S.ranks,lib:S.lib,combat:S.combat,turn:S.turn};d.pend=S.pend;d.log=S.log;return d};
+const syDocs=()=>{const d={};S.chars.forEach(c=>d["char:"+c.id]=c);d.meta={camps:S.camps,threats:S.threats,home:S.home,lib:S.lib,combat:S.combat,turn:S.turn};d.pend=S.pend;d.log=S.log;return d};
 function syRender(){const a=document.activeElement,p=a&&a.dataset&&a.dataset.p,s=a&&a.selectionStart,e=a&&a.selectionEnd;render();if(p){const n=document.querySelector(`[data-p="${p}"]`);if(n){n.focus();try{n.setSelectionRange(s,e)}catch(_){}}}}
 function syApply(k,data,del){const a=document.activeElement,p=a&&a.dataset&&a.dataset.p,v=p?a.value:null,num=a&&a.type==="number";
  if(del){delete SY.last[k];if(k.startsWith("char:")){const id=k.slice(5),i=S.chars.findIndex(c=>c.id===id);if(i>=0)S.chars.splice(i,1);delete SN[id]}return}

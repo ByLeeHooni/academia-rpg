@@ -3,15 +3,15 @@ const ACT={
 rolla:e=>{const c=S.chars[e.ci],a=c.attrs[e.i],v=+a.v||0,r=Array.from({length:Math.max(v,2)},()=>Math.ceil(Math.random()*20)),t=v>0?Math.max(...r):Math.min(...r),nm=a.f||a.n;toast(nm,c.name,r,0,t,(v>0?v:2)+"D20",v<=0?"MENOR":t===20?"20 NATURAL":"");lg(+e.ci,"dado","at:"+a.n,`rolou ${nm}: ${t}`,`rolou ${nm}`,t)},
 lf:e=>{lf=e.k;render()},
 hstep:e=>{const c=S.chars[e.ci],b=c.bonds[e.bi];b.hearts=Math.max(0,Math.min(HM,b.hearts+ +e.d));hchk(c,b);pendToasts();render()},
-pok:e=>{const q=S.pend.find(x=>x.id===e.pid);if(!q)return;S.pend=S.pend.filter(x=>x!==q);const c=S.chars.find(x=>x.id===q.cid),b=(c.bonds||[]).find(x=>x.id===q.fid),f=S.chars.find(x=>x.id===q.fid);if(b){b.lv=b.lv||{};b.lv[q.lv]="ok"}lg(S.chars.indexOf(c),"amizade","ok:"+q.lv,`liberou as habilidades de ${q.lv} ♥ (vínculo com ${f.name})`,"liberou habilidades de amizade",q.lv+" ♥");pendToasts();render()},
-pno:e=>{const q=S.pend.find(x=>x.id===e.pid);if(!q)return;S.pend=S.pend.filter(x=>x!==q);const c=S.chars.find(x=>x.id===q.cid),b=(c.bonds||[]).find(x=>x.id===q.fid),f=S.chars.find(x=>x.id===q.fid);if(b){b.lv=b.lv||{};b.lv[q.lv]="no"}lg(S.chars.indexOf(c),"amizade","no:"+q.lv,`recusou as habilidades de ${q.lv} ♥ (vínculo com ${f.name})`,"recusou habilidades de amizade",q.lv+" ♥");pendToasts();render()},
+pok:e=>{const q=S.pend.find(x=>x.id===e.pid);if(!q)return;S.pend=S.pend.filter(x=>x!==q);const c=card(q.cid),b=(c.bonds||[]).find(x=>x.id===q.fid),f=card(q.fid);if(b){b.lv=b.lv||{};b.lv[q.lv]="ok"}lg(S.chars.indexOf(c),"amizade","ok:"+q.lv,`liberou as habilidades de ${q.lv} ♥ (vínculo com ${f.name})`,"liberou habilidades de amizade",q.lv+" ♥");pendToasts();render()},
+pno:e=>{const q=S.pend.find(x=>x.id===e.pid);if(!q)return;S.pend=S.pend.filter(x=>x!==q);const c=card(q.cid),b=(c.bonds||[]).find(x=>x.id===q.fid),f=card(q.fid);if(b){b.lv=b.lv||{};b.lv[q.lv]="no"}lg(S.chars.indexOf(c),"amizade","no:"+q.lv,`recusou as habilidades de ${q.lv} ♥ (vínculo com ${f.name})`,"recusou habilidades de amizade",q.lv+" ♥");pendToasts();render()},
 rel:e=>{const c=S.chars[e.ci],b=c.bonds[e.bi];b.lv=b.lv||{};b.lv[e.lv]="ok";S.pend=S.pend.filter(q=>!(q.cid===c.id&&q.fid===b.id&&+q.lv===+e.lv));pendToasts();render()},
 fxadd:e=>{let a=getP(e.p);if(!a){setP(e.p,[]);a=getP(e.p)}a.push({k:"vit",t:"",v:1,d:""});render()},
 fxdel:e=>{getP(e.p).splice(+e.j,1);render()},
-addbond:e=>{const id=$("#fr")?.value;if(!id)return;const c=S.chars[e.ci],f=S.chars.find(x=>x.id===id);if(!c.camp||!f||f.camp!==c.camp)return;(c.bonds=c.bonds||[]).push({id,hearts:0,claimed:[]});render()},
+addbond:e=>{const id=$("#fr")?.value;if(!id)return;const c=S.chars[e.ci],f=card(id);if(!c.camp||!f||f.camp!==c.camp)return;(c.bonds=c.bonds||[]).push({id,hearts:0,claimed:[]});render()},
 heart:e=>{const c=S.chars[e.ci],b=c.bonds[e.bi],n=+e.n;b.hearts=b.hearts===n?n-1:n;if(b.hearts===n)pulse=`[data-a=heart][data-ci="${e.ci}"][data-bi="${e.bi}"][data-n="${n}"]`;hchk(c,b);pendToasts();render()},
 rmbond:e=>{const b=S.chars[e.ci].bonds;if(isM()||!b[e.bi].hearts){b.splice(e.bi,1);render()}},
-claim:e=>{const c=S.chars[e.ci],b=c.bonds[e.bi],f=S.chars.find(x=>x.id===b.id),r=(f.rewards||[]).find(x=>x.id===e.rid);if(!can(c)||!r)return;b.claimed=b.claimed||[];if((f.rewards||[]).some(x=>+x.hearts===+r.hearts&&b.claimed.includes(x.id))||b.hearts<r.hearts||(b.lv||{})[r.hearts]!=="ok")return;b.claimed.push(r.id);const src="rw:"+f.id+":"+r.id;(c.powers=c.powers||[]).push({id:uid(),name:r.name,cat:"Amizade",desc:`${r.desc||""}\n(Vínculo com ${f.name}, ${r.hearts} ♥)`,src});fxApply(c,src,r.effs);toast(r.name,"Habilidade escolhida"+(fxT(r.effs)?" · "+fxT(r.effs):""),null,0,null,"♥","NOVA");render()},
+claim:e=>{const c=S.chars[e.ci],b=c.bonds[e.bi],f=card(b.id),r=(f.rewards||[]).find(x=>x.id===e.rid);if(!can(c)||!r)return;b.claimed=b.claimed||[];if((f.rewards||[]).some(x=>+x.hearts===+r.hearts&&b.claimed.includes(x.id))||b.hearts<r.hearts||(b.lv||{})[r.hearts]!=="ok")return;b.claimed.push(r.id);const src="rw:"+f.id+":"+r.id;(c.powers=c.powers||[]).push({id:uid(),name:r.name,cat:"Amizade",desc:`${r.desc||""}\n(Vínculo com ${f.name}, ${r.hearts} ♥)`,src});fxApply(c,src,r.effs);toast(r.name,"Habilidade escolhida"+(fxT(r.effs)?" · "+fxT(r.effs):""),null,0,null,"♥","NOVA");render()},
 aed:()=>{aed=!aed;render()},trn:e=>{S.chars[e.ci].skills[e.i].t=+e.v;pulse=`[data-a=trn][data-ci="${e.ci}"][data-i="${e.i}"][data-v="${e.v}"]`;render()},
 lt:e=>{lt=e.k;render()},open:e=>{if(e.k==="ult"&&!isM())return;mod={k:e.k,ci:e.ci,cat:"",q:""};render()},close:()=>{mod=null;render()},mcat:e=>{mod.cat=e.v;render()},
 mtake:e=>{const o=S.lib[mod.k].find(x=>x.id===e.id);if(o&&mod.k==="ult"){if(!isM())return;const c=S.chars[mod.ci];fxRevoke(c,"ult");c.talent=o.name;c.talentDesc=o.desc||"";c.talentId=o.id;fxApply(c,"ult",o.effs);mod=null}else if(o)arr(mod.ci,mod.k).push({...o,id:uid()});render()},
@@ -30,8 +30,8 @@ addpart:e=>{S.camps[e.i].combats[e.k].parts.push({n:"Novo",c:50,ini:0});render()
 rmcmb:e=>{S.camps[e.i].combats.splice(+e.k,1);render()},rmp:e=>{S.camps[e.i].players.splice(+e.j,1);render()},
 addcamp:e=>{const c=S.chars.find(x=>x.id===$("#addc").value);if(c){c.camp=S.camps[e.i].id;render()}},
 rmcamp:e=>{const c=S.chars.find(x=>x.id===e.id);if(c){c.camp="";render()}},
-rt:e=>{tabanim=1;rt=e.k;render()},newc:()=>{if(S.chars.length>=15)return;const c=NC();c.player=S.me||"";S.chars.push(c);location.hash="ficha-"+c.id},
-delc:e=>{if(confirm("Excluir este ID Card?")){S.chars.splice(+e.i,1);render()}},
+rt:e=>{tabanim=1;rt=e.k;render()},
+
 newcamp:()=>{const n=prompt("Nome da campanha:");if(n){S.camps.push({id:uid(),name:n,date:new Date().toLocaleDateString("pt-BR"),role:"Mestre"});render()}},
 add:e=>{fresh=1;arr(e.ci,e.k).push(e.ci==="lib"?{id:uid()}:e.k==="rewards"?{id:uid(),hearts:1}:{});render()},del:e=>{(e.ci!==undefined?arr(e.ci,e.k):S[e.k]).splice(+e.i,1);render()},
 fav:e=>{const o=arr(e.ci,e.k)[e.i];o.fav=!o.fav;render()},
@@ -49,6 +49,6 @@ av:e=>{const f=document.createElement("input");f.type="file";f.accept="image/*";
 document.addEventListener("click",ev=>{const b=ev.target.closest("[data-a]");if(!b)return;if(/^(fav|rollatk)$/.test(b.dataset.a))ev.preventDefault();beep();ACT[b.dataset.a]?.(b.dataset);if(b.dataset.a!=="rt")save()});
 document.addEventListener("input",ev=>{const t=ev.target,p=t.dataset.p;if(!p)return;setP(p,t.type==="number"||t.dataset.num?+t.value:t.value);save()});
 document.addEventListener("change",ev=>{const t=ev.target;if(t.dataset&&t.dataset.fxk){const b=t.dataset.p.replace(/\.k$/,"");setP(b+".t","");setP(b+".d","")}if(t.dataset.r||t.dataset.p?.startsWith("chars")&&t.tagName==="SELECT")render()});
-window.onhashchange=()=>{mod=null;render();scrollTo(0,0);const a=$("#app");a.classList.add("pg");setTimeout(()=>a.classList.remove("pg"),400)};$("#me").value=S.me||"";$("#me").oninput=e=>{S.me=e.target.value;save()};$("#me").onchange=render;$("#role").onchange=()=>{beep(440);render()};
+window.onhashchange=()=>{mod=null;render();scrollTo(0,0);const a=$("#app");a.classList.add("pg");setTimeout(()=>a.classList.remove("pg"),400)};
 $("#snd").onclick=()=>{snd=!snd;$("#snd").textContent=snd?"🔊":"🔇";beep()};
-$("#ver").onclick=()=>{snap();save();const v=S.versions,i=prompt("Versões salvas (digite o número para restaurar):\n"+v.map((x,j)=>`${j+1}) ${x.t}`).join("\n")),o=v[(+i||0)-1];if(o){const keep=S.versions;S=Object.assign(S,JSON.parse(o.d),{versions:keep,log:S.log,pend:S.pend});snapAll();save();render()}};
+

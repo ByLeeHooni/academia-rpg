@@ -7,9 +7,8 @@
 <link rel="stylesheet" href="css/components.css">
 </head><body>
 <header><div class="logo">A.C.A.D.<small>FICHAS</small></div><nav id="nav"></nav>
-<div class="tools"><input id="me" placeholder="Seu nome" title="Identidade temporária do jogador (sem login ainda)" style="width:110px;font-size:12px;padding:3px 6px"><select id="role"><option value="p">Jogador</option><option value="m">Mestre</option></select><button id="snd">🔇</button><button id="ver">Versões</button><input id="room" placeholder="Sala" title="Código da sala (sincronização em tempo real)" style="width:84px;font-size:12px;padding:3px 6px"><span id="sy" style="font-size:11px;color:var(--mu)"></span><span id="sv" style="font-size:11px;color:var(--mu)">salvo</span></div></header>
+<div class="tools"><span id="who"></span><button id="asp" hidden>👁 Ver como jogador</button><button id="snd">🔇</button><span id="sv" style="font-size:11px;color:var(--mu)"></span><button id="out" hidden>Sair</button></div></header>
 <main id="app"></main>
-<script src="js/config.js"></script>
 <script src="js/utils.js"></script>
 <script src="js/data.js"></script>
 <script src="js/state.js"></script>
@@ -19,6 +18,7 @@
 <script src="js/render.js"></script>
 <script src="js/actions.js"></script>
 <script src="js/background.js"></script>
-<script src="js/sync.js"></script>
+<script src="js/bridge.js"></script>
 <script src="js/main.js"></script>
+<script type="module" src="js/firebase/app.js"></script>
 </body></html>

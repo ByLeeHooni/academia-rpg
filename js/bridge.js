@@ -1,0 +1,47 @@
+/* Ponte entre o app (scripts clássicos) e os módulos do Firebase (js/firebase/*.js). */
+window.AC = {
+  uid: "", name: "", email: "", photo: "", gm: false, asPlayer: false, status: "loading", err: "", booted: false,
+  get S() { return S; },
+  render: () => renderKeep(),
+  markSeen: c => { SN[c.id] = snapC(c); },
+  newCard: n => NC(n),
+  libSeed: () => LIB_SEED(),
+  pendToasts: () => pendToasts(),
+  keepTyping(fn) { /* aplica dados remotos sem perder o que a pessoa está digitando */
+    const a = document.activeElement, p = a && a.dataset && a.dataset.p, v = p ? a.value : null, num = a && a.type === "number";
+    fn(); if (p && v !== null) try { setP(p, num ? +v : v); } catch (e) {}
+    renderKeep();
+  },
+  login() {}, logout() {}, persist: async () => {},
+  error(m) { this.err = m; if (this.status === "in") toast("Erro", m, null, 0, null, "!", ""); else renderKeep(); },
+  setUser(u) {
+    if (!u) {
+      Object.assign(this, { uid: "", name: "", email: "", photo: "", gm: false, asPlayer: false, status: "out" });
+      S.chars = []; S.pub = {}; S.pend = []; S.log = []; S.camps = []; S.threats = []; S.lib = { powers: [], rit: [], inv: [], ult: [] };
+      snapAll(); this.setHeader(); renderKeep();
+    } else Object.assign(this, u);
+  },
+  setHeader() {
+    const w = $("#who"), on = this.status === "in";
+    w.innerHTML = on ? `${this.photo ? `<img src="${esc(this.photo)}" alt="" referrerpolicy="no-referrer">` : ""}<span>${esc(this.name)}</span>${this.gm ? `<em>MESTRE</em>` : ""}` : "";
+    w.title = on ? "Clique para copiar seu UID" : "";
+    $("#out").hidden = !on; $("#asp").hidden = !(on && this.gm);
+    $("#asp").textContent = this.asPlayer ? "👁 Voltar ao Mestre" : "👁 Ver como jogador";
+  }
+};
+function renderKeep() {
+  const a = document.activeElement, p = a && a.dataset && a.dataset.p, s = a && a.selectionStart, e = a && a.selectionEnd;
+  render();
+  if (p) { const n = document.querySelector(`[data-p="${p}"]`); if (n) { n.focus(); try { n.setSelectionRange(s, e); } catch (_) {} } }
+}
+function gateHtml() {
+  const s = AC.status, box = t => `<div class="gate"><div class="card pad">${t}</div></div>`;
+  if (s === "loading") return box(`<h2>Carregando…</h2><p class="mu">Conectando ao Firebase.</p>`);
+  if (s === "setup") return box(`<h2>Configure o Firebase</h2><p>Abra <code>js/firebase/config.js</code>, cole as chaves do seu projeto e publique de novo. O passo a passo está em <code>docs/FIREBASE.md</code>.</p>`);
+  return box(`<h2>Entrar</h2><p class="mu">Use sua conta Google para acessar suas fichas.</p><button class="btn" data-a="login">Entrar com Google</button>${AC.err ? `<p class="err">${esc(AC.err)}</p>` : ""}`);
+}
+$("#out").onclick = () => AC.logout();
+$("#asp").onclick = () => { AC.asPlayer = !AC.asPlayer; AC.setHeader(); renderKeep(); };
+$("#who").onclick = () => { if (AC.uid) { try { navigator.clipboard.writeText(AC.uid); } catch (e) {} toast("UID copiado", AC.uid, null, 0, null, "ID", ""); } };
+addEventListener("pagehide", () => { try { AC.persist(); } catch (e) {} }); /* grava o que faltar ao fechar a aba */
+setTimeout(() => { if (AC.status === "loading" && !AC.booted) { AC.status = "out"; AC.err = "Não foi possível carregar o Firebase (conexão bloqueada?)."; renderKeep(); } }, 12000);

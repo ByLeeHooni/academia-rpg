@@ -1,56 +1,53 @@
 # 🎭 Academia RPG
 
-Plataforma de **fichas e gestão de RPG de mesa** com estética inspirada em *Danganronpa* (preto e branco, com Monokumas ao fundo). Sem regras presas a um sistema: atributos, barras de status, perícias, talentos, evidências e itens são configuráveis.
+Plataforma de **fichas e gestão de RPG de mesa** com estética inspirada em *Danganronpa* (preto e branco, com Monokumas ao fundo). Login com Google, fichas salvas no Firestore e atualização em tempo real, **sem servidor próprio**: só HTML, CSS, JavaScript e Firebase.
+
+> **Primeiro uso:** siga o guia **[docs/FIREBASE.md](docs/FIREBASE.md)** (criar o projeto, ativar Google + Firestore, colar as chaves em `js/firebase/config.js` e publicar `firestore.rules`). Enquanto as chaves não forem coladas, o site mostra "Configure o Firebase".
 
 ## Recursos
 
 | Área | O que faz |
 |---|---|
-| **ID Cards** | Fichas com foto, Talento Supremo, Status de Vida, hexágono de atributos (CRI, MAN, COM, PER, INT, PRE), barras animadas e perícias com rolagem de D20 |
-| **Abas da ficha** | Confronto (dados e ataques), Talentos, Evidências, Itens, Amizade, Julgamento e Perfil |
-| **Amizade** | Até 10 corações por vínculo; habilidades no mesmo nível de corações são opções A/B (escolhe-se uma, as outras somem); o Mestre libera ou recusa cada nível; perder corações perde a habilidade e permite escolher de novo |
-| **Campanhas** | Capa, descrição, jogadores, combates, Escudo do Mestre e **Log** agrupado (só Mestre) com filtros |
-| **Biblioteca (Mestre)** | Talentos Supremos, talentos, evidências e itens que os jogadores adicionam às fichas |
-| **Efeitos automáticos** | Talentos Supremos (escolhidos só pelo Mestre) e habilidades de amizade aplicam sozinhos: ± status, ± atributos, bônus ou novas perícias, itens e talentos da Biblioteca (tudo escolhido em listas); tudo é revertido ao perder a habilidade ou trocar o Ultimate |
-| **Tempo real** | Alterações aparecem para os outros sem recarregar a página (veja [docs/SYNC.md](docs/SYNC.md)) |
+| **Login** | Google (Firebase Authentication), sessão mantida entre visitas, UID único por pessoa |
+| **ID Card** | Uma ficha por jogador: foto, Ultimate, Status de Vida, hexágono de atributos (CRI, MAN, COM, PER, INT, PRE), barras animadas e perícias com rolagem de D20 |
+| **Salvamento** | Automático a cada alteração; ao abrir o site os dados carregam sozinhos |
+| **Tempo real** | Mudanças aparecem para os outros sem recarregar a página |
+| **Permissões** | Cada jogador só lê e edita a própria ficha; o **Mestre** vê todas, os segredos, a Biblioteca, as Ameaças e o Log |
+| **Abas da ficha** | Confronto, Talentos, Evidências, Itens, Amizade, Julgamento e Perfil |
+| **Amizade** | Até 10 corações; habilidades no mesmo nível são opções A/B; o Mestre libera ou recusa; perder corações perde a habilidade |
+| **Efeitos automáticos** | Ultimate e habilidades de amizade aplicam ± status, ± atributos, perícias, itens e talentos da Biblioteca, e desfazem ao perder |
+| **Campanhas** | Capa, jogadores, combates, Escudo do Mestre (notas privadas) e **Log** agrupado com filtros (só Mestre) |
 
 ## Estrutura
 
 ```
-index.html          página única que carrega os arquivos abaixo
-css/                base.css · theme.css · components.css
-js/
-  config.js         chaves da sincronização (opcional)
-  utils.js          DOM, escape, campos, sons, notificações, dados, menus suspensos
-  data.js           atributos, ficha padrão, listas editáveis, rótulos
-  state.js          estado, salvamento, versões, migrações, log de atividades, acesso
-  ui-ficha.js       ficha: sanfonas, abas, amizade/corações, janela da biblioteca
-  ui-campaign.js    campanha: log agrupado, avisos do Mestre
-  pages.js          páginas (ID Cards, campanhas, ameaças, biblioteca, ficha)
-  render.js         renderização, animações das barras e rotas
-  actions.js        ações dos botões e eventos globais
-  background.js     fundo animado
-  sync.js           sincronização em tempo real (Supabase) e entre abas
-  main.js           inicialização
-assets/monokuma.png imagem do fundo
-supabase/schema.sql tabela usada na sincronização
-tools/build.py      gera dist/academia.html (arquivo único)
-docs/               ROADMAP.md · SYNC.md
+index.html            página única
+css/                  base.css · theme.css · components.css
+js/                   app (scripts clássicos, na ordem do index.html)
+  utils.js data.js state.js ui-ficha.js ui-campaign.js pages.js render.js actions.js background.js
+  bridge.js           ponte entre o app e o Firebase (window.AC)
+  main.js             inicialização
+js/firebase/          módulos ES (Firebase)
+  config.js           ← chaves do seu projeto
+  firebase.js         inicialização (App, Auth, Firestore)
+  auth.js             login Google e verificação do Mestre
+  mapper.js           ficha ⇄ documentos do Firestore
+  database.js         usuário, tempo real e salvamento automático
+  app.js              liga tudo
+firestore.rules       regras de segurança
+firebase.json         configuração opcional (Hosting/regras)
+assets/monokuma.png   imagem do fundo
+docs/                 FIREBASE.md (guia) · ROADMAP.md
 ```
 
-Os scripts são clássicos (sem build obrigatório) e compartilham o mesmo escopo; a **ordem** dos `<script>` em `index.html` importa.
+## Como rodar
 
-## Como usar
-
-- **Publicado:** GitHub Pages, branch `main`.
-- **Local:** sirva a pasta (`python3 -m http.server`) e abra `http://localhost:8000`.
-- **Arquivo único:** `python3 tools/build.py` gera `dist/academia.html`.
-
-Sem configuração, os dados ficam no `localStorage` do navegador (e sincronizam entre abas do mesmo navegador). Para várias pessoas em dispositivos diferentes, configure o Supabase em [docs/SYNC.md](docs/SYNC.md).
+- **Publicado:** GitHub Pages (branch `main`) ou Firebase Hosting.
+- **Local:** `python3 -m http.server` e abra `http://localhost:8000` (módulos ES não funcionam por `file://`).
 
 ## Limitações
 
-- Não há login: "Mestre" e "Jogador" são modos da interface e a proteção de acesso é visual. Na sincronização, o **código da sala** funciona como senha compartilhada, sem segurança real. Autenticação é o próximo passo ([ROADMAP](docs/ROADMAP.md)).
+- Regras do tipo "só o Mestre adiciona perícia" ou "só o Mestre libera a amizade" são da interface; as regras do Firestore garantem dono/Mestre, segredos, Ultimate e habilidades de amizade. Detalhes em [docs/FIREBASE.md](docs/FIREBASE.md#limites-e-cuidados).
 - Projeto de fãs, sem afiliação com os criadores de Danganronpa.
 
 ## Licença

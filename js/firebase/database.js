@@ -1,6 +1,6 @@
 /* Firestore: cartões e campanhas isolados por documento e protegidos por UID. */
-import { db, doc, collection, query, where, orderBy, limit, getDoc, getDocs, setDoc, updateDoc, deleteDoc, onSnapshot } from "./firebase.js";
-import { toDoc, fromDoc, pubPlayer, cardFromPub } from "./mapper.js";
+import { db, doc, collection, query, where, orderBy, limit, getDoc, getDocs, setDoc, updateDoc, deleteDoc, onSnapshot, arrayUnion } from "./firebase.js?v=20261130-2";
+import { toDoc, fromDoc, pubPlayer, cardFromPub } from "./mapper.js?v=20261130-2";
 
 const cj = v => JSON.stringify(v, (k, x) => x && typeof x === "object" && !Array.isArray(x) ? Object.fromEntries(Object.keys(x).sort().map(y => [y, x[y]])) : x);
 const clean = x => JSON.parse(JSON.stringify(x));
@@ -41,7 +41,7 @@ export async function ensureUser(user) {
 
 const metaDoc = S => ({ lib: S.lib });
 const gmDoc = S => ({ threats: S.threats, notes: Object.fromEntries(S.camps.filter(o => o.shield && o.notes !== undefined).map(o => [o.id, o.notes])) });
-const campaignDoc = o => { const d = { ...o }; if (d.shield) delete d.notes; return clean(d); };
+const campaignDoc = o => { const d = { ...o }; delete d.inviteToken; delete d.inviteEnabled; delete d.inviteLoaded; if (d.shield) delete d.notes; return clean(d); };
 const applyNotes = () => A().S.camps.forEach(o => { if (o.shield && o.id in NOTES) o.notes = NOTES[o.id]; });
 const markCard = (id, d, removed = false) => {
   const S = A().S, i = S.chars.findIndex(c => c.id === id);
@@ -58,7 +58,17 @@ const campaignSnapshot = snap => {
   snap.docChanges().forEach(ch => {
     const i = S.camps.findIndex(c => c.id === ch.doc.id);
     if (ch.type === "removed") { if (i >= 0) S.camps.splice(i, 1); }
-    else { const o = { id: ch.doc.id, ...ch.doc.data() }; if (i >= 0) S.camps[i] = o; else S.camps.push(o); }
+    else {
+      const previous = i >= 0 ? S.camps[i] : {}, o = { ...previous, id: ch.doc.id, ...ch.doc.data() };
+      if (i >= 0) S.camps[i] = o; else S.camps.push(o);
+      if (o.ownerUid === A().uid && A().gm && !o.inviteLoaded) {
+        o.inviteLoaded = true;
+        getDoc(doc(db, "campaigns", o.id, "private", "invite")).then(invite => {
+          if (invite.exists()) { o.inviteToken = invite.data().token || ""; o.inviteEnabled = !!invite.data().enabled; }
+          A().render();
+        }).catch(err => console.error("campaign-invite", err));
+      }
+    }
   });
   applyNotes();
 };
@@ -134,13 +144,54 @@ export async function deleteCard(id) {
   const a = A(), c = a.S.chars.find(x => x.id === id);
   if (!c || c.uid !== a.uid) throw new Error("Só o criador pode excluir esta ficha.");
   await deleteDoc(doc(db, "cards", id, "private", "secrets"));
-  await Promise.all([deleteDoc(doc(db, "cards", id)), deleteDoc(doc(db, "pub", id))]);
+  await deleteDoc(doc(db, "pub", id));
+  await deleteDoc(doc(db, "cards", id));
   await setDoc(doc(db, "users", a.uid), { profile: { name: a.name, email: a.email, photoURL: a.photo }, cardsInitialized: true }, { merge: true });
 }
 export async function deleteCampaign(id) {
   const a = A(), o = a.S.camps.find(c => c.id === id);
   if (!o || o.ownerUid !== a.uid || !a.gm) throw new Error("Só o mestre criador pode excluir esta campanha.");
+  const privateRef = doc(db, "campaigns", id, "private", "invite"), invite = await getDoc(privateRef);
+  if (invite.exists() && invite.data().token) await deleteDoc(doc(db, "campaignInvites", invite.data().token));
+  await deleteDoc(privateRef);
   await deleteDoc(doc(db, "campaigns", id));
+}
+export async function createCampaignInvite(id) {
+  const a = A(), o = a.S.camps.find(c => c.id === id);
+  if (!o || o.ownerUid !== a.uid || !a.gm) throw new Error("Só o mestre criador pode gerar o convite.");
+  const privateRef = doc(db, "campaigns", id, "private", "invite"), old = await getDoc(privateRef);
+  if (old.exists() && old.data().enabled && old.data().token) {
+    o.inviteToken = old.data().token; o.inviteEnabled = true; o.inviteLoaded = true;
+    return o.inviteToken;
+  }
+  const token = crypto.randomUUID().replace(/-/g, "");
+  await setDoc(doc(db, "campaignInvites", token), { token, campaignId: id, ownerUid: a.uid });
+  await setDoc(privateRef, { token, enabled: true });
+  o.inviteToken = token; o.inviteEnabled = true; o.inviteLoaded = true;
+  return token;
+}
+export async function disableCampaignInvite(id) {
+  const a = A(), o = a.S.camps.find(c => c.id === id);
+  if (!o || o.ownerUid !== a.uid || !a.gm) throw new Error("Só o mestre criador pode desativar o convite.");
+  const privateRef = doc(db, "campaigns", id, "private", "invite"), invite = await getDoc(privateRef);
+  if (invite.exists() && invite.data().token) await deleteDoc(doc(db, "campaignInvites", invite.data().token));
+  await setDoc(privateRef, { token: "", enabled: false });
+  o.inviteToken = ""; o.inviteEnabled = false; o.inviteLoaded = true;
+}
+export async function joinCampaign(token) {
+  const a = A();
+  if (!a.uid || !token) throw new Error("Entre na sua conta para usar o convite.");
+  const invite = await getDoc(doc(db, "campaignInvites", token));
+  if (!invite.exists()) throw new Error("Este link de convite é inválido ou foi desativado.");
+  const data = invite.data(), id = data.campaignId;
+  if (typeof id !== "string" || !id) throw new Error("Convite inválido.");
+  const claimRef = doc(db, "campaignJoinClaims", a.uid);
+  await setDoc(claimRef, { uid: a.uid, token, campaignId: id });
+  await updateDoc(doc(db, "campaigns", id), { members: arrayUnion(a.uid) });
+  const campaign = await getDoc(doc(db, "campaigns", id));
+  await deleteDoc(claimRef).catch(() => {});
+  if (!campaign.exists()) throw new Error("A campanha não existe mais.");
+  return { id, ...campaign.data() };
 }
 export async function persist() {
   const a = A(), S = a.S, uid = a.uid, jobs = [];
@@ -159,3 +210,4 @@ export async function persist() {
   (S.log || []).forEach(e => { if (e.uid === uid) jobs.push(setDoc(doc(db, "log", e.id), clean(e))); });
   await Promise.all(jobs);
 }
+

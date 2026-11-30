@@ -13,6 +13,17 @@ service cloud.firestore {
         && (get(/databases/$(database)/documents/campaigns/$(campaignId)).data.ownerUid == request.auth.uid
           || request.auth.uid in get(/databases/$(database)/documents/campaigns/$(campaignId)).data.get('members', []));
     }
+    function validInviteJoin(campaignId) {
+      let claimPath = /databases/$(database)/documents/campaignJoinClaims/$(request.auth.uid);
+      return signedIn()
+        && exists(claimPath)
+        && get(claimPath).data.uid == request.auth.uid
+        && get(claimPath).data.campaignId == campaignId
+        && exists(/databases/$(database)/documents/campaignInvites/$(get(claimPath).data.token))
+        && get(/databases/$(database)/documents/campaignInvites/$(get(claimPath).data.token)).data.campaignId == campaignId
+        && get(/databases/$(database)/documents/campaignInvites/$(get(claimPath).data.token)).data.ownerUid
+          == get(/databases/$(database)/documents/campaigns/$(campaignId)).data.ownerUid;
+    }
 
     match /gms/{uid} { allow read: if owner(uid); allow write: if false; }
     /* Legacy account docs now hold profile metadata only. */
@@ -42,9 +53,49 @@ service cloud.firestore {
       allow read: if signedIn() && (resource.data.ownerUid == request.auth.uid
         || request.auth.uid in resource.data.get('members', []));
       allow create: if isGM() && request.resource.data.ownerUid == request.auth.uid;
-      allow update: if isGM() && resource.data.ownerUid == request.auth.uid
-        && request.resource.data.ownerUid == resource.data.ownerUid;
+      allow update: if (isGM() && resource.data.ownerUid == request.auth.uid
+        && request.resource.data.ownerUid == resource.data.ownerUid)
+        || (validInviteJoin(campaignId)
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['members'])
+          && request.resource.data.members is list
+          && request.resource.data.members.hasAll(resource.data.get('members', []))
+          && request.resource.data.members.size() == resource.data.get('members', []).size() + 1
+          && request.auth.uid in request.resource.data.members
+          && !(request.auth.uid in resource.data.get('members', [])));
       allow delete: if isGM() && resource.data.ownerUid == request.auth.uid;
+      match /private/{doc} {
+        allow read, write: if isGM()
+          && get(/databases/$(database)/documents/campaigns/$(campaignId)).data.ownerUid == request.auth.uid;
+      }
+    }
+
+    match /campaignInvites/{token} {
+      allow get: if signedIn();
+      allow list: if false;
+      allow create: if signedIn()
+        && request.resource.data.token == token
+        && request.resource.data.ownerUid == request.auth.uid
+        && request.resource.data.campaignId is string
+        && exists(/databases/$(database)/documents/campaigns/$(request.resource.data.campaignId))
+        && get(/databases/$(database)/documents/campaigns/$(request.resource.data.campaignId)).data.ownerUid == request.auth.uid;
+      allow update, delete: if signedIn()
+        && resource.data.ownerUid == request.auth.uid
+        && exists(/databases/$(database)/documents/campaigns/$(resource.data.campaignId))
+        && get(/databases/$(database)/documents/campaigns/$(resource.data.campaignId)).data.ownerUid == request.auth.uid;
+    }
+
+    match /campaignJoinClaims/{uid} {
+      allow read, delete: if owner(uid);
+      allow create, update: if owner(uid)
+        && request.resource.data.keys().hasOnly(['uid', 'campaignId', 'token'])
+        && request.resource.data.uid == uid
+        && request.resource.data.campaignId is string
+        && request.resource.data.token is string
+        && exists(/databases/$(database)/documents/campaignInvites/$(request.resource.data.token))
+        && get(/databases/$(database)/documents/campaignInvites/$(request.resource.data.token)).data.campaignId == request.resource.data.campaignId
+        && exists(/databases/$(database)/documents/campaigns/$(request.resource.data.campaignId))
+        && get(/databases/$(database)/documents/campaignInvites/$(request.resource.data.token)).data.ownerUid
+          == get(/databases/$(database)/documents/campaigns/$(request.resource.data.campaignId)).data.ownerUid;
     }
 
     /* Public card summaries contain only name, avatar, and campaign, never ficha fields. */
@@ -53,7 +104,7 @@ service cloud.firestore {
       allow create: if signedIn() && request.resource.data.ownerUid == request.auth.uid;
       allow update: if signedIn() && request.resource.data.ownerUid == request.auth.uid
         && (resource.data.ownerUid == request.auth.uid || cardOwner(cardId));
-      allow delete: if signedIn() && resource.data.ownerUid == request.auth.uid;
+      allow delete: if signedIn() && (resource.data.ownerUid == request.auth.uid || cardOwner(cardId));
     }
     /* The shared document now contains library data only; campaigns live separately. */
     match /shared/{doc} {
@@ -77,3 +128,4 @@ service cloud.firestore {
     }
   }
 }
+

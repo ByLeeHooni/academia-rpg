@@ -30,7 +30,7 @@ function hchk(c,b){const f=card(b.id);if(!f)return;b.lv=b.lv||{};b.claimed=b.cla
  (f.rewards||[]).forEach(r=>{if(b.hearts<r.hearts&&b.claimed.includes(r.id)){b.claimed=b.claimed.filter(x=>x!==r.id);fxRevoke(c,"rw:"+f.id+":"+r.id);toast(r.name||"Habilidade","Perdida: amizade com "+f.name+" abaixo de "+r.hearts+" ♥",null,0,null,"♥","PERDIDA")}})}
 const can=c=>!!(window.AC&&AC.uid&&c&&c.uid===AC.uid);
 const canView=c=>can(c)||(!!window.AC&&!!AC.uid&&c&&Array.isArray(c.sharedWith)&&c.sharedWith.includes(AC.uid));
-const cidx=()=>S.camps.findIndex(o=>o.id===location.hash.split("-")[1]);
+const cidx=()=>{const h=location.hash,id=h.startsWith("#editar-")?h.slice(8):h.startsWith("#campanha-")?h.slice(10):"";return S.camps.findIndex(o=>o.id===id)};
 
 /* Efeitos automáticos: aplicam-se à ficha e são revertidos pela origem (src) */
 function fxApply(c,src,effs){c.fx=c.fx||[];c.vit=c.vit||[];c.attrs=c.attrs||[];c.skills=c.skills||[];(effs||[]).forEach(e=>{const v=+e.v||0,t=(e.t||"").trim(),lc=z=>String(z).toLowerCase()===t.toLowerCase();
@@ -42,3 +42,4 @@ function fxApply(c,src,effs){c.fx=c.fx||[];c.vit=c.vit||[];c.attrs=c.attrs||[];c
  else if(e.k==="tal"&&t){const L=((S.lib||{}).powers||[]).find(o=>o.name===t)||{};(c.powers=c.powers||[]).push({...L,id:uid(),name:t,desc:L.desc||e.d||"",cat:L.cat||"Efeito",src})}})}
 function fxRevoke(c,src){(c.fx||[]).filter(z=>z.src===src).forEach(z=>{if(z.k==="vit"){const x=(c.vit||[]).find(y=>y.n===z.t);if(x){x.m-=z.v;x.c=Math.max(0,Math.min(x.m,x.c))}}else if(z.k==="attr"){const x=(c.attrs||[]).find(y=>y.n===z.t);if(x)x.v-=z.v}else if(z.k==="skb"){const x=(c.skills||[]).find(y=>y.n===z.t);if(x)x.o=(+x.o||0)-z.v}});
  c.fx=(c.fx||[]).filter(z=>z.src!==src);["skills","inv","powers","rewards"].forEach(k=>{if(c[k])c[k]=c[k].filter(z=>z.src!==src)})}
+

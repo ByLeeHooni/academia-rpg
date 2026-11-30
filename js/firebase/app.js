@@ -1,7 +1,7 @@
 /* Ponto de entrada: liga login → banco de dados → app (que está em js/*.js, scripts clássicos). */
 import { configured } from "./firebase.js";
 import { watchAuth, loginGoogle, logout, isGM } from "./auth.js";
-import { ensureUser, startSync, stopSync, persist } from "./database.js";
+import { ensureUser, startSync, stopSync, persist, deleteCard, deleteCampaign } from "./database.js";
 
 const AC = window.AC;
 AC.booted = true;
@@ -14,6 +14,8 @@ const msg = e => ({
 AC.login = async () => { try { AC.err = ""; await loginGoogle(); } catch (e) { AC.error(msg(e)); } };
 AC.logout = async () => { stopSync(); try { await logout(); } catch (e) { AC.error(msg(e)); } };
 AC.persist = persist;
+AC.deleteCard = deleteCard;
+AC.deleteCampaign = deleteCampaign;
 document.addEventListener("click", e => { if (e.target.closest('[data-a="login"]')) AC.login(); });
 
 if (!configured) { AC.status = "setup"; AC.render(); }

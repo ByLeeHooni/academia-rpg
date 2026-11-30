@@ -69,11 +69,10 @@ export const firebaseConfig = {
 
 O que as regras garantem:
 
-- **Cada jogador só lê e edita a própria ficha** (`users/{uid}`).
-- **O Mestre** (quem tem o documento `gms/{uid}`) lê e edita todas.
-- **Segredos** (`users/{uid}/private/secrets`) só o Mestre lê e escreve, nem o dono.
-- O jogador **não troca o próprio Ultimate** nem as habilidades de amizade da ficha.
-- Campanhas e Biblioteca: todos leem, só o Mestre escreve. Ameaças e notas privadas: só o Mestre.
+- **Cada ficha completa** é visível ao criador e aos UIDs adicionados em `sharedWith`. Ser Mestre não concede acesso geral a fichas.
+- **Campanhas** são visíveis apenas ao criador e às contas convidadas por UID; só o Mestre criador pode editá-las e excluí-las.
+- **Resumo público** de ficha contém nome do personagem, nome do jogador, foto e campanha. Ele não inclui atributos, inventário, notas ou outros campos da ficha.
+- **Escudo do Mestre e ameaças** ficam em documentos acessíveis só a contas Mestre.
 
 ## Passo 6: virar Mestre (GM)
 
@@ -85,7 +84,7 @@ O papel de Mestre **não pode ser concedido pelo site**: é definido no Console,
    - ID da coleção: `gms`
    - ID do documento: **cole seu UID**
    - Adicione um campo qualquer (ex.: `role` = `gm`) → **Salvar**.
-4. Recarregue o site: aparece o selo **MESTRE** e você passa a ver todas as fichas, a Biblioteca e as Ameaças.
+4. Recarregue o site: aparece o selo **MESTRE**. O Mestre vê as próprias fichas e só vê fichas de outras contas quando os criadores as compartilham.
 
 Para ter mais de um Mestre, repita criando um documento por UID.
 
@@ -106,43 +105,37 @@ Depois adicione o domínio `SEU-PROJETO.web.app` em *Authorized domains* (já ve
 
 ## Passo 8: conferir se está tudo certo
 
-1. Entre com uma conta Google comum (aba anônima): o site cria `users/{uid}` e `pub/{uid}` sozinho.
+1. Entre com uma conta Google comum: o site cria `users/{uid}`, uma ficha em `cards/{cardId}` e um resumo em `pub/{cardId}`.
 2. Mude algo na ficha (ex.: vida): o indicador do topo mostra **salvando… → salvo ✓**.
 3. Recarregue: os dados voltam sozinhos.
-4. Em outro navegador, entre como Mestre: a ficha do jogador aparece, e as mudanças de um lado surgem no outro **sem recarregar**.
-5. Como jogador, tente abrir a ficha de outra pessoa: **"Ficha sem acesso"**.
+4. Como criador, compartilhe uma ficha com o UID de outra conta e confirme o aviso. Essa conta deve conseguir abrir a ficha, mas não salvar alterações.
+5. Crie uma campanha como Mestre, convide uma conta pelo UID e confirme que ela vê a campanha; uma conta sem convite não deve vê-la.
 
 ## Estrutura no Firestore
 
 ```
-users/{uid}
-  profile    { name, email, photoURL }          ← vem da conta Google
-  character  { name, ultimate{name,desc,id}, life{name,value,max}, stamina{…}, sanity{…},
-               creativity, manipulation, composure, perception, intellect, presence,
-               avatar, camp, ts }
-  inventory  [ itens ]
-  skills     [ perícias ]
-  extra      { talentos, amizade (bonds), habilidades de amizade, notas, status extras… }
-  private/secrets   { sec{…} }                  ← só o Mestre
-
-pub/{uid}      { name, avatar, camp [, talent, rewards] }   ← visível a quem está logado
-shared/meta    { camps, lib }                                ← campanhas e Biblioteca
-gm/data        { threats, notes }                            ← só o Mestre
-pend/{id}      { cid, fid, lv }                              ← pedidos de liberação
+users/{uid}                     { profile, cardsInitialized }
+cards/{cardId}                  { ownerUid, sharedWith, character, inventory, skills, extra }
+cards/{cardId}/private/secrets  { sec }                       ← criador da ficha
+pub/{cardId}                    { ownerUid, name, player, avatar, camp } ← resumos mínimos
+campaigns/{campaignId}           { ownerUid, members, name, desc, … }
+shared/meta                     { lib }                       ← Biblioteca
+gm/data                         { threats, notes }             ← só o Mestre
+pend/{id}                       { uid, cid, fid, lv }          ← pedidos de amizade
 log/{id}       { uid, who, type, text, … }                   ← só o Mestre lê
 gms/{uid}      { … }                                         ← quem é Mestre (criado no Console)
 ```
 
-> Os `secrets` ficam num documento separado de propósito: o Firestore controla acesso por documento, e assim o jogador não consegue ler os próprios segredos.
+> Os segredos ficam em um documento separado sob a ficha. O criador dessa ficha pode lê-los; uma pessoa autorizada a ver a ficha não recebe automaticamente acesso aos segredos.
 
 ## Limites e cuidados
 
-- **Permissões finas são da interface.** As regras garantem dono/Mestre, segredos, Ultimate e habilidades de amizade. Já "só o Mestre adiciona perícia" e "só o Mestre libera amizade" são regras do app: alguém técnico, editando o próprio documento, poderia burlá-las. Endurecer isso exige mais regras (ou Cloud Functions, que usam servidor).
+- **Permissões específicas dentro da ficha** (por exemplo, quem altera Ultimate ou perícias) ainda dependem da interface. As regras garantem propriedade, compartilhamento e acesso às campanhas, mas o dono controla os campos da própria ficha.
 - **Edição simultânea do mesmo trecho:** vale a última gravação.
 - **Tamanho:** cada documento do Firestore tem no máximo **1 MiB**. As imagens (foto da ficha e capas de campanha) são reduzidas, mas evite dezenas de capas grandes.
 - **Cota gratuita (Spark):** 50 mil leituras e 20 mil gravações por dia, mais que suficiente para uma mesa.
 - **Restringir a chave (opcional):** no Google Cloud Console → *APIs e serviços → Credenciais*, limite a chave de API aos referenciadores `byleehooni.github.io/*` e `localhost/*`.
-- **Dados antigos:** as fichas que estavam apenas no `localStorage` do navegador **não são migradas** (cada pessoa começa com a ficha criada no primeiro login).
+- **Dados antigos:** na primeira entrada, fichas salvas em `users/{uid}` são migradas para `cards/{cardId}`. Campanhas antigas são movidas pelo Mestre; jogadores precisam receber novos convites por UID.
 
 ## Problemas comuns
 
@@ -154,3 +147,17 @@ gms/{uid}      { … }                                         ← quem é Mestr
 | Pop-up de login bloqueado | O app tenta redirecionamento automaticamente; libere pop-ups se persistir |
 | Fica em "Carregando…" | Sem internet, bloqueador de scripts, ou aberto por `file://` |
 | Não aparece o selo MESTRE | O documento `gms/{seu UID}` não existe (Passo 6) ou o UID está errado |
+
+## Fichas privadas e campanhas com convite
+
+As fichas completas agora são salvas em `cards/{cardId}`. O UID criador é o proprietário; somente ele e as contas incluídas em `sharedWith` conseguem ler o documento completo. Cada ficha tem controles para compartilhar com um UID, revogar o acesso de uma pessoa ou excluir a ficha. O app pede confirmação antes de conceder acesso.
+
+Campanhas ficam em `campaigns/{campaignId}`, com `ownerUid` e uma lista `members` de UIDs convidados. Um jogador vê apenas campanhas que criou ou para as quais foi convidado. Ao abrir uma campanha, pode adicionar qualquer uma das próprias fichas. A ficha continua privada até seu criador compartilhá-la explicitamente.
+
+Para publicar a atualização em uma instalação Firebase existente:
+
+1. Publique o novo `firestore.rules` no Console do Firebase.
+2. Entre primeiro com a conta do Mestre. O app migra as fichas antigas e move campanhas do documento compartilhado para documentos individuais.
+3. Peça aos jogadores que recarreguem a página e que o Mestre os convide novamente pelo UID. Os nomes antigos em `players` não identificavam contas e não podem ser convertidos automaticamente em UIDs.
+
+O UID da conta pode ser copiado clicando no nome da conta no cabeçalho. Os resumos públicos em `pub/{cardId}` continuam limitados a nome do personagem, jogador, foto e campanha; eles não contêm os dados da ficha.

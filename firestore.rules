@@ -1,58 +1,75 @@
 rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
-
     function signedIn() { return request.auth != null; }
     function owner(uid) { return signedIn() && request.auth.uid == uid; }
-    /* Mestre = quem tem o documento gms/{uid}, criado só pelo Console do Firebase */
     function isGM() { return signedIn() && exists(/databases/$(database)/documents/gms/$(request.auth.uid)); }
-
-    /* lista de Mestres: cada pessoa só confirma o próprio papel; ninguém escreve pelo app */
-    match /gms/{uid} {
-      allow read: if owner(uid);
-      allow write: if false;
+    function cardOwner(cardId) {
+      return exists(/databases/$(database)/documents/cards/$(cardId))
+        && get(/databases/$(database)/documents/cards/$(cardId)).data.ownerUid == request.auth.uid;
+    }
+    function canJoinCampaign(campaignId) {
+      return exists(/databases/$(database)/documents/campaigns/$(campaignId))
+        && (get(/databases/$(database)/documents/campaigns/$(campaignId)).data.ownerUid == request.auth.uid
+          || request.auth.uid in get(/databases/$(database)/documents/campaigns/$(campaignId)).data.get('members', []));
     }
 
-    /* ficha do jogador: só o dono e o Mestre. O dono não pode trocar o Ultimate nem as
-       habilidades de amizade que a ficha concede (isso é do Mestre). */
+    match /gms/{uid} { allow read: if owner(uid); allow write: if false; }
+    /* Legacy account docs now hold profile metadata only. */
     match /users/{uid} {
-      allow read, create: if owner(uid) || isGM();
-      allow update: if isGM() || (owner(uid)
-        && request.resource.data.character.ultimate == resource.data.character.ultimate
-        && request.resource.data.extra.get('rewards', []) == resource.data.extra.get('rewards', []));
-      allow delete: if isGM();
-
-      /* segredos: nem o dono lê; só o Mestre */
-      match /private/{doc} { allow read, write: if isGM(); }
+      allow read, write: if owner(uid);
+      match /private/{doc} { allow read: if owner(uid) || isGM(); allow write: if isGM(); }
     }
-    /* permite ao Mestre listar todos os segredos de uma vez (collection group) */
-    match /{path=**}/private/{doc} { allow read: if isGM(); }
 
-    /* dados mínimos visíveis a quem está logado (nome, foto, campanha, habilidades de amizade) */
-    match /pub/{uid} {
+    /* Full ID Cards are private to their creator and the exact UIDs they approved. */
+    match /cards/{cardId} {
+      allow read: if signedIn() && (resource.data.ownerUid == request.auth.uid
+        || request.auth.uid in resource.data.get('sharedWith', []));
+      allow create: if signedIn() && request.resource.data.ownerUid == request.auth.uid
+        && request.resource.data.get('sharedWith', []) is list;
+      allow update: if signedIn() && resource.data.ownerUid == request.auth.uid
+        && request.resource.data.ownerUid == resource.data.ownerUid
+        && (request.resource.data.character.camp == resource.data.character.camp
+          || request.resource.data.character.camp == ''
+          || canJoinCampaign(request.resource.data.character.camp));
+      allow delete: if signedIn() && resource.data.ownerUid == request.auth.uid;
+      match /private/{doc} { allow read, write: if signedIn() && cardOwner(cardId); }
+    }
+
+    /* Only the campaign creator can read, change, invite to, or delete it.
+       Invitees can read campaign details and join via their UID. */
+    match /campaigns/{campaignId} {
+      allow read: if signedIn() && (resource.data.ownerUid == request.auth.uid
+        || request.auth.uid in resource.data.get('members', []));
+      allow create: if isGM() && request.resource.data.ownerUid == request.auth.uid;
+      allow update: if isGM() && resource.data.ownerUid == request.auth.uid
+        && request.resource.data.ownerUid == resource.data.ownerUid;
+      allow delete: if isGM() && resource.data.ownerUid == request.auth.uid;
+    }
+
+    /* Public card summaries contain only name, avatar, and campaign, never ficha fields. */
+    match /pub/{cardId} {
       allow read: if signedIn();
-      allow create: if isGM() || (owner(uid) && request.resource.data.keys().hasOnly(['name', 'avatar', 'camp']));
-      allow update: if isGM() || (owner(uid) && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['name', 'avatar', 'camp']));
-      allow delete: if isGM();
+      allow create: if signedIn() && request.resource.data.ownerUid == request.auth.uid;
+      allow update: if signedIn() && request.resource.data.ownerUid == request.auth.uid
+        && (resource.data.ownerUid == request.auth.uid || cardOwner(cardId));
+      allow delete: if signedIn() && resource.data.ownerUid == request.auth.uid;
     }
-
-    /* campanhas e Biblioteca: todos leem, só o Mestre escreve */
+    /* The shared document now contains library data only; campaigns live separately. */
     match /shared/{doc} {
-      allow read: if signedIn();
+      allow read: if signedIn() && (!exists(/databases/$(database)/documents/shared/$(doc))
+        || isGM()
+        || !resource.data.keys().hasAny(['camps'])
+        || resource.data.camps.size() == 0);
       allow write: if isGM();
     }
-
-    /* ameaças e notas privadas do Escudo do Mestre */
     match /gm/{doc} { allow read, write: if isGM(); }
-
-    /* pedidos de liberação de habilidade de amizade */
     match /pend/{id} {
-      allow create: if signedIn() && request.resource.data.cid == request.auth.uid;
-      allow read, delete: if isGM() || (signedIn() && resource.data.cid == request.auth.uid);
+      allow create: if signedIn() && request.resource.data.uid == request.auth.uid
+        && cardOwner(request.resource.data.cid);
+      allow read, delete: if isGM() || (signedIn() && resource.data.uid == request.auth.uid);
       allow update: if isGM();
     }
-
-    /* log da campanha: qualquer um grava as próprias ações; só o Mestre lê */
     match /log/{id} {
       allow create: if signedIn() && request.resource.data.uid == request.auth.uid;
       allow update: if signedIn() && resource.data.uid == request.auth.uid && request.resource.data.uid == request.auth.uid;

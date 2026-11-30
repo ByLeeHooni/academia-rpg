@@ -96,3 +96,5 @@ td .at{display:inline-block;font:700 12px "Courier New",monospace;letter-spacing
 .gate code{background:#222;padding:1px 6px;border-radius:3px;font-size:12px}
 #who{display:inline-flex;align-items:center;gap:8px;font-size:12px;cursor:pointer}#who img{width:24px;height:24px;border-radius:50%;object-fit:cover}
 #who em{font-style:normal;font-size:9px;letter-spacing:.1em;background:#fff;color:#000;padding:1px 6px}
+
+.ficha.read-only input,.ficha.read-only textarea,.ficha.read-only select{pointer-events:none;opacity:.78}

@@ -25,6 +25,6 @@ export function fromDoc(uid, d) {
 }
 
 /* pub/{uid}: dados mínimos que qualquer jogador logado pode ver (lista de amigos e campanha) */
-export const pubPlayer = c => clean({ name: c.name || "", avatar: c.avatar || "", camp: c.camp || "" });
+export const pubPlayer = c => clean({ name: c.name || "", player: c.player || "", avatar: c.avatar || "", camp: c.camp || "", ownerUid: c.uid || "" });
 export const pubFull = c => clean({ ...pubPlayer(c), talent: c.talent || "", rewards: c.rewards || [] });
-export const cardFromPub = (id, p) => ({ id, name: p.name || "", avatar: p.avatar || "", camp: p.camp || "", talent: p.talent || "", rewards: p.rewards || [], _pub: true });
+export const cardFromPub = (id, p) => ({ id, uid: p.ownerUid || "", player: p.player || "", name: p.name || "", avatar: p.avatar || "", camp: p.camp || "", talent: p.talent || "", rewards: p.rewards || [], _pub: true });

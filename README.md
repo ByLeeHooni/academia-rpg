@@ -12,7 +12,7 @@ Plataforma de **fichas e gestão de RPG de mesa** com estética inspirada em *Da
 | **ID Card** | Uma ficha por jogador: foto, Ultimate, Status de Vida, hexágono de atributos (CRI, MAN, COM, PER, INT, PRE), barras animadas e perícias com rolagem de D20 |
 | **Salvamento** | Automático a cada alteração; ao abrir o site os dados carregam sozinhos |
 | **Tempo real** | Mudanças aparecem para os outros sem recarregar a página |
-| **Permissões** | Cada jogador só lê e edita a própria ficha; o **Mestre** vê todas, os segredos, a Biblioteca, as Ameaças e o Log |
+| **Permissões** | Fichas privadas por padrão, compartilhadas pelo criador com UIDs específicos; campanhas aparecem só para o Mestre criador e convidados |
 | **Abas da ficha** | Confronto, Talentos, Evidências, Itens, Amizade, Julgamento e Perfil |
 | **Amizade** | Até 10 corações; habilidades no mesmo nível são opções A/B; o Mestre libera ou recusa; perder corações perde a habilidade |
 | **Efeitos automáticos** | Ultimate e habilidades de amizade aplicam ± status, ± atributos, perícias, itens e talentos da Biblioteca, e desfazem ao perder |

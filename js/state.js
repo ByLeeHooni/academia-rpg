@@ -25,10 +25,11 @@ function diffLog(){const TL={hist:"o Histórico",notes:"as Anotações",look:"a 
  for(const id in n.bd){const f=card(id),fn=f?f.name:"?";if(p.bd[id]===undefined)lg(ci,"amizade","nb:"+id,`iniciou amizade com ${fn}`,"iniciou amizade",fn);else if(p.bd[id]!==n.bd[id])lg(ci,"amizade","b:"+id,`amizade com ${fn}: ♥ ${p.bd[id]} → ${n.bd[id]}`,`mudou a amizade com ${fn}`,`${p.bd[id]}→${n.bd[id]}`)}})}
 function hchk(c,b){const f=card(b.id);if(!f)return;b.lv=b.lv||{};b.claimed=b.claimed||[];S.pend=S.pend||[];
  [...new Set((f.rewards||[]).map(r=>+r.hearts))].forEach(L=>{const rc=b.hearts>=L,st=b.lv[L];
-  if(rc&&!st){if(isM())b.lv[L]="ok";else{b.lv[L]="pending";S.pend.push({id:uid(),cid:c.id,fid:f.id,lv:L})}}
+  if(rc&&!st){if(isM())b.lv[L]="ok";else{b.lv[L]="pending";S.pend.push({id:uid(),cid:c.id,uid:AC.uid,fid:f.id,lv:L})}}
   if(!rc&&st==="pending"){delete b.lv[L];S.pend=S.pend.filter(q=>!(q.cid===c.id&&q.fid===f.id&&+q.lv===L))}});
  (f.rewards||[]).forEach(r=>{if(b.hearts<r.hearts&&b.claimed.includes(r.id)){b.claimed=b.claimed.filter(x=>x!==r.id);fxRevoke(c,"rw:"+f.id+":"+r.id);toast(r.name||"Habilidade","Perdida: amizade com "+f.name+" abaixo de "+r.hearts+" ♥",null,0,null,"♥","PERDIDA")}})}
-const can=c=>isM()||(!!window.AC&&!!AC.uid&&c.uid===AC.uid);
+const can=c=>!!(window.AC&&AC.uid&&c&&c.uid===AC.uid);
+const canView=c=>can(c)||(!!window.AC&&!!AC.uid&&c&&Array.isArray(c.sharedWith)&&c.sharedWith.includes(AC.uid));
 const cidx=()=>S.camps.findIndex(o=>o.id===location.hash.split("-")[1]);
 
 /* Efeitos automáticos: aplicam-se à ficha e são revertidos pela origem (src) */

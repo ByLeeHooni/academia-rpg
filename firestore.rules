@@ -51,8 +51,8 @@ service cloud.firestore {
     match /pub/{cardId} {
       allow read: if signedIn();
       allow create: if signedIn() && request.resource.data.ownerUid == request.auth.uid;
-      allow update: if signedIn() && resource.data.ownerUid == request.auth.uid
-        && request.resource.data.ownerUid == resource.data.ownerUid;
+      allow update: if signedIn() && request.resource.data.ownerUid == request.auth.uid
+        && (resource.data.ownerUid == request.auth.uid || cardOwner(cardId));
       allow delete: if signedIn() && resource.data.ownerUid == request.auth.uid;
     }
     /* The shared document now contains library data only; campaigns live separately. */

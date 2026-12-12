@@ -6,6 +6,9 @@ const cj = v => JSON.stringify(v, (k, x) => x && typeof x === "object" && !Array
 const clean = x => JSON.parse(JSON.stringify(x));
 const LAST = {}, LOADED = {}, KNOWN = new Set(), NOTES = {}, SECRETS = {};
 let unsubs = [];
+const tribunalCampaignUnsubs = new Map();
+const LEGACY_TRIBUNAL_MIGRATED = new Set();
+let activeTribunalVotesUnsub = null;
 const A = () => window.AC;
 const cardDoc = c => ({ ...toDoc(c), ownerUid: c.uid, ownerName: c.player || "", sharedWith: [...new Set(c.sharedWith || [])] });
 
@@ -60,6 +63,7 @@ const campaignSnapshot = snap => {
     if (ch.type === "removed") { if (i >= 0) S.camps.splice(i, 1); }
     else {
       const previous = i >= 0 ? S.camps[i] : {}, o = { ...previous, id: ch.doc.id, ...ch.doc.data() };
+      const legacyTribunals=o.tribualSessions||[];if(o.tribunalEnabled===undefined&&o.tribualEnabled!==undefined)o.tribunalEnabled=!!o.tribualEnabled;delete o.tribualEnabled;delete o.tribualSessions;if(legacyTribunals.length&&o.ownerUid===A().uid&&!LEGACY_TRIBUNAL_MIGRATED.has(o.id)){LEGACY_TRIBUNAL_MIGRATED.add(o.id);Promise.all(legacyTribunals.map((t,j)=>{const id=String(t.id||randomTribunalId()),now=Date.now();return setDoc(tribunalRef(o.id,id),{campaignId:o.id,ownerUid:o.ownerUid,title:String(t.name||("Tribunal "+(j+1))).slice(0,80),phase:"preparacao",createdAt:+t.createdAt||now,updatedAt:now,messages:[]},{merge:true})})).then(()=>A().persist()).catch(e=>console.error("tribunal-migration",e))}
       if (i >= 0) S.camps[i] = o; else S.camps.push(o);
       if (o.ownerUid === A().uid && A().gm && !o.inviteLoaded) {
         o.inviteLoaded = true;
@@ -71,6 +75,7 @@ const campaignSnapshot = snap => {
     }
   });
   applyNotes();
+  syncTribunalCampaignListeners();
   if (snap.docChanges().length) A().render();
 };
 const pendSnap = snap => {
@@ -139,6 +144,10 @@ export async function startSync(user, gm) {
 }
 export function stopSync() {
   unsubs.forEach(u => u()); unsubs = [];
+  tribunalCampaignUnsubs.forEach(u => u()); tribunalCampaignUnsubs.clear();
+  if (activeTribunalVotesUnsub) activeTribunalVotesUnsub(); activeTribunalVotesUnsub = null;
+  LEGACY_TRIBUNAL_MIGRATED.clear();
+  A().S.tribunals = []; A().S.tribunalVotes = {}; A().S.tribunalMyVotes = {}; A().S.activeTribunal = null;
   Object.keys(LAST).forEach(k => delete LAST[k]); Object.keys(LOADED).forEach(k => delete LOADED[k]); Object.keys(NOTES).forEach(k => delete NOTES[k]); Object.keys(SECRETS).forEach(k => delete SECRETS[k]); KNOWN.clear();
 }
 export async function deleteCard(id) {
@@ -193,6 +202,50 @@ export async function joinCampaign(token) {
   await deleteDoc(claimRef).catch(() => {});
   if (!campaign.exists()) throw new Error("A campanha não existe mais.");
   return { id, ...campaign.data() };
+}
+
+const tribunalRef=(campaignId,id)=>doc(db,"campaigns",campaignId,"tribunals",id);
+const tribunalVoteRef=(campaignId,id,uid)=>doc(db,"campaigns",campaignId,"tribunals",id,"votes",uid);
+const randomTribunalId=()=>crypto.randomUUID().replace(/-/g,"");
+function syncTribunalCampaignListeners(){
+ const a=A(),S=a.S,allowed=S.camps.filter(o=>o.ownerUid===a.uid||(o.tribunalEnabled&&(o.members||[]).includes(a.uid))),ids=new Set(allowed.map(o=>o.id));
+ for(const [id,off] of tribunalCampaignUnsubs){if(!ids.has(id)){off();tribunalCampaignUnsubs.delete(id);S.tribunals=S.tribunals.filter(t=>t.campaignId!==id);if(S.activeTribunal?.campaignId===id){if(activeTribunalVotesUnsub)activeTribunalVotesUnsub();activeTribunalVotesUnsub=null;S.activeTribunal=null}}}
+ for(const o of allowed){if(tribunalCampaignUnsubs.has(o.id))continue;const off=onSnapshot(collection(db,"campaigns",o.id,"tribunals"),snap=>{const rows=snap.docs.map(x=>({id:x.id,campaignId:o.id,...x.data()}));S.tribunals=[...S.tribunals.filter(t=>t.campaignId!==o.id),...rows];if(S.activeTribunal?.campaignId===o.id){const active=rows.find(t=>t.id===S.activeTribunal.id);if(active)refreshTribunalVoteListener(active);else{if(activeTribunalVotesUnsub)activeTribunalVotesUnsub();activeTribunalVotesUnsub=null;S.activeTribunal=null}}A().render()},err=>{console.error("tribunals",err);A().error("Falha ao sincronizar Tribunal: "+(err.code||err.message))});tribunalCampaignUnsubs.set(o.id,off)}
+}
+function refreshTribunalVoteListener(session){
+ const a=A(),owner=session.ownerUid===a.uid&&a.gm,canList=owner||session.phase==="encerrado";
+ if(activeTribunalVotesUnsub){activeTribunalVotesUnsub();activeTribunalVotesUnsub=null}
+ if(!canList){a.S.tribunalVotes[session.id]=[];if(session.phase==="votacao"){getDoc(tribunalVoteRef(session.campaignId,session.id,a.uid)).then(s=>{a.S.tribunalMyVotes[session.id]=s.exists()?s.data():null;a.render()}).catch(()=>{})}else a.S.tribunalMyVotes[session.id]=null;return}
+ activeTribunalVotesUnsub=onSnapshot(collection(db,"campaigns",session.campaignId,"tribunals",session.id,"votes"),snap=>{a.S.tribunalVotes[session.id]=snap.docs.map(x=>x.data());a.render()},err=>console.error("tribunal-votes",err));
+}
+export async function createTribunal(campaignId,title){
+ const a=A(),campaign=a.S.camps.find(o=>o.id===campaignId);if(!a.gm||!campaign||campaign.ownerUid!==a.uid)throw new Error("Só o Mestre criador pode abrir um Tribunal.");
+ const id=randomTribunalId(),now=Date.now(),session={campaignId,ownerUid:a.uid,title:String(title).trim().slice(0,80),phase:"preparacao",createdAt:now,updatedAt:now,messages:[]};
+ await setDoc(tribunalRef(campaignId,id),session);a.S.tribunals=[...a.S.tribunals.filter(t=>t.id!==id),{...session,id}];return id;
+}
+export function openTribunal(campaignId,id){
+ const a=A(),S=a.S,session=S.tribunals.find(t=>t.id===id&&t.campaignId===campaignId),campaign=S.camps.find(o=>o.id===campaignId);
+ if(!session||!campaign||!(campaign.ownerUid===a.uid||(campaign.tribunalEnabled&&(campaign.members||[]).includes(a.uid))))return;
+ if(activeTribunalVotesUnsub)activeTribunalVotesUnsub();activeTribunalVotesUnsub=null;
+ S.activeTribunal={campaignId,id};refreshTribunalVoteListener(session);a.render();
+}
+export async function setTribunalPhase(campaignId,id,phase){
+ const a=A(),o=a.S.camps.find(x=>x.id===campaignId);if(!a.gm||!o||o.ownerUid!==a.uid)throw new Error("Só o Mestre criador pode controlar o Tribunal.");
+ if(!["debate","votacao","encerrado"].includes(phase))throw new Error("Fase inválida.");
+ await updateDoc(tribunalRef(campaignId,id),{phase,updatedAt:Date.now()});
+}
+export async function sendTribunalMessage(campaignId,id,text){
+ const a=A(),o=a.S.camps.find(x=>x.id===campaignId),t=a.S.tribunals.find(x=>x.id===id&&x.campaignId===campaignId),body=String(text||"").trim();
+ if(!a.uid||!o||!(o.ownerUid===a.uid||(o.tribunalEnabled&&(o.members||[]).includes(a.uid)))||!t||t.phase!=="debate")throw new Error("O debate não está aberto para esta campanha.");
+ if(!body||body.length>500)throw new Error("A mensagem deve ter de 1 a 500 caracteres.");
+ if((t.messages||[]).length>=300)throw new Error("Esta sala atingiu o limite de 300 mensagens.");
+ await updateDoc(tribunalRef(campaignId,id),{messages:arrayUnion({uid:a.uid,text:body,createdAt:Date.now()})});
+}
+export async function castTribunalVote(campaignId,id,suspectId){
+ const a=A(),o=a.S.camps.find(x=>x.id===campaignId),t=a.S.tribunals.find(x=>x.id===id&&x.campaignId===campaignId);
+ if(!a.uid||!o||!(o.ownerUid===a.uid||(o.tribunalEnabled&&(o.members||[]).includes(a.uid)))||!t||t.phase!=="votacao")throw new Error("A votação não está aberta.");
+ if(!allCards().some(x=>x.id===suspectId&&x.camp===campaignId))throw new Error("Escolha uma ficha da campanha.");
+ const vote={uid:a.uid,suspectId,createdAt:Date.now()};await setDoc(tribunalVoteRef(campaignId,id,a.uid),vote);a.S.tribunalMyVotes[id]=vote;a.render();
 }
 export async function persist() {
   const a = A(), S = a.S, uid = a.uid, jobs = [];

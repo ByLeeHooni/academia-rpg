@@ -53,7 +53,7 @@ service cloud.firestore {
     }
     function validTribunal(data, campaignId) {
       return data.keys().hasAll(['campaignId', 'ownerUid', 'title', 'phase', 'createdAt', 'updatedAt', 'messages'])
-        && data.keys().hasOnly(['campaignId', 'ownerUid', 'title', 'phase', 'createdAt', 'updatedAt', 'messages', 'currentSpeakerUid'])
+        && data.keys().hasOnly(['campaignId', 'ownerUid', 'title', 'phase', 'createdAt', 'updatedAt', 'messages', 'currentSpeakerUid', 'currentSpeakerId'])
         && data.campaignId == campaignId
         && data.ownerUid is string
         && data.title is string && data.title.size() >= 1 && data.title.size() <= 80
@@ -61,9 +61,11 @@ service cloud.firestore {
         && data.createdAt is number && data.updatedAt is number
         && data.messages is list && data.messages.size() <= 300
         && (!data.keys().hasAny(['currentSpeakerUid'])
-          || (data.currentSpeakerUid is string && data.currentSpeakerUid.size() <= 128));
+          || (data.currentSpeakerUid is string && data.currentSpeakerUid.size() <= 128))
+        && (!data.keys().hasAny(['currentSpeakerId'])
+          || (data.currentSpeakerId is string && data.currentSpeakerId.size() <= 128));
     }
-    function validTribunalMessageAppend(before, after) {
+    function validTribunalMessageAppend(before, after, campaignId) {
       let oldMessages = before.messages;
       let newMessages = after.messages;
       let message = newMessages[newMessages.size() - 1];
@@ -72,9 +74,12 @@ service cloud.firestore {
         && newMessages.size() <= 300 && newMessages.hasAll(oldMessages)
         && message is map
         && message.keys().hasAll(['uid', 'text', 'createdAt'])
-        && message.keys().hasOnly(['uid', 'text', 'createdAt'])
+        && message.keys().hasOnly(['uid', 'text', 'createdAt', 'characterId'])
         && message.uid == request.auth.uid
         && message.text is string && message.text.size() >= 1 && message.text.size() <= 500
+        && (!message.keys().hasAny(['characterId'])
+          || (message.characterId is string && cardOwner(message.characterId)
+            && get(/databases/$(database)/documents/cards/$(message.characterId)).data.character.camp == campaignId))
         && message.createdAt is number;
     }
     function validTribunalVote(data, voterUid, campaignId) {
@@ -86,22 +91,30 @@ service cloud.firestore {
         && exists(cardPath) && get(cardPath).data.character.camp == campaignId
         && data.createdAt is number;
     }
-    function validTrialPresence(data, uid) {
-      return data.keys().hasAll(['uid', 'name', 'ultimate', 'color', 'expression', 'speaking', 'updatedAt'])
-        && data.keys().hasOnly(['uid', 'name', 'ultimate', 'color', 'expression', 'speaking', 'updatedAt'])
+    function validTrialPresence(data, uid, characterId, campaignId) {
+      let cardPath = /databases/$(database)/documents/cards/$(characterId);
+      return data.keys().hasAll(['uid', 'characterId', 'name', 'ultimate', 'color', 'expression', 'speaking', 'updatedAt'])
+        && data.keys().hasOnly(['uid', 'characterId', 'name', 'ultimate', 'color', 'expression', 'speaking', 'updatedAt'])
         && data.uid == uid && uid == request.auth.uid
-        && data.name is string && data.name.size() >= 1 && data.name.size() <= 48
-        && data.ultimate is string && data.ultimate.size() <= 64
+        && data.characterId == characterId && cardOwner(characterId) && exists(cardPath)
+        && get(cardPath).data.character.camp == campaignId
+        && data.name is string && data.name.size() <= 80
+        && data.name == get(cardPath).data.character.name
+        && data.ultimate is string && data.ultimate.size() <= 128
+        && data.ultimate == get(cardPath).data.character.ultimate.name
         && data.color is string && data.color.matches('^#[0-9A-Fa-f]{6}$')
         && data.expression in ['idle', 'talking', 'thinking', 'point', 'happy', 'angry', 'sad', 'shock', 'despair', 'hurt']
         && data.speaking is bool && data.updatedAt is number;
     }
-    function validTrialSprite(data, uid, spriteId) {
-      return data.keys().hasAll(['uid', 'expression', 'dataUrl', 'updatedAt'])
-        && data.keys().hasOnly(['uid', 'expression', 'dataUrl', 'updatedAt'])
+    function validTrialSprite(data, uid, spriteId, campaignId) {
+      let cardPath = /databases/$(database)/documents/cards/$(data.characterId);
+      return data.keys().hasAll(['uid', 'characterId', 'expression', 'dataUrl', 'updatedAt'])
+        && data.keys().hasOnly(['uid', 'characterId', 'expression', 'dataUrl', 'updatedAt'])
         && data.uid == uid && uid == request.auth.uid
+        && data.characterId is string && cardOwner(data.characterId) && exists(cardPath)
+        && get(cardPath).data.character.camp == campaignId
         && data.expression in ['idle', 'talking', 'thinking', 'point', 'happy', 'angry', 'sad', 'shock', 'despair', 'hurt']
-        && spriteId == uid + '--' + data.expression
+        && spriteId == data.characterId + '--' + data.expression
         && data.dataUrl is string && data.dataUrl.size() >= 100 && data.dataUrl.size() <= 680000
         && data.dataUrl.matches('^data:image/webp;base64,[A-Za-z0-9+/]+=*$')
         && data.updatedAt is number;
@@ -164,7 +177,7 @@ service cloud.firestore {
           && request.resource.data.createdAt == resource.data.createdAt
           && request.resource.data.campaignId == resource.data.campaignId
           && request.resource.data.messages == resource.data.messages
-          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['phase', 'updatedAt', 'currentSpeakerUid']))
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['phase', 'updatedAt', 'currentSpeakerUid', 'currentSpeakerId']))
         || (canReadTribunal(campaignId)
           && tribunalPhase(campaignId, tribunalId) == 'debate'
           && validTribunal(request.resource.data, campaignId)
@@ -175,7 +188,7 @@ service cloud.firestore {
           && request.resource.data.title == resource.data.title
           && request.resource.data.createdAt == resource.data.createdAt
           && request.resource.data.updatedAt == resource.data.updatedAt
-          && validTribunalMessageAppend(resource.data, request.resource.data));
+          && validTribunalMessageAppend(resource.data, request.resource.data, campaignId));
       allow delete: if campaignOwner(campaignId);
 
       match /votes/{voterUid} {
@@ -201,14 +214,14 @@ service cloud.firestore {
       match /presence/{uid} {
         allow get, list: if canReadTribunal(campaignId);
         allow create, update: if canReadTribunal(campaignId)
-          && uid == request.auth.uid && validTrialPresence(request.resource.data, uid);
+          && validTrialPresence(request.resource.data, request.auth.uid, uid, campaignId);
         allow delete: if canReadTribunal(campaignId)
-          && (uid == request.auth.uid || campaignOwner(campaignId));
+          && (resource.data.uid == request.auth.uid || campaignOwner(campaignId));
       }
       match /sprites/{spriteId} {
         allow get, list: if canReadTribunal(campaignId);
         allow create, update: if canReadTribunal(campaignId)
-          && validTrialSprite(request.resource.data, request.auth.uid, spriteId);
+          && validTrialSprite(request.resource.data, request.auth.uid, spriteId, campaignId);
         allow delete: if canReadTribunal(campaignId)
           && (resource.data.uid == request.auth.uid || campaignOwner(campaignId));
       }

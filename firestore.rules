@@ -1,4 +1,12 @@
 rules_version = '2';
+/*
+ * Tribunal model:
+ * campaigns/{campaignId}/tribunals/{tribunalId} stores campaignId, ownerUid,
+ * title, phase, createdAt, updatedAt, and a bounded messages list (max 300).
+ * Each message map contains only uid, text (1-500 chars), and createdAt.
+ * campaigns/{campaignId}/tribunals/{tribunalId}/votes/{voterUid} stores
+ * uid, suspectId, and createdAt. A user can write only their own vote.
+ */
 service cloud.firestore {
   match /databases/{database}/documents {
     function signedIn() { return request.auth != null; }
@@ -23,6 +31,58 @@ service cloud.firestore {
         && get(/databases/$(database)/documents/campaignInvites/$(get(claimPath).data.token)).data.campaignId == campaignId
         && get(/databases/$(database)/documents/campaignInvites/$(get(claimPath).data.token)).data.ownerUid
           == get(/databases/$(database)/documents/campaigns/$(campaignId)).data.ownerUid;
+    }
+
+    function campaignOwner(campaignId) {
+      let ref = /databases/$(database)/documents/campaigns/$(campaignId);
+      return signedIn() && exists(ref) && get(ref).data.ownerUid == request.auth.uid;
+    }
+    function campaignMember(campaignId) {
+      let ref = /databases/$(database)/documents/campaigns/$(campaignId);
+      return signedIn() && exists(ref)
+        && (get(ref).data.ownerUid == request.auth.uid
+          || request.auth.uid in get(ref).data.get('members', []));
+    }
+    function canReadTribunal(campaignId) {
+      let ref = /databases/$(database)/documents/campaigns/$(campaignId);
+      return campaignMember(campaignId)
+        && (campaignOwner(campaignId) || get(ref).data.get('tribunalEnabled', false) == true);
+    }
+    function tribunalPhase(campaignId, tribunalId) {
+      return get(/databases/$(database)/documents/campaigns/$(campaignId)/tribunals/$(tribunalId)).data.phase;
+    }
+    function validTribunal(data, campaignId) {
+      return data.keys().hasAll(['campaignId', 'ownerUid', 'title', 'phase', 'createdAt', 'updatedAt', 'messages'])
+        && data.keys().hasOnly(['campaignId', 'ownerUid', 'title', 'phase', 'createdAt', 'updatedAt', 'messages'])
+        && data.campaignId == campaignId
+        && data.ownerUid is string
+        && data.title is string && data.title.size() >= 1 && data.title.size() <= 80
+        && data.phase in ['preparacao', 'debate', 'votacao', 'encerrado']
+        && data.createdAt is number && data.updatedAt is number
+        && data.messages is list && data.messages.size() <= 300;
+    }
+    function validTribunalMessageAppend(before, after) {
+      let oldMessages = before.messages;
+      let newMessages = after.messages;
+      let message = newMessages[newMessages.size() - 1];
+      return oldMessages is list && oldMessages.size() < 300
+        && newMessages is list && newMessages.size() == oldMessages.size() + 1
+        && newMessages.size() <= 300 && newMessages.hasAll(oldMessages)
+        && message is map
+        && message.keys().hasAll(['uid', 'text', 'createdAt'])
+        && message.keys().hasOnly(['uid', 'text', 'createdAt'])
+        && message.uid == request.auth.uid
+        && message.text is string && message.text.size() >= 1 && message.text.size() <= 500
+        && message.createdAt is number;
+    }
+    function validTribunalVote(data, voterUid, campaignId) {
+      let cardPath = /databases/$(database)/documents/cards/$(data.suspectId);
+      return data.keys().hasAll(['uid', 'suspectId', 'createdAt'])
+        && data.keys().hasOnly(['uid', 'suspectId', 'createdAt'])
+        && data.uid == voterUid && voterUid == request.auth.uid
+        && data.suspectId is string && data.suspectId.size() >= 1 && data.suspectId.size() <= 128
+        && exists(cardPath) && get(cardPath).data.character.camp == campaignId
+        && data.createdAt is number;
     }
 
     match /gms/{uid} { allow read: if owner(uid); allow write: if false; }
@@ -66,6 +126,52 @@ service cloud.firestore {
       match /private/{doc} {
         allow read, write: if isGM()
           && get(/databases/$(database)/documents/campaigns/$(campaignId)).data.ownerUid == request.auth.uid;
+      }
+    }
+
+    /* Tribunal rooms: members can debate and vote; only the campaign owner controls phases. */
+    match /campaigns/{campaignId}/tribunals/{tribunalId} {
+      allow read: if canReadTribunal(campaignId);
+      allow create: if campaignOwner(campaignId)
+        && validTribunal(request.resource.data, campaignId)
+        && request.resource.data.ownerUid == request.auth.uid
+        && request.resource.data.messages.size() == 0;
+      allow update: if (campaignOwner(campaignId)
+          && validTribunal(request.resource.data, campaignId)
+          && request.resource.data.ownerUid == resource.data.ownerUid
+          && request.resource.data.createdAt == resource.data.createdAt
+          && request.resource.data.campaignId == resource.data.campaignId
+          && request.resource.data.messages == resource.data.messages
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['phase', 'updatedAt']))
+        || (canReadTribunal(campaignId)
+          && tribunalPhase(campaignId, tribunalId) == 'debate'
+          && validTribunal(request.resource.data, campaignId)
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['messages'])
+          && request.resource.data.ownerUid == resource.data.ownerUid
+          && request.resource.data.campaignId == resource.data.campaignId
+          && request.resource.data.phase == resource.data.phase
+          && request.resource.data.title == resource.data.title
+          && request.resource.data.createdAt == resource.data.createdAt
+          && request.resource.data.updatedAt == resource.data.updatedAt
+          && validTribunalMessageAppend(resource.data, request.resource.data));
+      allow delete: if campaignOwner(campaignId);
+
+      match /votes/{voterUid} {
+        allow get: if canReadTribunal(campaignId)
+          && (campaignOwner(campaignId) || tribunalPhase(campaignId, tribunalId) == 'encerrado'
+            || voterUid == request.auth.uid);
+        allow list: if canReadTribunal(campaignId)
+          && (campaignOwner(campaignId) || tribunalPhase(campaignId, tribunalId) == 'encerrado');
+        allow create: if canReadTribunal(campaignId)
+          && tribunalPhase(campaignId, tribunalId) == 'votacao'
+          && voterUid == request.auth.uid
+          && validTribunalVote(request.resource.data, voterUid, campaignId);
+        allow update: if canReadTribunal(campaignId)
+          && tribunalPhase(campaignId, tribunalId) == 'votacao'
+          && voterUid == request.auth.uid
+          && validTribunalVote(request.resource.data, voterUid, campaignId)
+          && request.resource.data.uid == resource.data.uid;
+        allow delete: if false;
       }
     }
 

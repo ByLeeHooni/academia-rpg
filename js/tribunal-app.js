@@ -50,7 +50,7 @@ function AnimatedLights() {
   return h("group", { ref: group },
     h("pointLight", { color: "#ff365b", intensity: 34, distance: 14, position: [6, 6, 0], castShadow: false }),
     h("pointLight", { color: "#33cde2", intensity: 38, distance: 16, position: [-6, 5, 1], castShadow: false }),
-    h("spotLight", { color: "#ffffff", intensity: 65, distance: 24, angle: 0.58, penumbra: 0.7, position: [0, 12, 5], castShadow: true, "shadow-mapSize": [768, 768], "shadow-bias": -0.00015 }));
+    h("spotLight", { color: "#ffffff", intensity: 65, distance: 24, angle: 0.58, penumbra: 0.7, position: [0, 12, 5], castShadow: true }));
 }
 function Bench({ angle, index }) {
   const radius = 8.8, x = Math.sin(angle) * radius, z = Math.cos(angle) * radius;
@@ -107,7 +107,7 @@ function Room({ people, turnUid }) {
     h("fog", { attach: "fog", args: ["#070910", 16, 36] }),
     h("ambientLight", { intensity: 0.48, color: "#a8b8d0" }),
     h("hemisphereLight", { intensity: 0.48, color: "#ccd9ff", groundColor: "#11131b" }),
-    h("directionalLight", { position: [-4, 10, 7], intensity: 1.35, color: "#e8efff", castShadow: true, "shadow-mapSize": [1024, 1024], "shadow-camera-left": -18, "shadow-camera-right": 18, "shadow-camera-top": 18, "shadow-camera-bottom": -18, "shadow-bias": -0.0002 }),
+    h("directionalLight", { position: [-4, 10, 7], intensity: 1.35, color: "#e8efff", castShadow: true }),
     h(AnimatedLights),
     h(ReflectiveFloor),
     h(CourtFrame),

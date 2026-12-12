@@ -1,7 +1,7 @@
 /* Ponto de entrada: liga login → banco de dados → app (que está em js/*.js, scripts clássicos). */
 import { configured } from "./firebase.js?v=20261130-2";
 import { watchAuth, loginGoogle, logout, isGM } from "./auth.js?v=20261130-2";
-import { ensureUser, startSync, stopSync, persist, deleteCard, deleteCampaign, createCampaignInvite, disableCampaignInvite, joinCampaign, createTribunal, openTribunal, setTribunalPhase, sendTribunalMessage, castTribunalVote } from "./database.js?v=20261130-2";
+import { ensureUser, startSync, stopSync, persist, deleteCard, deleteCampaign, createCampaignInvite, disableCampaignInvite, joinCampaign, createTribunal, openTribunal, setTribunalPhase, sendTribunalMessage, castTribunalVote } from "./database.js?v=20261212-6";
 
 const AC = window.AC;
 AC.booted = true;

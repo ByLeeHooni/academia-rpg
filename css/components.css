@@ -159,3 +159,11 @@ td .at{display:inline-block;font:700 12px "Courier New",monospace;letter-spacing
  .share-context{align-items:flex-start;flex-direction:column;gap:3px}
 }
 
+
+/* Painel e estado da aba Tribual, usando a paleta monocromática da ficha. */
+.tribual-admin,.tribual-room{border-color:#303030;background:linear-gradient(145deg,#141414,#0b0b0b)}
+.tribual-state{padding:5px 8px;border:1px solid #555;color:#888;font:10px 'Courier New',monospace;letter-spacing:.12em}
+.tribual-state.is-open{border-color:#aaa;color:#eee}
+.tribual-admin>p,.tribual-room>p{max-width:62ch;line-height:1.6}
+.tribual-wait{display:flex;align-items:center;gap:10px;margin-top:16px;padding:12px;border-left:2px solid #888;background:#101010;color:#bbb;font-size:12px}
+.tribual-wait span{color:#fff;font-size:18px}

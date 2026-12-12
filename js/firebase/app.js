@@ -1,7 +1,7 @@
 /* Ponto de entrada: liga login → banco de dados → app (que está em js/*.js, scripts clássicos). */
 import { configured } from "./firebase.js?v=20261130-2";
 import { watchAuth, loginGoogle, logout, isGM } from "./auth.js?v=20261130-2";
-import { ensureUser, startSync, stopSync, persist, deleteCard, deleteCampaign, createCampaignInvite, disableCampaignInvite, joinCampaign } from "./database.js?v=20261130-2";
+import { ensureUser, startSync, stopSync, persist, deleteCard, deleteCampaign, createCampaignInvite, disableCampaignInvite, joinCampaign, createTribunal, openTribunal, setTribunalPhase, sendTribunalMessage, castTribunalVote } from "./database.js?v=20261130-2";
 
 const AC = window.AC;
 AC.booted = true;
@@ -14,6 +14,11 @@ const msg = e => ({
 AC.login = async () => { try { AC.err = ""; await loginGoogle(); } catch (e) { AC.error(msg(e)); } };
 AC.logout = async () => { stopSync(); try { await logout(); } catch (e) { AC.error(msg(e)); } };
 AC.persist = persist;
+AC.createTribunal = createTribunal;
+AC.openTribunal = openTribunal;
+AC.setTribunalPhase = setTribunalPhase;
+AC.sendTribunalMessage = sendTribunalMessage;
+AC.castTribunalVote = castTribunalVote;
 AC.deleteCard = deleteCard;
 AC.deleteCampaign = deleteCampaign;
 AC.createCampaignInvite = createCampaignInvite;

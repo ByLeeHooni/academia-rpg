@@ -98,3 +98,39 @@ td .at{display:inline-block;font:700 12px "Courier New",monospace;letter-spacing
 #who em{font-style:normal;font-size:9px;letter-spacing:.1em;background:#fff;color:#000;padding:1px 6px}
 
 .ficha.read-only input,.ficha.read-only textarea,.ficha.read-only select{pointer-events:none;opacity:.78}
+
+/* controles de proprietário, alinhados aos cartões e botões do sistema */
+.owner-delete{z-index:3;display:grid;place-items:center;width:30px;height:30px;padding:0;border:1px solid #ffffff44;border-radius:4px;background:#090909e8;color:#ddd;font:20px/1 "Courier New",monospace;opacity:.82;transition:opacity .18s,border-color .18s,background .18s,color .18s}
+.owner-delete:hover{border-color:#fff;background:#fff;color:#000;box-shadow:0 0 12px #ffffff55}
+.owner-delete:focus-visible{opacity:1}
+.owner-delete:focus-visible{outline:2px solid #fff;outline-offset:2px}
+.ban>.owner-delete{position:absolute;top:10px;right:10px;z-index:3}
+.owner-card-actions{display:flex;justify-content:flex-end;padding-top:10px;margin:0 0 16px;border-top:1px solid #262626}
+.owner-delete-full{display:inline-flex;align-items:center;gap:8px;border:1px solid #343434;background:#111;color:#aaa}
+.owner-delete-full:before{content:"×";font:18px/1 "Courier New",monospace}
+.owner-delete-full:hover{border-color:#888;background:#1b1b1b;color:#fff}
+.campaign-tools{gap:8px;margin-bottom:14px}
+.owner-link-revoke{border:1px solid #393030;background:transparent;color:#cdbebe}
+.owner-link-revoke:hover{border-color:#765555;background:#201818;color:#fff}
+.share-panel>b{display:block;margin-bottom:4px;font:700 12px "Courier New",monospace;letter-spacing:.14em;text-transform:uppercase}
+.share-panel>p{max-width:64ch;margin:4px 0 12px;font-size:12px;line-height:1.55;color:var(--mu)}
+.share-controls{display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:8px;align-items:stretch;margin:10px 0}
+.share-controls .dd{width:100%;min-width:0}
+.share-controls .dd-b{min-height:36px}
+.share-controls>button{min-height:36px}
+.share-revoke-all{border:1px solid #343434;background:transparent;color:#aaa}
+.share-revoke-all:hover{border-color:#777;background:#1b1b1b;color:#fff}
+.share-grants{display:grid;gap:6px;margin-top:10px}
+.share-grant{display:flex;align-items:center;gap:10px;min-height:38px;padding:5px 8px 5px 10px;border:1px solid #282828;border-radius:4px;background:#0d0d0d}
+.share-grant>small{min-width:0;color:#ddd;overflow:hidden;text-overflow:ellipsis;font-size:12px}
+.share-grant>.red{margin-left:auto;white-space:nowrap;border:1px solid #303030;border-radius:3px;padding:4px 8px;color:#aaa;font-size:11px;transition:background .16s,color .16s,border-color .16s}
+.share-grant>.red:hover{border-color:#777;background:#222;color:#fff}
+.share-count{display:block;margin-top:10px;color:#858585;font-size:10px;letter-spacing:.04em}
+@media(max-width:620px){
+ .owner-delete{width:34px;height:34px}
+ .share-controls{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
+ .share-controls .dd{grid-column:1/-1}
+ .share-controls>[data-a="sharecard"],.share-controls>[data-a="unshareall"]{width:100%}
+ .campaign-tools{justify-content:flex-start!important}
+}
+

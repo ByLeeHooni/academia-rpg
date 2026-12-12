@@ -104,7 +104,8 @@ td .at{display:inline-block;font:700 12px "Courier New",monospace;letter-spacing
 .owner-delete:hover{border-color:#fff;background:#fff;color:#000;box-shadow:0 0 12px #ffffff55}
 .owner-delete:focus-visible{opacity:1;outline:2px solid #fff;outline-offset:2px}
 .ban>.owner-delete{position:absolute;top:10px;right:10px;z-index:3}
-.owner-card-actions{display:flex;justify-content:flex-end;padding-top:10px;margin:0 0 16px;border-top:1px solid #262626}
+.owner-card-actions{display:flex;align-items:center;justify-content:flex-end;gap:12px;padding-top:10px;margin:14px 0 0;border-top:1px solid #262626}
+.owner-card-actions>span{margin-right:auto;color:var(--mu);font:10px "Courier New",monospace;letter-spacing:.12em;text-transform:uppercase}
 .owner-delete-full{display:inline-flex;align-items:center;gap:8px;border:1px solid #343434;background:#111;color:#aaa}
 .owner-delete-full:before{content:"×";font:18px/1 "Courier New",monospace}
 .owner-delete-full:hover{border-color:#888;background:#1b1b1b;color:#fff}
@@ -112,7 +113,7 @@ td .at{display:inline-block;font:700 12px "Courier New",monospace;letter-spacing
 .owner-link-revoke{border:1px solid #343434;background:transparent;color:#aaa}
 .owner-link-revoke:hover{border-color:#777;background:#1b1b1b;color:#fff}
 .share-panel>b{display:block;margin-bottom:4px;font:700 12px "Courier New",monospace;letter-spacing:.14em;text-transform:uppercase}
-.share-panel>p{max-width:64ch;margin:4px 0 12px;font-size:12px;line-height:1.55;color:var(--mu)}
+.share-panel .ficha-settings-content>p{max-width:64ch;margin:4px 0 12px;font-size:12px;line-height:1.55;color:var(--mu)}
 .share-controls{display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:8px;align-items:stretch;margin:10px 0}
 .share-controls .dd{width:100%;min-width:0}
 .share-controls .dd-b{min-height:36px}
@@ -125,11 +126,36 @@ td .at{display:inline-block;font:700 12px "Courier New",monospace;letter-spacing
 .share-grant>.red{margin-left:auto;white-space:nowrap;border:1px solid #303030;border-radius:3px;padding:4px 8px;color:#aaa;font-size:11px;transition:background .16s,color .16s,border-color .16s}
 .share-grant>.red:hover{border-color:#777;background:#222;color:#fff}
 .share-count{display:block;margin-top:10px;color:#858585;font-size:10px;letter-spacing:.04em}
+.ficha-meta{position:relative}
+.ficha-settings-toggle{position:absolute;top:10px;right:10px;z-index:2;display:grid;place-items:center;width:36px;height:36px;padding:0;border:1px solid #303030;border-radius:4px;background:#0b0b0b;color:#aaa;transition:color .18s,border-color .18s,background .18s}
+.ficha-settings-toggle svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round;transition:transform .2s}
+.ficha-settings-toggle:hover,.ficha-settings-toggle.is-open{border-color:#777;background:#1a1a1a;color:#fff}
+.ficha-settings-toggle.is-open svg{transform:rotate(28deg)}
+.ficha-settings-toggle:focus-visible,.ficha-settings-close:focus-visible{outline:2px solid #fff;outline-offset:2px}
+.ficha-settings{margin:0 0 16px;padding:16px}
+.ficha-settings-head{display:flex;align-items:flex-start;gap:12px;border-bottom:1px solid #262626}
+.ficha-settings-tabs{flex:1;margin:0;border:0}
+.ficha-settings-tabs button{padding:7px 4px 10px}
+.ficha-settings-close{display:grid;place-items:center;flex:none;width:30px;height:30px;margin-top:1px;padding:0;border:1px solid #303030;border-radius:4px;background:#0b0b0b;color:#aaa;font-size:18px;line-height:1}
+.ficha-settings-close:hover{border-color:#777;background:#1a1a1a;color:#fff}
+.ficha-settings-content{padding-top:12px}
+.share-view{display:flex;align-items:flex-start;gap:12px;padding:12px;border:1px solid #282828;border-radius:4px;background:#0d0d0d}
+.share-view-mark{display:grid;place-items:center;flex:none;width:26px;height:26px;border:1px solid #666;border-radius:50%;color:#ddd;font:14px "Courier New",monospace}
+.share-view>div{min-width:0}
+.share-view b{font:700 11px "Courier New",monospace;letter-spacing:.12em;text-transform:uppercase}
+.share-view p{margin:4px 0;color:#ddd;font-size:12px}
+.share-view small{color:var(--mu);font-size:11px}
+.share-context{display:flex;justify-content:space-between;gap:12px;margin-top:8px;padding:8px 10px;border-left:2px solid #555;background:#111}
+.share-context>span{color:var(--mu);font:10px "Courier New",monospace;letter-spacing:.12em;text-transform:uppercase}
+.share-context>b{font-size:12px;font-weight:500}
 @media(max-width:620px){
  .owner-delete{width:34px;height:34px}
  .share-controls{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
  .share-controls .dd{grid-column:1/-1}
  .share-controls>[data-a="sharecard"],.share-controls>[data-a="unshareall"]{width:100%}
  .campaign-tools{justify-content:flex-start!important}
+ .ficha-settings{padding:12px}
+ .ficha-settings-toggle{top:8px;right:8px;width:34px;height:34px}
+ .share-context{align-items:flex-start;flex-direction:column;gap:3px}
 }
 

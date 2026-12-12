@@ -8,8 +8,8 @@ window.AC = {
   libSeed: () => LIB_SEED(),
   pendToasts: () => pendToasts(),
   keepTyping(fn) { /* aplica dados remotos sem perder o que a pessoa está digitando */
-    const a = document.activeElement, p = a && a.dataset && a.dataset.p, v = p ? a.value : null, num = a && a.type === "number";
-    fn(); if (p && v !== null) try { setP(p, num ? +v : v); } catch (e) {}
+    const a = document.activeElement, p = a && a.dataset && a.dataset.p, v = p ? a.value : (a && /^(INPUT|TEXTAREA)$/.test(a.tagName) ? a.value : null), id = a && !p && a.id, start = a && !p && a.selectionStart, end = a && !p && a.selectionEnd, num = a && a.type === "number";
+    fn(); if (p && v !== null) try { setP(p, num ? +v : v); } catch (e) {} else if (id && v !== null) { const n = document.getElementById(id); if (n) { n.value = v; n.focus(); try { n.setSelectionRange(start, end); } catch (_) {} } }
     renderKeep();
   },
   login() {}, logout() {}, persist: async () => {},
@@ -17,7 +17,7 @@ window.AC = {
   setUser(u) {
     if (!u) {
       Object.assign(this, { uid: "", name: "", email: "", photo: "", gm: false, asPlayer: false, status: "out" });
-      S.chars = []; S.pub = {}; S.pend = []; S.log = []; S.camps = []; S.threats = []; S.lib = { powers: [], rit: [], inv: [], ult: [] };
+      S.chars = []; S.pub = {}; S.pend = []; S.log = []; S.camps = []; S.threats = []; S.tribunals = []; S.tribunalVotes = {}; S.tribunalMyVotes = {}; S.activeTribunal = null; S.lib = { powers: [], rit: [], inv: [], ult: [] };
       snapAll(); this.setHeader(); renderKeep();
     } else Object.assign(this, u);
   },
@@ -30,9 +30,9 @@ window.AC = {
   }
 };
 function renderKeep() {
-  const a = document.activeElement, p = a && a.dataset && a.dataset.p, s = a && a.selectionStart, e = a && a.selectionEnd;
+  const a = document.activeElement, p = a && a.dataset && a.dataset.p, id = a && !p && a.id, v = a && !p && /^(INPUT|TEXTAREA)$/.test(a.tagName) ? a.value : null, s = a && a.selectionStart, e = a && a.selectionEnd;
   render();
-  if (p) { const n = document.querySelector(`[data-p="${p}"]`); if (n) { n.focus(); try { n.setSelectionRange(s, e); } catch (_) {} } }
+  if (p) { const n = document.querySelector(`[data-p="${p}"]`); if (n) { n.focus(); try { n.setSelectionRange(s, e); } catch (_) {} } } else if (id && v !== null) { const n=document.getElementById(id); if(n){n.value=v;n.focus();try{n.setSelectionRange(s,e)}catch(_){}} }
 }
 function gateHtml() {
   const s = AC.status, box = t => `<div class="gate"><div class="card pad">${t}</div></div>`;

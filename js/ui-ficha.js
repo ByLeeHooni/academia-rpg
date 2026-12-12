@@ -5,7 +5,7 @@ function acc(base,k,ci){const a=arr(ci,k),L=LISTS[k],pre=ci==="lib"?`lib.${k}.`:
 const pxy=i=>{const a=(-90+i*60)*Math.PI/180;return[150+108*Math.cos(a),150+108*Math.sin(a)]};const pos=i=>{const[x,y]=pxy(i);return `left:${x}px;top:${y}px`};
 const tot=(c,s)=>(+s.t||0)+(+s.o||0); /* total = treino + outros */
 function rtab(c,ci){const P=`chars.${ci}.`;
- if(rt==="tribual"){const camp=S.camps.find(o=>o.id===c.camp),sessions=(camp?.tribualSessions||[]).slice().reverse();return `<section class="card pad tribual-room"><small style="color:var(--mu);letter-spacing:.12em">${esc(camp?.name||"CAMPANHA")}</small><h2 style="margin:8px 0">Tribual</h2>${sessions.length?sessions.map(s=>`<div class="tribual-session-card"><div><b>${esc(s.name)}</b><small>${esc(s.status||"Preparação")}</small></div><span>JULGAMENTO</span></div>`).join(""):`<p style="color:var(--mu)">Nenhum julgamento foi criado nesta campanha.</p>`}<div class="tribual-wait"><span aria-hidden="true">✦</span><b>As ferramentas de interação online serão adicionadas na próxima etapa.</b></div></section>`;}
+ if(rt==="tribunal")return tribunalPlayerRoom(c);
  if(rt==="combate")return `<div class="row" style="margin-bottom:8px"><input id="ex" placeholder="Rolar dados (ex: 2d6+3)" style="flex:1"><button class="btn" data-a="rollx">🎲 Rolar</button></div>`+acc(P,"atk",ci)+`<div class="row" style="margin:8px 0">${[4,6,8,10,12,20].map(d=>`<button class="btn" data-a="roll" data-d="${d}">D${d}</button>`).join("")}</div>`;
  if(rt==="inv")return acc(P,"inv",ci);
  if(rt==="bond")return bondTab(c,ci);

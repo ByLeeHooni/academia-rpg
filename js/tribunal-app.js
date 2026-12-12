@@ -89,7 +89,7 @@ function SpriteCharacter({ person, index, count, turnUid }) {
   const tint = person.trialProfile?.color || color;
   const imageUrl = person.spritePack?.[person.trialProfile?.expression] || person.spritePack?.idle || person.sprite;
   const position = [Math.sin(angle) * radius, 0.15, Math.cos(angle) * radius];
-  const isTurn = person.ownerUid && person.ownerUid === turnUid;
+  const isTurn = person.id === turnUid || (person.ownerUid && person.ownerUid === turnUid);
   return h(Billboard, { position, follow: true, lockX: false, lockY: false, lockZ: false },
     h("mesh", { position: [0, 1.45, 0], castShadow: true }, h("planeGeometry", { args: [1.26, 2.05] }), h("meshBasicMaterial", { color: "#ffffff", transparent: true, opacity: 0.08, side: 2 })),
     h(Image, { url: imageUrl || avatarSprite(person, tint), position: [0, 1.49, 0.045], scale: [1.14, 1.58], transparent: true, toneMapped: false }),
@@ -125,7 +125,7 @@ function App() {
   const [user, setUser] = useState(null), [gm, setGm] = useState(false), [campaign, setCampaign] = useState(null), [session, setSession] = useState(null);
   const [people, setPeople] = useState([]), [votes, setVotes] = useState([]), [myVote, setMyVote] = useState(null);
   const [loading, setLoading] = useState(true), [error, setError] = useState(""), [message, setMessage] = useState(""), [busy, setBusy] = useState(false);
-  const [presence, setPresence] = useState({}), [spritePack, setSpritePack] = useState({}), [profileDraft, setProfileDraft] = useState({}), [spriteBusy, setSpriteBusy] = useState(false), [spriteNote, setSpriteNote] = useState("");
+  const [presence, setPresence] = useState({}), [spritePack, setSpritePack] = useState({}), [profileDraft, setProfileDraft] = useState({}), [myCards, setMyCards] = useState([]), [selectedCardId, setSelectedCardId] = useState(""), [spriteBusy, setSpriteBusy] = useState(false), [spriteNote, setSpriteNote] = useState("");
   const bottom = useRef(null);
   useEffect(() => watchAuth(async nextUser => {
     setUser(nextUser || null);
@@ -148,13 +148,14 @@ function App() {
       setCampaign(data);
       return Promise.all([
         getDoc(sessionRef),
-        getDocs(query(collection(db, "pub"), where("camp", "==", campaignId))).then(rows => rows.docs.map(x => ({ id: x.id, ...x.data() })))
+        getDocs(query(collection(db, "pub"), where("camp", "==", campaignId))).then(rows => rows.docs.map(x => ({ id: x.id, ...x.data() }))),
+        getDocs(query(collection(db, "cards"), where("ownerUid", "==", user.uid))).then(rows => rows.docs.map(x => ({ id: x.id, ...x.data() })).filter(card => card.character?.camp === campaignId))
       ]);
     }).then(result => {
       if (!active || !result) return;
-      const [sessionSnap, cards] = result;
+      const [sessionSnap, cards, ownCards] = result;
       if (!sessionSnap.exists()) throw new Error("Esta sala do Tribunal não existe mais.");
-      setSession({ id: sessionSnap.id, ...sessionSnap.data() }); setPeople(cards);
+      setSession({ id: sessionSnap.id, ...sessionSnap.data() }); setPeople(cards); setMyCards(ownCards);
       unsubs.push(onSnapshot(campaignRef, snap => {
         if (!snap.exists()) { setError("Esta campanha não existe mais."); setSession(null); return; }
         const updated = { id: snap.id, ...snap.data() }; setCampaign(updated);
@@ -162,7 +163,14 @@ function App() {
       }, err => setError(err.message || "O acesso à campanha foi encerrado.")));
       unsubs.push(onSnapshot(sessionRef, snap => { if (!snap.exists()) { setError("Esta sala foi encerrada ou removida."); setSession(null); return; } setSession({ id: snap.id, ...snap.data() }); }, err => setError(err.message || "O acesso a esta sala foi encerrado.")));
       unsubs.push(onSnapshot(query(collection(db, "pub"), where("camp", "==", campaignId)), rows => setPeople(rows.docs.map(x => ({ id: x.id, ...x.data() })))));
-      unsubs.push(onSnapshot(collection(sessionRef, "presence"), rows => setPresence(Object.fromEntries(rows.docs.map(x => [x.id, x.data()]))), err => setError(err.message || "Não foi possível sincronizar os personagens.")));
+      unsubs.push(onSnapshot(collection(sessionRef, "presence"), rows => {
+        const profiles = Object.fromEntries(rows.docs.map(x => [x.id, x.data()])); setPresence(profiles);
+        setSelectedCardId(current => {
+          if (current) return current;
+          const saved = rows.docs.map(x => x.data()).filter(x => x.uid === user.uid && x.characterId && ownCards.some(card => card.id === x.characterId)).sort((a, b) => (b.updatedAt || 0) - (a.updatedAt || 0))[0];
+          return saved?.characterId || ownCards[0]?.id || "";
+        });
+      }, err => setError(err.message || "Não foi possível sincronizar os personagens.")));
       setLoading(false);
     }).catch(err => { if (active) { setError(err.message || "Não foi possível abrir o Tribunal."); setLoading(false); } });
     return () => { active = false; unsubs.forEach(off => off()); };
@@ -171,17 +179,17 @@ function App() {
     if (!user || !campaignId || !sessionId || !people.length) return;
     const unsubs = [], requested = new Set();
     people.forEach(person => {
-      const uid = person.ownerUid || person.id;
-      [presence[uid]?.expression || "idle", "idle"].forEach(expression => {
-        const key = uid + "--" + expression;
+      const characterId = person.id;
+      [presence[characterId]?.expression || "idle", "idle"].forEach(expression => {
+        const key = characterId + "--" + expression;
         if (requested.has(key)) return;
         requested.add(key);
         const ref = doc(db, "campaigns", campaignId, "tribunals", sessionId, "sprites", key);
         unsubs.push(onSnapshot(ref, snap => setSpritePack(old => {
-          const next = { ...old, [uid]: { ...(old[uid] || {}) } };
-          if (snap.exists()) next[uid][expression] = snap.data().dataUrl;
-          else delete next[uid][expression];
-          if (!Object.keys(next[uid]).length) delete next[uid];
+          const next = { ...old, [characterId]: { ...(old[characterId] || {}) } };
+          if (snap.exists()) next[characterId][expression] = snap.data().dataUrl;
+          else delete next[characterId][expression];
+          if (!Object.keys(next[characterId]).length) delete next[characterId];
           return next;
         }), err => setError(err.message || "Não foi possível carregar o sprite atual.")));
       });
@@ -199,22 +207,40 @@ function App() {
   }, [user, session?.phase, campaign?.ownerUid, gm]);
   const colorFor = uid => palette[Math.abs(String(uid || "").split("").reduce((n, c) => n + c.charCodeAt(0), 0)) % palette.length];
   const isMaster = !!user && !!campaign && campaign.ownerUid === user.uid && gm;
-  const turnUid = session && "currentSpeakerUid" in session ? session.currentSpeakerUid : (session?.messages?.length ? session.messages[session.messages.length - 1].uid : "");
-  const myPublicCharacter = people.find(p => (p.ownerUid || p.id) === user?.uid);
-  const myProfile = presence[user?.uid] || {};
+  const turnUid = session && "currentSpeakerId" in session ? session.currentSpeakerId : (session && "currentSpeakerUid" in session ? session.currentSpeakerUid : (session?.messages?.length ? session.messages[session.messages.length - 1].uid : ""));
+  const selectedCard = myCards.find(card => card.id === selectedCardId);
+  const selectedCharacter = selectedCard?.character || {};
+  const selectedPublicCard = people.find(card => card.id === selectedCardId);
+  const myProfile = presence[selectedCardId] || {};
   const myExpression = myProfile.expression || "idle";
   const displayProfile = {
-    name: profileDraft.name ?? myProfile.name ?? myPublicCharacter?.name ?? myPublicCharacter?.player ?? user?.displayName ?? "Estudante",
-    ultimate: profileDraft.ultimate ?? myProfile.ultimate ?? "",
+    name: selectedCharacter.name || "Ficha sem nome",
+    player: selectedCard?.ownerName || selectedPublicCard?.player || user?.displayName || "Jogador",
+    ultimate: selectedCharacter.ultimate?.name || "",
     color: profileDraft.color ?? myProfile.color ?? colorFor(user?.uid),
   };
   const persistPresence = async (changes = {}) => {
-    if (!user) return;
-    const value = { uid: user.uid, name: displayProfile.name.trim().slice(0, 48) || "Estudante", ultimate: displayProfile.ultimate.trim().slice(0, 64), color: displayProfile.color, expression: myExpression, speaking: !!myProfile.speaking, updatedAt: Date.now(), ...changes };
-    setPresence(old => ({ ...old, [user.uid]: { ...(old[user.uid] || {}), ...value } }));
-    try { await setDoc(doc(db, "campaigns", campaignId, "tribunals", sessionId, "presence", user.uid), value, { merge: true }); }
+    if (!user || !selectedCard) return;
+    const value = { uid: user.uid, characterId: selectedCard.id, name: String(selectedCharacter.name || "").slice(0, 80), ultimate: String(selectedCharacter.ultimate?.name || "").slice(0, 128), color: displayProfile.color, expression: myExpression, speaking: !!myProfile.speaking, updatedAt: Date.now(), ...changes };
+    setPresence(old => ({ ...old, [selectedCard.id]: { ...(old[selectedCard.id] || {}), ...value } }));
+    try { await setDoc(doc(db, "campaigns", campaignId, "tribunals", sessionId, "presence", selectedCard.id), value, { merge: true }); }
     catch (err) { setError(err.message || "Não foi possível atualizar seu personagem."); }
   };
+  const chooseCard = async event => {
+    const id = event.target.value, card = myCards.find(item => item.id === id);
+    if (!card || !user) return;
+    setSelectedCardId(id); setProfileDraft({});
+    const existing = presence[id] || {}, character = card.character || {};
+    const value = { uid: user.uid, characterId: id, name: String(character.name || ""), ultimate: String(character.ultimate?.name || ""), color: existing.color || colorFor(user.uid), expression: existing.expression || "idle", speaking: false, updatedAt: Date.now() };
+    setPresence(old => ({ ...old, [id]: { ...existing, ...value } }));
+    try { await setDoc(doc(db, "campaigns", campaignId, "tribunals", sessionId, "presence", id), value, { merge: true }); }
+    catch (err) { setError(err.message || "Não foi possível selecionar esta ficha."); }
+  };
+  useEffect(() => {
+    if (!user || !selectedCard || !selectedCardId) return;
+    if (myProfile.characterId === selectedCardId && myProfile.name === displayProfile.name && myProfile.ultimate === displayProfile.ultimate) return;
+    persistPresence();
+  }, [user?.uid, selectedCardId, selectedCard, myProfile.characterId, myProfile.name, myProfile.ultimate]);
   const changeExpression = async expression => { if (!EXPRESSIONS.includes(expression)) return; await persistPresence({ expression }); };
   const setSpeaking = value => { if (user) persistPresence({ speaking: value }).catch(() => {}); };
   const uploadSprites = async event => {
@@ -225,14 +251,14 @@ function App() {
     try {
       for (const { file, expression } of selected.slice(0, 10)) {
         const dataUrl = await toOptimizedSprite(file);
-        await setDoc(doc(db, "campaigns", campaignId, "tribunals", sessionId, "sprites", user.uid + "--" + expression), { uid: user.uid, expression, dataUrl, updatedAt: Date.now() });
+        await setDoc(doc(db, "campaigns", campaignId, "tribunals", sessionId, "sprites", selectedCardId + "--" + expression), { uid: user.uid, characterId: selectedCardId, expression, dataUrl, updatedAt: Date.now() });
       }
       setSpriteNote(selected.length > 10 ? "As primeiras 10 expressões foram enviadas." : selected.length + " expressão(ões) sincronizada(s) com a sala.");
     } catch (err) { setError(err.message || "Falha ao enviar os sprites."); }
     finally { setSpriteBusy(false); }
   };
   const removeSprite = async expression => {
-    try { await deleteDoc(doc(db, "campaigns", campaignId, "tribunals", sessionId, "sprites", user.uid + "--" + expression)); setSpriteNote(EXPRESSION_LABELS[expression] + " removida. O personagem usará o retrato padrão."); }
+    try { await deleteDoc(doc(db, "campaigns", campaignId, "tribunals", sessionId, "sprites", selectedCardId + "--" + expression)); setSpriteNote(EXPRESSION_LABELS[expression] + " removida. O personagem usará o retrato padrão."); }
     catch (err) { setError(err.message || "Não foi possível remover o sprite."); }
   };
   useEffect(() => { bottom.current?.scrollIntoView({ behavior: "smooth", block: "end" }); }, [session?.messages?.length]);
@@ -240,7 +266,7 @@ function App() {
     event.preventDefault(); const body = message.trim();
     if (!body || !session || session.phase !== "debate" || busy) return;
     setBusy(true); setError("");
-    try { await updateDoc(doc(db, "campaigns", campaignId, "tribunals", sessionId), { messages: arrayUnion({ uid: user.uid, text: body.slice(0, 500), createdAt: Date.now() }) }); setMessage(""); }
+    try { const post = { uid: user.uid, text: body.slice(0, 500), createdAt: Date.now() }; if (selectedCard) post.characterId = selectedCard.id; await updateDoc(doc(db, "campaigns", campaignId, "tribunals", sessionId), { messages: arrayUnion(post) }); setMessage(""); }
     catch (err) { setError(err.message || "Falha ao enviar argumento."); } finally { setBusy(false); }
   };
   const setPhase = async phase => {
@@ -252,7 +278,7 @@ function App() {
   const setCurrentSpeaker = async uid => {
     if (!isMaster || busy) return;
     setBusy(true); setError("");
-    try { await updateDoc(doc(db, "campaigns", campaignId, "tribunals", sessionId), { currentSpeakerUid: uid, updatedAt: Date.now() }); }
+    try { await updateDoc(doc(db, "campaigns", campaignId, "tribunals", sessionId), { currentSpeakerId: uid, updatedAt: Date.now() }); }
     catch (err) { setError(err.message || "Falha ao atualizar a fala em pauta."); } finally { setBusy(false); }
   };
   const castVote = async suspectId => {
@@ -276,31 +302,34 @@ function App() {
     ),
     h("div", { className: "trial-layout" },
       h("section", { className: "trial-arena" },
-        h(Arena, { people: people.map(p => { const ownerUid = p.ownerUid || p.id, trialProfile = presence[ownerUid] || {}; return { ...p, ownerUid, name: trialProfile.name || p.name || p.player || "Estudante", trialProfile, spritePack: spritePack[ownerUid] || {}, sprite: avatarSprite(p, trialProfile.color || colorFor(ownerUid)) }; }), turnUid }),
+        h(Arena, { people: people.map(p => { const ownerUid = p.ownerUid || p.id, trialProfile = presence[p.id]?.characterId === p.id ? presence[p.id] : {}; return { ...p, ownerUid, name: trialProfile.name || p.name || p.player || "Estudante", trialProfile, spritePack: spritePack[p.id] || {}, sprite: avatarSprite(p, trialProfile.color || colorFor(ownerUid)) }; }), turnUid }),
         h("div", { className: "trial-overlay trial-overlay-top" }, h("span", { className: "trial-phase-mark" }, phaseName(session?.phase)), h("span", null, "CÂMERA LIVRE · ARRASTE PARA GIRAR")),
         h("div", { className: "trial-overlay trial-overlay-bottom" }, h("span", null, "FICHAS NA CAMPANHA"), h("b", null, String(people.length).padStart(2, "0"))),
       ),
       h("aside", { className: "trial-side" },
         h("div", { className: "trial-room-head" }, h("span", { className: "trial-kicker" }, "SESSÃO AO VIVO"), h("h1", null, session?.title || "Tribunal"), h("p", null, campaign?.name || "")),
         h("section", { className: "trial-character-controls" },
-        h("div", { className: "trial-section-head" }, h("h2", null, "Seu personagem"), h("span", null, spritePack[user.uid]?.[myExpression] ? "EXPRESSÃO ATIVA" : "SPRITE PADRÃO")),
+        h("div", { className: "trial-section-head" }, h("h2", null, "Sua ficha no Tribunal"), h("span", null, selectedCard && spritePack[selectedCardId]?.[myExpression] ? "EXPRESSÃO ATIVA" : "SPRITE PADRÃO")),
           h("div", { className: "trial-profile-fields" },
-            h("label", null, "Nome", h("input", { value: displayProfile.name, maxLength: 48, onChange: e => setProfileDraft(old => ({ ...old, name: e.target.value })), placeholder: "Nome no tribunal" })),
-            h("label", null, "Ultimate", h("input", { value: displayProfile.ultimate, maxLength: 64, onChange: e => setProfileDraft(old => ({ ...old, ultimate: e.target.value })), placeholder: "Ex.: Ultimate Detective" })),
+            h("label", { className: "trial-card-select" }, "Ficha ativa", h("select", { value: selectedCardId, onChange: chooseCard, disabled: !myCards.length }, myCards.length ? myCards.map(card => h("option", { key: card.id, value: card.id }, (card.ownerName || "Jogador") + " · " + (card.character?.name || "Ficha sem nome"))) : h("option", { value: "" }, "Nenhuma ficha nesta campanha"))),
+            h("label", null, "Personagem", h("input", { value: displayProfile.name, readOnly: true, title: "Nome lido da ficha" })),
+            h("label", null, "Ultimate", h("input", { value: displayProfile.ultimate || "—", readOnly: true, title: "Ultimate lido da ficha" })),
+            h("label", { className: "trial-player-field" }, "Jogador", h("input", { value: displayProfile.player, readOnly: true, title: "Nome da conta que criou a ficha" })),
             h("label", { className: "trial-color-field" }, "Cor", h("input", { type: "color", value: /^#[0-9a-f]{6}$/i.test(displayProfile.color) ? displayProfile.color : "#32d4d7", onChange: e => setProfileDraft(old => ({ ...old, color: e.target.value })) })),
           ),
-          h("div", { className: "trial-expression-grid", "aria-label": "Expressão do personagem" }, ...EXPRESSIONS.map(expression => h("button", { key: expression, type: "button", className: "trial-expression" + (myExpression === expression ? " active" : "") + (spritePack[user.uid]?.[expression] ? " has-sprite" : ""), onClick: () => changeExpression(expression), title: spritePack[user.uid]?.[expression] ? "Sprite personalizado" : "Usar sprite padrão" }, h("span", null, EXPRESSION_LABELS[expression]), h("small", null, spritePack[user.uid]?.[expression] ? "●" : "○")))),
+          h("div", { className: "trial-expression-grid", "aria-label": "Expressão do personagem" }, ...EXPRESSIONS.map(expression => h("button", { key: expression, type: "button", disabled: !selectedCard, className: "trial-expression" + (myExpression === expression ? " active" : "") + (spritePack[selectedCardId]?.[expression] ? " has-sprite" : ""), onClick: () => changeExpression(expression), title: spritePack[selectedCardId]?.[expression] ? "Sprite personalizado" : "Usar sprite padrão" }, h("span", null, EXPRESSION_LABELS[expression]), h("small", null, spritePack[selectedCardId]?.[expression] ? "●" : "○")))),
           h("div", { className: "trial-sprite-actions" },
-          h("label", { className: "trial-upload-button" }, spriteBusy ? "Otimizando sprites…" : "Enviar pasta de expressões", h("input", { type: "file", accept: "image/*", multiple: true, ref: input => { if (input) input.webkitdirectory = true; }, disabled: spriteBusy, onChange: uploadSprites, "aria-label": "Selecionar pasta de expressões" })),
-            h("button", { type: "button", className: "trial-save-profile", onClick: () => persistPresence() }, "Salvar perfil"),
+          h("label", { className: "trial-upload-button" }, spriteBusy ? "Otimizando sprites…" : "Enviar pasta de expressões", h("input", { type: "file", accept: "image/*", multiple: true, ref: input => { if (input) input.webkitdirectory = true; }, disabled: spriteBusy || !selectedCard, onChange: uploadSprites, "aria-label": "Selecionar pasta de expressões" })),
+            h("button", { type: "button", className: "trial-save-profile", disabled: !selectedCard, onClick: () => persistPresence() }, "Salvar perfil"),
           ),
-          h("p", { className: "trial-hint" }, "Nomeie os arquivos idle, talking, thinking, point, happy, angry, sad, shock, despair e hurt. Aceita também nomes em português; imagens são otimizadas antes do envio."),
-          h("button", { type: "button", className: "trial-speaking-button" + (myProfile.speaking ? " speaking" : ""), onPointerDown: e => { e.currentTarget.setPointerCapture?.(e.pointerId); setSpeaking(true); }, onPointerUp: () => setSpeaking(false), onPointerCancel: () => setSpeaking(false), onPointerLeave: () => setSpeaking(false), onBlur: () => setSpeaking(false), onKeyDown: e => { if (e.key === " " || e.key === "Enter") { e.preventDefault(); setSpeaking(true); } }, onKeyUp: e => { if (e.key === " " || e.key === "Enter") setSpeaking(false); } }, myProfile.speaking ? "● FALANDO" : "Segure para indicar fala"),
+          !myCards.length && h("p", { className: "trial-hint" }, "Esta conta ainda não tem uma ficha própria nesta campanha. Entre em uma ficha ou crie uma para aparecer como personagem no cenário."),
+          h("p", { className: "trial-hint" }, "Os dados do personagem e do Ultimate vêm da ficha selecionada. Nomeie os sprites idle, talking, thinking, point, happy, angry, sad, shock, despair e hurt."),
+          h("button", { type: "button", disabled: !selectedCard, className: "trial-speaking-button" + (myProfile.speaking ? " speaking" : ""), onPointerDown: e => { e.currentTarget.setPointerCapture?.(e.pointerId); setSpeaking(true); }, onPointerUp: () => setSpeaking(false), onPointerCancel: () => setSpeaking(false), onPointerLeave: () => setSpeaking(false), onBlur: () => setSpeaking(false), onKeyDown: e => { if (e.key === " " || e.key === "Enter") { e.preventDefault(); setSpeaking(true); } }, onKeyUp: e => { if (e.key === " " || e.key === "Enter") setSpeaking(false); } }, myProfile.speaking ? "● FALANDO" : "Segure para indicar fala"),
           spriteNote && h("p", { className: "trial-hint trial-sprite-note" }, spriteNote),
-          Object.keys(spritePack[user.uid] || {}).includes(myExpression) && h("button", { className: "trial-remove-sprite", type: "button", onClick: () => removeSprite(myExpression) }, "Remover sprite “" + EXPRESSION_LABELS[myExpression] + "”"),
+          Object.keys(spritePack[selectedCardId] || {}).includes(myExpression) && h("button", { className: "trial-remove-sprite", type: "button", onClick: () => removeSprite(myExpression) }, "Remover sprite “" + EXPRESSION_LABELS[myExpression] + "”"),
         ),
         isMaster && h("section", { className: "trial-host-controls" }, h("span", { className: "trial-kicker" }, "CONTROLE DO MESTRE"),
-          h("label", { className: "trial-turn-field" }, "FALA EM PAUTA", h("select", { value: session?.currentSpeakerUid || "", disabled: busy, onChange: e => setCurrentSpeaker(e.target.value) }, h("option", { value: "" }, "Sem turno fixo"), ...people.map(p => h("option", { key: p.id, value: p.ownerUid || p.id }, p.name || p.player || "Estudante")))),
+          h("label", { className: "trial-turn-field" }, "FALA EM PAUTA", h("select", { value: session?.currentSpeakerId || session?.currentSpeakerUid || "", disabled: busy, onChange: e => setCurrentSpeaker(e.target.value) }, h("option", { value: "" }, "Sem turno fixo"), ...people.map(p => h("option", { key: p.id, value: p.id }, p.name || p.player || "Estudante")))),
           h("div", { className: "trial-phase-actions" },
             h("button", { disabled: busy, className: session?.phase === "debate" ? "selected" : "", onClick: () => setPhase("debate") }, "Abrir debate"),
             h("button", { disabled: busy, className: session?.phase === "votacao" ? "selected" : "", onClick: () => setPhase("votacao") }, "Abrir votação"),
@@ -308,7 +337,7 @@ function App() {
           )),
         h("section", { className: "trial-activity" }, h("div", { className: "trial-section-head" }, h("h2", null, session?.phase === "votacao" ? "Votação" : session?.phase === "encerrado" ? "Resultado" : "Debate"), h("span", null, String(session?.messages?.length || 0) + " mensagens")),
           h("div", { className: "trial-messages" }, ...(session?.messages || []).slice(-80).map((item, i) => {
-            const person = people.find(p => (p.ownerUid || p.id) === item.uid);
+            const person = people.find(p => item.characterId ? p.id === item.characterId : (p.ownerUid || p.id) === item.uid);
             return h("article", { className: "trial-message", key: item.createdAt + "-" + i, style: { "--message-accent": colorFor(item.uid) } },
               h("b", null, person?.player || person?.name || "Participante"),
               h("p", null, item.text),

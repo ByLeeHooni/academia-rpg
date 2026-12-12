@@ -1,7 +1,7 @@
 /* Estado, persistência, versões, migrações, log de atividades e regras de acesso. */
 /* Estado em memória. Os dados vêm do Firestore (js/firebase/database.js). */
 const LIB_SEED=()=>{const L=Object.assign({powers:[{name:"Contra-argumento",cat:"Julgamento",cost:"5 Concentração",cd:"1 turno",lvl:1,desc:"Anula uma afirmação falsa durante o julgamento."}],rit:[{name:"Cartucho de bala",cat:"Pista",loc:"Ginásio",rel:"Vítima",desc:"Encontrado perto do corpo. Calibre incompatível com a arma do suspeito."}],inv:[{name:"E-Handbook",cat:"Geral",qty:1,weight:1,desc:"Terminal de estudante da Academia."},{name:"Faca antiga",cat:"Arma",dmg:"1d4",crit:"x2",qty:1,weight:1}]},{ult:[{name:"Detetive",desc:"Enxerga o que os outros deixam passar."},{name:"Hacker",desc:"Invade qualquer sistema da Academia."},{name:"Médico",desc:"Cuida dos feridos e lê o corpo como um livro."}]});for(const k in L)L[k].forEach(o=>o.id=uid());return L};
-let S={chars:[],camps:[],threats:[],lib:{powers:[],rit:[],inv:[],ult:[]},pend:[],log:[],pub:{}};
+let S={chars:[],camps:[],threats:[],lib:{powers:[],rit:[],inv:[],ult:[]},pend:[],log:[],pub:{},tribunals:[],tribunalVotes:{},tribunalMyVotes:{},activeTribunal:null};
 const card=id=>S.chars.find(x=>x.id===id)||S.pub[id];
 const allCards=()=>{const m=new Map();Object.values(S.pub).forEach(p=>m.set(p.id,p));S.chars.forEach(c=>m.set(c.id,c));return[...m.values()]};
 let lf="todos",SN={},pulse="",fresh=0,rolled=0,tabanim=0,aed=false,lk="",mod=null,lt="powers",ct="idc",fsh=false,rt="powers",snd=false,cnt=0,tm,q="";

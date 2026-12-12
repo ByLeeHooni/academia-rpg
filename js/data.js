@@ -9,6 +9,6 @@ const LISTS={ult:{t:"Talento Supremo",lib:1,f:[["name","Nome (ex: Detetive)"],["
 inv:{t:"Item",lib:1,f:[["name","Item"],["cat","Categoria (Arma/Munição/Proteção/Geral)"],["dmg","Dano"],["crit","Crítico"],["qty","Quantidade","number"],["weight","Peso","number"],["desc","Descrição","a"]]},
 clues:{t:"Entrada",f:[["name","Título"],["type","Tipo (Pista/Evidência/Suspeito/Nota)"],["desc","Detalhes","a"]]},
 trial:{t:"Argumento",f:[["name","Autor"],["type","Tipo (Argumento/Prova/Resposta)"],["desc","Texto","a"]]}};
-const RT=[["combate","Confronto"],["powers","Talentos"],["rit","Evidências"],["inv","Itens"],["bond","Amizade"],["trial","Julgamento"],["tribunal","Tribunal"],["desc","Perfil"]];
+const RT=[["combate","Confronto"],["powers","Talentos"],["rit","Evidências"],["inv","Itens"],["bond","Amizade"],["trial","Argumentos"],["tribunal","Tribunal"],["desc","Perfil"]];
 const bar=(c,m,k)=>`linear-gradient(90deg,${k} ${m?Math.min(100,c/m*100):0}%,#0c0c0c 0)`;
 const LT=[["todos","Todos"],["vida","Vida"],["dano","Dano"],["pericia","Perícias"],["dado","Dados"],["talento","Talentos"],["historia","História"],["amizade","Amizade"],["item","Itens"]],LN={vida:"VIDA",dano:"DANO",pericia:"PERÍCIA",dado:"DADO",talento:"TALENTO",historia:"HISTÓRIA",amizade:"AMIZADE",item:"ITEM"};

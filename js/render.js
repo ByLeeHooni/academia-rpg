@@ -20,8 +20,6 @@ function enhanceOwnerActions(){
   const box=select.closest(".card"),description=box&&box.querySelector("p");if(description)description.textContent="Escolha um jogador de uma das suas campanhas. Ele poderá visualizar a ficha, sem poder editá-la.";
   box?.querySelectorAll('[data-a="unsharecard"]').forEach(button=>{const uid=card?.sharedWith?.[+button.dataset.j],p=Object.values(S.pub||{}).find(x=>x.uid===uid),label=button.previousElementSibling;button.parentElement?.classList.add("share-grant");if(label&&uid)label.textContent=(p&&(p.player||p.name))||("Jogador · "+uid.slice(0,6))});
  }
- const fichaDelete=document.querySelector('.ficha [data-a="delcard"]');
- if(fichaDelete)fichaDelete.classList.add("btn","owner-delete-full");
  if(location.hash===""||location.hash==="#agentes"){
   document.querySelectorAll('#app a[href^="#ficha-"]').forEach(a=>{const id=a.getAttribute("href").slice(7),c=S.chars.find(x=>x.id===id),box=a.closest(".card.ag");if(!box||!can(c)||box.querySelector('[data-a="delcard"]'))return;const b=document.createElement("button");b.type="button";b.className="gear owner-delete";b.dataset.a="delcard";b.dataset.id=id;b.title="Excluir ficha";b.setAttribute("aria-label","Excluir ficha");b.textContent="×";box.append(b)});
  }

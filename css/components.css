@@ -167,3 +167,5 @@ td .at{display:inline-block;font:700 12px "Courier New",monospace;letter-spacing
 .tribual-admin>p,.tribual-room>p{max-width:62ch;line-height:1.6}
 .tribual-wait{display:flex;align-items:center;gap:10px;margin-top:16px;padding:12px;border-left:2px solid #888;background:#101010;color:#bbb;font-size:12px}
 .tribual-wait span{color:#fff;font-size:18px}
+
+.tribual-sessions{display:grid;gap:6px;margin-top:12px}.tribual-session-row,.tribual-session-card{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:10px;border:1px solid #2c2c2c;background:#0d0d0d}.tribual-session-row span,.tribual-session-card>span{color:var(--mu);font:10px 'Courier New',monospace;letter-spacing:.1em}.tribual-empty{margin:12px 0 0;color:var(--mu);font-size:12px}.tribual-session-card{margin:10px 0}.tribual-session-card>div{display:grid;gap:4px}.tribual-session-card small{color:var(--mu);font-size:11px}

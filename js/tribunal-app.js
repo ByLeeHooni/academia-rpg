@@ -1,7 +1,9 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import { createRoot } from "react-dom/client";
-import { Canvas, useFrame } from "@react-three/fiber";
-import { Billboard, Html, Image, MeshReflectorMaterial, OrbitControls, Sparkles } from "@react-three/drei";
+import { Canvas, useFrame, useLoader } from "@react-three/fiber";
+import { Billboard, Html, Image, OrbitControls, Sparkles } from "@react-three/drei";
+import { MTLLoader } from "three/addons/loaders/MTLLoader.js";
+import { OBJLoader } from "three/addons/loaders/OBJLoader.js";
 import { Bloom, EffectComposer } from "@react-three/postprocessing";
 import { configured, db, doc, collection, query, where, getDoc, getDocs, setDoc, updateDoc, deleteDoc, onSnapshot, arrayUnion } from "./firebase/firebase.js?v=20261130-2";
 import { watchAuth, loginGoogle, logout, isGM } from "./firebase/auth.js?v=20261130-2";
@@ -39,11 +41,6 @@ const toOptimizedSprite = file => new Promise((resolve, reject) => {
 });
 const avatarSprite = (person, color) => person.avatar || "data:image/svg+xml;charset=utf-8," + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 330"><defs><linearGradient id="g" x2="0" y2="1"><stop stop-color="' + color + '"/><stop offset="1" stop-color="#11131c"/></linearGradient></defs><path fill="url(#g)" d="M0 0h240v330H0z"/><path fill="#101116" stroke="#fff" stroke-opacity=".82" stroke-width="5" d="M120 42c-42 0-67 34-67 82 0 45 28 77 67 77s67-32 67-77c0-48-25-82-67-82zm-84 251c13-49 48-72 84-72s71 23 84 72v37H36z"/><circle cx="97" cy="116" r="7" fill="#fff"/><circle cx="143" cy="116" r="7" fill="#fff"/><path d="M101 151q19 15 38 0" fill="none" stroke="#fff" stroke-width="5" stroke-linecap="round"/><text x="120" y="319" text-anchor="middle" font-family="Arial" font-weight="bold" font-size="22" fill="#fff">' + initials(person.name) + '</text></svg>');
 
-function ReflectiveFloor() {
-  return h("mesh", { rotation: [-Math.PI / 2, 0, 0], position: [0, -0.08, 0], receiveShadow: true },
-    h("planeGeometry", { args: [32, 32] }),
-    h(MeshReflectorMaterial, { blur: [240, 90], resolution: 512, mixBlur: 1, mixStrength: 0.75, roughness: 0.38, mirror: 0.32, metalness: 0.52, color: "#121824", depthScale: 0.2 }));
-}
 function AnimatedLights() {
   const group = useRef(null);
   useFrame(({ clock }) => { if (group.current) group.current.rotation.y = Math.sin(clock.elapsedTime * 0.16) * 0.5; });
@@ -52,35 +49,18 @@ function AnimatedLights() {
     h("pointLight", { color: "#33cde2", intensity: 38, distance: 16, position: [-6, 5, 1], castShadow: false }),
     h("spotLight", { color: "#ffffff", intensity: 65, distance: 24, angle: 0.58, penumbra: 0.7, position: [0, 12, 5], castShadow: true }));
 }
-function Bench({ angle, index }) {
-  const radius = 8.8, x = Math.sin(angle) * radius, z = Math.cos(angle) * radius;
-  return h("group", { position: [x, 0, z], rotation: [0, angle + Math.PI, 0] },
-    h("mesh", { position: [0, 0.36, 0], castShadow: true, receiveShadow: true }, h("boxGeometry", { args: [3.1, 0.72, 1.2] }), h("meshStandardMaterial", { color: "#161923", metalness: 0.8, roughness: 0.32 })),
-    h("mesh", { position: [0, 0.77, -0.05], castShadow: true }, h("boxGeometry", { args: [2.8, 0.08, 0.95] }), h("meshStandardMaterial", { color: "#303643", metalness: 0.86, roughness: 0.22 })),
-    h("mesh", { position: [0, 1.14, -0.48], castShadow: true }, h("boxGeometry", { args: [1.72, 0.56, 0.12] }), h("meshStandardMaterial", { color: "#090c13", emissive: index % 2 ? "#10323a" : "#3a1020", emissiveIntensity: 1.3, metalness: 0.55, roughness: 0.25 })),
-    h("mesh", { position: [0, 0.76, 0.61] }, h("boxGeometry", { args: [2.7, 0.035, 0.045] }), h("meshStandardMaterial", { color: index % 2 ? "#44edff" : "#ff4669", emissive: index % 2 ? "#24d8f4" : "#ff274d", emissiveIntensity: 3.2 })),
-    h("mesh", { position: [-1.18, 0.94, 0.38], castShadow: true }, h("boxGeometry", { args: [0.3, 0.35, 0.24] }), h("meshStandardMaterial", { color: "#212633", metalness: 0.7, roughness: 0.3 })));
-}
-function CentralDais() {
-  return h("group", { position: [0, 0, 0] },
-    h("mesh", { position: [0, 0.08, 0], receiveShadow: true }, h("cylinderGeometry", { args: [3.35, 3.65, 0.18, 12] }), h("meshStandardMaterial", { color: "#242a35", metalness: 0.8, roughness: 0.3 })),
-    h("mesh", { position: [0, 0.19, 0] }, h("cylinderGeometry", { args: [3.05, 3.05, 0.08, 12] }), h("meshStandardMaterial", { color: "#111722", metalness: 0.72, roughness: 0.3 })),
-    h("mesh", { position: [0, 0.25, 0], rotation: [Math.PI / 2, 0, 0] }, h("torusGeometry", { args: [2.82, 0.025, 6, 64] }), h("meshStandardMaterial", { color: "#ed3f67", emissive: "#fa315a", emissiveIntensity: 2.6 })),
-    h("mesh", { position: [0, 0.25, 0], rotation: [Math.PI / 2, 0, 0] }, h("torusGeometry", { args: [2.35, 0.018, 5, 64] }), h("meshStandardMaterial", { color: "#36d8e5", emissive: "#28d8e5", emissiveIntensity: 1.5 })),
-    h("mesh", { position: [0, 0.43, 0], castShadow: true }, h("cylinderGeometry", { args: [1.7, 2, 0.42, 8] }), h("meshStandardMaterial", { color: "#343a47", metalness: 0.76, roughness: 0.25 })),
-    h("mesh", { position: [0, 0.68, 0], castShadow: true }, h("cylinderGeometry", { args: [1.64, 1.64, 0.1, 8] }), h("meshStandardMaterial", { color: "#0c1018", metalness: 0.6, roughness: 0.3 })),
-    h("mesh", { position: [0, 0.75, 0] }, h("cylinderGeometry", { args: [1.34, 1.34, 0.04, 8] }), h("meshStandardMaterial", { color: "#111a24", emissive: "#121f30", emissiveIntensity: 0.8, metalness: 0.7 })));
-}
-function CourtFrame() {
-  const walls = Array.from({ length: 16 }, (_, i) => {
-    const a = (i / 16) * Math.PI * 2, r = 13.4;
-    return h("group", { key: i, position: [Math.sin(a) * r, 0, Math.cos(a) * r], rotation: [0, a, 0] },
-      h("mesh", { position: [0, 3.1, 0], castShadow: true }, h("boxGeometry", { args: [2.85, 6.2, 0.36] }), h("meshStandardMaterial", { color: "#10131c", metalness: 0.48, roughness: 0.42 })),
-      h("mesh", { position: [0, 3.1, 0.22] }, h("boxGeometry", { args: [2.42, 4.65, 0.04] }), h("meshStandardMaterial", { color: "#111c29", emissive: i % 2 ? "#073c45" : "#451125", emissiveIntensity: 0.62, metalness: 0.52, roughness: 0.36 })),
-      h("mesh", { position: [0, 0.3, 0.26] }, h("boxGeometry", { args: [2.7, 0.06, 0.09] }), h("meshStandardMaterial", { color: i % 2 ? "#31d6e4" : "#ec3c61", emissive: i % 2 ? "#21d1e2" : "#f33159", emissiveIntensity: 2.4 })));
-  });
-  return h("group", null, ...walls,
-    h("mesh", { rotation: [-Math.PI / 2, 0, 0], position: [0, 0.035, 0] }, h("torusGeometry", { args: [11.4, 0.035, 6, 96] }), h("meshStandardMaterial", { color: "#25394d", emissive: "#19597a", emissiveIntensity: 1.2 })));
+const TRIAL_GROUNDS_ASSETS = "assets/trial-grounds/";
+function TrialGroundsModel() {
+  const materials = useLoader(MTLLoader, TRIAL_GROUNDS_ASSETS + "trial-grounds.mtl", loader => loader.setResourcePath(TRIAL_GROUNDS_ASSETS));
+  materials.preload();
+  const object = useLoader(OBJLoader, TRIAL_GROUNDS_ASSETS + "trial-grounds.obj", loader => loader.setMaterials(materials));
+  const room = useMemo(() => {
+    object.traverse(node => {
+      if (node.isMesh) { node.castShadow = true; node.receiveShadow = true; }
+    });
+    return object;
+  }, [object]);
+  return h("primitive", { object: room, position: [0, 0, 0] });
 }
 function SpriteCharacter({ person, index, count, turnUid }) {
   const angle = (index / Math.max(count, 1)) * Math.PI * 2;
@@ -101,18 +81,14 @@ function SpriteCharacter({ person, index, count, turnUid }) {
         person.player && person.player !== person.name && h("small", { className: "trial-player-name" }, person.player))));
 }
 function Room({ people, turnUid }) {
-  const benches = Array.from({ length: 10 }, (_, i) => h(Bench, { key: i, angle: (i / 10) * Math.PI * 2, index: i }));
   return h(React.Fragment, null,
     h("color", { attach: "background", args: ["#070910"] }),
     h("fog", { attach: "fog", args: ["#070910", 16, 36] }),
-    h("ambientLight", { intensity: 0.48, color: "#a8b8d0" }),
-    h("hemisphereLight", { intensity: 0.48, color: "#ccd9ff", groundColor: "#11131b" }),
-    h("directionalLight", { position: [-4, 10, 7], intensity: 1.35, color: "#e8efff", castShadow: true }),
+    h("ambientLight", { intensity: 0.62, color: "#a8b8d0" }),
+    h("hemisphereLight", { intensity: 0.5, color: "#ccd9ff", groundColor: "#11131b" }),
+    h("directionalLight", { position: [-4, 10, 7], intensity: 1.2, color: "#e8efff", castShadow: true }),
     h(AnimatedLights),
-    h(ReflectiveFloor),
-    h(CourtFrame),
-    h(CentralDais),
-    ...benches,
+    h(TrialGroundsModel),
     ...people.slice(0, 14).map((person, i) => h(SpriteCharacter, { key: person.id || person.ownerUid || i, person, index: i, count: Math.min(people.length, 14), turnUid })),
     h(Sparkles, { count: 30, scale: [22, 6, 22], size: 1.5, speed: 0.12, opacity: 0.38, color: "#78ddeb" }));
 }

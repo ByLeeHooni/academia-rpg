@@ -97,7 +97,8 @@ function SpriteCharacter({ person, index, count, turnUid }) {
     h(Html, { position: [0, -0.02, 0.08], center: true, distanceFactor: 9, occlude: false },
       h("div", { className: "trial-sprite-label", style: { "--sprite-accent": isTurn ? "#fff" : color } },
         h("b", null, person.name || person.player || "Estudante"),
-        h("small", { style: { color: person.trialProfile?.speaking ? "#fb647e" : tint } }, person.trialProfile?.speaking ? "● FALANDO" : (person.trialProfile?.ultimate || (isTurn ? "EM PAUTA" : "ESTUDANTE"))))));
+        h("small", { style: { color: person.trialProfile?.speaking ? "#fb647e" : tint } }, person.trialProfile?.speaking ? "● FALANDO" : (person.trialProfile?.ultimate || (isTurn ? "EM PAUTA" : "ESTUDANTE"))),
+        person.player && person.player !== person.name && h("small", { className: "trial-player-name" }, person.player))));
 }
 function Room({ people, turnUid }) {
   const benches = Array.from({ length: 10 }, (_, i) => h(Bench, { key: i, angle: (i / 10) * Math.PI * 2, index: i }));
@@ -339,7 +340,7 @@ function App() {
           h("div", { className: "trial-messages" }, ...(session?.messages || []).slice(-80).map((item, i) => {
             const person = people.find(p => item.characterId ? p.id === item.characterId : (p.ownerUid || p.id) === item.uid);
             return h("article", { className: "trial-message", key: item.createdAt + "-" + i, style: { "--message-accent": colorFor(item.uid) } },
-              h("b", null, person?.player || person?.name || "Participante"),
+              h("b", null, person?.name || person?.player || "Participante"),
               h("p", null, item.text),
               h("time", null, new Date(item.createdAt || Date.now()).toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" })));
           }), h("div", { ref: bottom })),

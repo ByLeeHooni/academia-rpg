@@ -71,6 +71,7 @@ const campaignSnapshot = snap => {
     }
   });
   applyNotes();
+  if (snap.docChanges().length) A().render();
 };
 const pendSnap = snap => {
   const S = A().S;

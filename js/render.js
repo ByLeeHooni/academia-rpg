@@ -6,6 +6,8 @@ function enhanceOwnerActions(){
  if(share){
   if(share.tagName==="INPUT"){const select=document.createElement("select");select.id="shareUid";share.replaceWith(select)}
   const select=$("#shareUid"),selected=select.value,shared=new Set(card?.sharedWith||[]),seen=new Set();
+  const sharePanel=select.closest(".card");sharePanel?.classList.add("share-panel");select.parentElement?.classList.add("share-controls");
+  sharePanel?.querySelector('[data-a="unshareall"]')?.classList.add("btn","share-revoke-all");
   select.innerHTML="<option value=''>Selecione um jogador da campanha…</option>";
   S.camps.filter(o=>o.ownerUid===AC.uid||(o.members||[]).includes(AC.uid)).forEach(o=>{
    const people=[o.ownerUid,...(o.members||[])].filter(uid=>uid&&uid!==AC.uid&&!shared.has(uid)&&!seen.has(uid));
@@ -16,16 +18,18 @@ function enhanceOwnerActions(){
   });
   if([...select.options].some(opt=>opt.value===selected))select.value=selected;
   const box=select.closest(".card"),description=box&&box.querySelector("p");if(description)description.textContent="Escolha um jogador de uma das suas campanhas. Ele poderá visualizar a ficha, sem poder editá-la.";
-  box?.querySelectorAll('[data-a="unsharecard"]').forEach(button=>{const uid=card?.sharedWith?.[+button.dataset.j],p=Object.values(S.pub||{}).find(x=>x.uid===uid),label=button.previousElementSibling;if(label&&uid)label.textContent=(p&&(p.player||p.name))||("Jogador · "+uid.slice(0,6))});
+  box?.querySelectorAll('[data-a="unsharecard"]').forEach(button=>{const uid=card?.sharedWith?.[+button.dataset.j],p=Object.values(S.pub||{}).find(x=>x.uid===uid),label=button.previousElementSibling;button.parentElement?.classList.add("share-grant");if(label&&uid)label.textContent=(p&&(p.player||p.name))||("Jogador · "+uid.slice(0,6))});
  }
+ const fichaDelete=document.querySelector('.ficha [data-a="delcard"]');
+ if(fichaDelete)fichaDelete.classList.add("btn","owner-delete-full");
  if(location.hash===""||location.hash==="#agentes"){
-  document.querySelectorAll('#app a[href^="#ficha-"]').forEach(a=>{const id=a.getAttribute("href").slice(7),c=S.chars.find(x=>x.id===id),box=a.closest(".card.ag");if(!box||!can(c)||box.querySelector('[data-a="delcard"]'))return;const b=document.createElement("button");b.className="red";b.dataset.a="delcard";b.dataset.id=id;b.textContent="Excluir ficha";box.querySelector(".i")?.append(b)});
+  document.querySelectorAll('#app a[href^="#ficha-"]').forEach(a=>{const id=a.getAttribute("href").slice(7),c=S.chars.find(x=>x.id===id),box=a.closest(".card.ag");if(!box||!can(c)||box.querySelector('[data-a="delcard"]'))return;const b=document.createElement("button");b.type="button";b.className="gear owner-delete";b.dataset.a="delcard";b.dataset.id=id;b.title="Excluir ficha";b.setAttribute("aria-label","Excluir ficha");b.textContent="×";box.append(b)});
  }
  if(location.hash==="#campanhas"){
-  document.querySelectorAll('#app a[href^="#campanha-"]').forEach(a=>{const id=a.getAttribute("href").slice(10),o=S.camps.find(x=>x.id===id),box=a.closest(".card");if(!box||!o||o.ownerUid!==AC.uid||box.querySelector('[data-a="delcamp"]'))return;const b=document.createElement("button");b.className="red";b.dataset.a="delcamp";b.dataset.i=S.camps.indexOf(o);b.textContent="Excluir campanha";box.append(b)});
+  document.querySelectorAll('#app a[href^="#campanha-"]').forEach(a=>{const id=a.getAttribute("href").slice(10),o=S.camps.find(x=>x.id===id),box=a.closest(".card"),banner=box?.querySelector(".ban");if(!banner||!o||o.ownerUid!==AC.uid||banner.querySelector('[data-a="delcamp"]'))return;const b=document.createElement("button");b.type="button";b.className="gear owner-delete";b.dataset.a="delcamp";b.dataset.i=S.camps.indexOf(o);b.title="Excluir campanha";b.setAttribute("aria-label","Excluir campanha");b.textContent="×";banner.append(b)});
  }
  const invite=document.querySelector('[data-a="invite"]'),i=cidx(),o=S.camps[i];
- if(invite&&o&&o.ownerUid===AC.uid){invite.textContent=o.inviteToken&&o.inviteEnabled?"Copiar link de convite":"Gerar link de convite";if(o.inviteToken&&o.inviteEnabled&&!invite.parentElement.querySelector('[data-a="disableinvite"]')){const b=document.createElement("button");b.className="red";b.dataset.a="disableinvite";b.dataset.i=i;b.textContent="Desativar link";invite.after(b)}}
+ if(invite&&o&&o.ownerUid===AC.uid){invite.parentElement?.classList.add("campaign-tools");invite.classList.add("campaign-link-action");invite.textContent=o.inviteToken&&o.inviteEnabled?"Copiar link de convite":"Gerar link de convite";if(o.inviteToken&&o.inviteEnabled&&!invite.parentElement.querySelector('[data-a="disableinvite"]')){const b=document.createElement("button");b.type="button";b.className="btn owner-link-revoke";b.dataset.a="disableinvite";b.dataset.i=i;b.textContent="Desativar link";invite.after(b)}}
  document.querySelectorAll('[data-a="rmmember"]').forEach(button=>{const campaign=S.camps[+button.dataset.i],uid=campaign?.members?.[+button.dataset.j],p=Object.values(S.pub||{}).find(x=>x.uid===uid),label=button.parentElement?.querySelector("small");if(label&&uid)label.textContent=(p&&(p.player||p.name))||("Jogador · "+uid.slice(0,6))});
 }
 function fx(pv){

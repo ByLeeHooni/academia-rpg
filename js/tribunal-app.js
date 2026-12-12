@@ -3,7 +3,7 @@ import { createRoot } from "react-dom/client";
 import { Canvas, useFrame } from "@react-three/fiber";
 import { Billboard, Html, Image, MeshReflectorMaterial, OrbitControls, Sparkles } from "@react-three/drei";
 import { Bloom, EffectComposer } from "@react-three/postprocessing";
-import { configured, db, doc, collection, query, where, getDoc, getDocs, setDoc, updateDoc, onSnapshot, arrayUnion } from "./firebase/firebase.js?v=20261130-2";
+import { configured, db, doc, collection, query, where, getDoc, getDocs, setDoc, updateDoc, deleteDoc, onSnapshot, arrayUnion } from "./firebase/firebase.js?v=20261130-2";
 import { watchAuth, loginGoogle, logout, isGM } from "./firebase/auth.js?v=20261130-2";
 
 const h = React.createElement;
@@ -14,6 +14,29 @@ const palette = ["#f04b68", "#32d4d7", "#edb83f", "#a77bfa", "#78d18b", "#ff8a43
 const initials = text => String(text || "?").trim().split(/\s+/).slice(0, 2).map(v => v[0] || "").join("").toUpperCase();
 const esc = text => String(text ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 const phaseName = phase => ({ preparacao: "Preparação", debate: "Debate", votacao: "Votação", encerrado: "Encerrado" }[phase] || phase || "Carregando");
+const EXPRESSIONS = ["idle", "talking", "thinking", "point", "happy", "angry", "sad", "shock", "despair", "hurt"];
+const EXPRESSION_LABELS = { idle: "Normal", talking: "Falando", thinking: "Pensando", point: "Apontando", happy: "Feliz", angry: "Bravo", sad: "Triste", shock: "Surpreso", despair: "Desespero", hurt: "Ferido" };
+const expressionFromFile = name => {
+  const key = String(name || "").split(/[\\/]/).pop().replace(/\.[^.]+$/, "").toLowerCase().replace(/[ _-]/g, "");
+  const aliases = { normal: "idle", idle: "idle", talking: "talking", falando: "talking", speaking: "talking", thinking: "thinking", think: "thinking", pensando: "thinking", point: "point", apontando: "point", happy: "happy", feliz: "happy", angry: "angry", bravo: "angry", sad: "sad", triste: "sad", shock: "shock", surprised: "shock", surpreso: "shock", despair: "despair", desespero: "despair", desesperado: "despair", hurt: "hurt", ferido: "hurt" };
+  return aliases[key] || "";
+};
+const fileLooksLikeImage = file => !!file && (String(file.type || "").startsWith("image/") || /\.(png|jpe?g|webp|gif)$/i.test(file.name || ""));
+const toOptimizedSprite = file => new Promise((resolve, reject) => {
+  const image = new window.Image(), source = URL.createObjectURL(file);
+  image.onload = () => {
+    URL.revokeObjectURL(source);
+    const scale = Math.min(1, 512 / image.naturalWidth, 768 / image.naturalHeight);
+    const canvas = document.createElement("canvas");
+    canvas.width = Math.max(1, Math.round(image.naturalWidth * scale)); canvas.height = Math.max(1, Math.round(image.naturalHeight * scale));
+    canvas.getContext("2d").drawImage(image, 0, 0, canvas.width, canvas.height);
+    const dataUrl = canvas.toDataURL("image/webp", 0.76);
+    if (!dataUrl.startsWith("data:image/webp;base64,")) reject(new Error("Este navegador não conseguiu otimizar a imagem em WebP."));
+    else if (dataUrl.length > 680000) reject(new Error(file.name + " ficou grande demais depois da otimização.")); else resolve(dataUrl);
+  };
+  image.onerror = () => { URL.revokeObjectURL(source); reject(new Error("Não foi possível ler " + file.name + ".")); };
+  image.src = source;
+});
 const avatarSprite = (person, color) => person.avatar || "data:image/svg+xml;charset=utf-8," + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 330"><defs><linearGradient id="g" x2="0" y2="1"><stop stop-color="' + color + '"/><stop offset="1" stop-color="#11131c"/></linearGradient></defs><path fill="url(#g)" d="M0 0h240v330H0z"/><path fill="#101116" stroke="#fff" stroke-opacity=".82" stroke-width="5" d="M120 42c-42 0-67 34-67 82 0 45 28 77 67 77s67-32 67-77c0-48-25-82-67-82zm-84 251c13-49 48-72 84-72s71 23 84 72v37H36z"/><circle cx="97" cy="116" r="7" fill="#fff"/><circle cx="143" cy="116" r="7" fill="#fff"/><path d="M101 151q19 15 38 0" fill="none" stroke="#fff" stroke-width="5" stroke-linecap="round"/><text x="120" y="319" text-anchor="middle" font-family="Arial" font-weight="bold" font-size="22" fill="#fff">' + initials(person.name) + '</text></svg>');
 
 function ReflectiveFloor() {
@@ -63,16 +86,18 @@ function SpriteCharacter({ person, index, count, turnUid }) {
   const angle = (index / Math.max(count, 1)) * Math.PI * 2;
   const radius = 6.15;
   const color = palette[index % palette.length];
+  const tint = person.trialProfile?.color || color;
+  const imageUrl = person.spritePack?.[person.trialProfile?.expression] || person.spritePack?.idle || person.sprite;
   const position = [Math.sin(angle) * radius, 0.15, Math.cos(angle) * radius];
   const isTurn = person.ownerUid && person.ownerUid === turnUid;
   return h(Billboard, { position, follow: true, lockX: false, lockY: false, lockZ: false },
     h("mesh", { position: [0, 1.45, 0], castShadow: true }, h("planeGeometry", { args: [1.26, 2.05] }), h("meshBasicMaterial", { color: "#ffffff", transparent: true, opacity: 0.08, side: 2 })),
-    h(Image, { url: avatarSprite(person, color), position: [0, 1.49, 0.045], scale: [1.14, 1.58], transparent: true, toneMapped: false }),
-    h("mesh", { position: [0, 0.39, 0.02] }, h("boxGeometry", { args: [1.42, 0.045, 0.08] }), h("meshBasicMaterial", { color: isTurn ? "#ffffff" : color, toneMapped: false })),
+    h(Image, { url: imageUrl || avatarSprite(person, tint), position: [0, 1.49, 0.045], scale: [1.14, 1.58], transparent: true, toneMapped: false }),
+    h("mesh", { position: [0, 0.39, 0.02] }, h("boxGeometry", { args: [1.42, 0.045, 0.08] }), h("meshBasicMaterial", { color: isTurn ? "#ffffff" : tint, toneMapped: false })),
     h(Html, { position: [0, -0.02, 0.08], center: true, distanceFactor: 9, occlude: false },
       h("div", { className: "trial-sprite-label", style: { "--sprite-accent": isTurn ? "#fff" : color } },
         h("b", null, person.name || person.player || "Estudante"),
-        h("small", null, isTurn ? "EM PAUTA" : "ESTUDANTE"))));
+        h("small", { style: { color: person.trialProfile?.speaking ? "#fb647e" : tint } }, person.trialProfile?.speaking ? "● FALANDO" : (person.trialProfile?.ultimate || (isTurn ? "EM PAUTA" : "ESTUDANTE"))))));
 }
 function Room({ people, turnUid }) {
   const benches = Array.from({ length: 10 }, (_, i) => h(Bench, { key: i, angle: (i / 10) * Math.PI * 2, index: i }));
@@ -100,6 +125,7 @@ function App() {
   const [user, setUser] = useState(null), [gm, setGm] = useState(false), [campaign, setCampaign] = useState(null), [session, setSession] = useState(null);
   const [people, setPeople] = useState([]), [votes, setVotes] = useState([]), [myVote, setMyVote] = useState(null);
   const [loading, setLoading] = useState(true), [error, setError] = useState(""), [message, setMessage] = useState(""), [busy, setBusy] = useState(false);
+  const [presence, setPresence] = useState({}), [spritePack, setSpritePack] = useState({}), [profileDraft, setProfileDraft] = useState({}), [spriteBusy, setSpriteBusy] = useState(false), [spriteNote, setSpriteNote] = useState("");
   const bottom = useRef(null);
   useEffect(() => watchAuth(async nextUser => {
     setUser(nextUser || null);
@@ -136,10 +162,32 @@ function App() {
       }, err => setError(err.message || "O acesso à campanha foi encerrado.")));
       unsubs.push(onSnapshot(sessionRef, snap => { if (!snap.exists()) { setError("Esta sala foi encerrada ou removida."); setSession(null); return; } setSession({ id: snap.id, ...snap.data() }); }, err => setError(err.message || "O acesso a esta sala foi encerrado.")));
       unsubs.push(onSnapshot(query(collection(db, "pub"), where("camp", "==", campaignId)), rows => setPeople(rows.docs.map(x => ({ id: x.id, ...x.data() })))));
+      unsubs.push(onSnapshot(collection(sessionRef, "presence"), rows => setPresence(Object.fromEntries(rows.docs.map(x => [x.id, x.data()]))), err => setError(err.message || "Não foi possível sincronizar os personagens.")));
       setLoading(false);
     }).catch(err => { if (active) { setError(err.message || "Não foi possível abrir o Tribunal."); setLoading(false); } });
     return () => { active = false; unsubs.forEach(off => off()); };
   }, [user]);
+  useEffect(() => {
+    if (!user || !campaignId || !sessionId || !people.length) return;
+    const unsubs = [], requested = new Set();
+    people.forEach(person => {
+      const uid = person.ownerUid || person.id;
+      [presence[uid]?.expression || "idle", "idle"].forEach(expression => {
+        const key = uid + "--" + expression;
+        if (requested.has(key)) return;
+        requested.add(key);
+        const ref = doc(db, "campaigns", campaignId, "tribunals", sessionId, "sprites", key);
+        unsubs.push(onSnapshot(ref, snap => setSpritePack(old => {
+          const next = { ...old, [uid]: { ...(old[uid] || {}) } };
+          if (snap.exists()) next[uid][expression] = snap.data().dataUrl;
+          else delete next[uid][expression];
+          if (!Object.keys(next[uid]).length) delete next[uid];
+          return next;
+        }), err => setError(err.message || "Não foi possível carregar o sprite atual.")));
+      });
+    });
+    return () => { unsubs.forEach(off => off()); setSpritePack({}); };
+  }, [user, people, presence]);
   useEffect(() => {
     if (!user || !session) return;
     const votesRef = collection(db, "campaigns", campaignId, "tribunals", sessionId, "votes");
@@ -149,10 +197,45 @@ function App() {
     if (session.phase === "votacao") getDoc(doc(db, "campaigns", campaignId, "tribunals", sessionId, "votes", user.uid)).then(s => setMyVote(s.exists() ? s.data() : null)).catch(() => setMyVote(null));
     else setMyVote(null);
   }, [user, session?.phase, campaign?.ownerUid, gm]);
-  const isMaster = !!user && !!campaign && campaign.ownerUid === user.uid && gm;
-  const turnUid = session?.messages?.length ? session.messages[session.messages.length - 1].uid : "";
-  useEffect(() => { bottom.current?.scrollIntoView({ behavior: "smooth", block: "end" }); }, [session?.messages?.length]);
   const colorFor = uid => palette[Math.abs(String(uid || "").split("").reduce((n, c) => n + c.charCodeAt(0), 0)) % palette.length];
+  const isMaster = !!user && !!campaign && campaign.ownerUid === user.uid && gm;
+  const turnUid = session && "currentSpeakerUid" in session ? session.currentSpeakerUid : (session?.messages?.length ? session.messages[session.messages.length - 1].uid : "");
+  const myPublicCharacter = people.find(p => (p.ownerUid || p.id) === user?.uid);
+  const myProfile = presence[user?.uid] || {};
+  const myExpression = myProfile.expression || "idle";
+  const displayProfile = {
+    name: profileDraft.name ?? myProfile.name ?? myPublicCharacter?.name ?? myPublicCharacter?.player ?? user?.displayName ?? "Estudante",
+    ultimate: profileDraft.ultimate ?? myProfile.ultimate ?? "",
+    color: profileDraft.color ?? myProfile.color ?? colorFor(user?.uid),
+  };
+  const persistPresence = async (changes = {}) => {
+    if (!user) return;
+    const value = { uid: user.uid, name: displayProfile.name.trim().slice(0, 48) || "Estudante", ultimate: displayProfile.ultimate.trim().slice(0, 64), color: displayProfile.color, expression: myExpression, speaking: !!myProfile.speaking, updatedAt: Date.now(), ...changes };
+    setPresence(old => ({ ...old, [user.uid]: { ...(old[user.uid] || {}), ...value } }));
+    try { await setDoc(doc(db, "campaigns", campaignId, "tribunals", sessionId, "presence", user.uid), value, { merge: true }); }
+    catch (err) { setError(err.message || "Não foi possível atualizar seu personagem."); }
+  };
+  const changeExpression = async expression => { if (!EXPRESSIONS.includes(expression)) return; await persistPresence({ expression }); };
+  const setSpeaking = value => { if (user) persistPresence({ speaking: value }).catch(() => {}); };
+  const uploadSprites = async event => {
+    const files = Array.from(event.target.files || []); event.target.value = "";
+    const selected = files.map(file => ({ file, expression: expressionFromFile(file.name) })).filter(x => x.expression && fileLooksLikeImage(x.file));
+    if (!selected.length) { setSpriteNote("Use arquivos com nomes como idle.png, talking.png, point.png ou feliz.png."); return; }
+    setSpriteBusy(true); setSpriteNote(""); setError("");
+    try {
+      for (const { file, expression } of selected.slice(0, 10)) {
+        const dataUrl = await toOptimizedSprite(file);
+        await setDoc(doc(db, "campaigns", campaignId, "tribunals", sessionId, "sprites", user.uid + "--" + expression), { uid: user.uid, expression, dataUrl, updatedAt: Date.now() });
+      }
+      setSpriteNote(selected.length > 10 ? "As primeiras 10 expressões foram enviadas." : selected.length + " expressão(ões) sincronizada(s) com a sala.");
+    } catch (err) { setError(err.message || "Falha ao enviar os sprites."); }
+    finally { setSpriteBusy(false); }
+  };
+  const removeSprite = async expression => {
+    try { await deleteDoc(doc(db, "campaigns", campaignId, "tribunals", sessionId, "sprites", user.uid + "--" + expression)); setSpriteNote(EXPRESSION_LABELS[expression] + " removida. O personagem usará o retrato padrão."); }
+    catch (err) { setError(err.message || "Não foi possível remover o sprite."); }
+  };
+  useEffect(() => { bottom.current?.scrollIntoView({ behavior: "smooth", block: "end" }); }, [session?.messages?.length]);
   const send = async event => {
     event.preventDefault(); const body = message.trim();
     if (!body || !session || session.phase !== "debate" || busy) return;
@@ -165,6 +248,12 @@ function App() {
     setBusy(true); setError("");
     try { await updateDoc(doc(db, "campaigns", campaignId, "tribunals", sessionId), { phase, updatedAt: Date.now() }); }
     catch (err) { setError(err.message || "Falha ao mudar a fase."); } finally { setBusy(false); }
+  };
+  const setCurrentSpeaker = async uid => {
+    if (!isMaster || busy) return;
+    setBusy(true); setError("");
+    try { await updateDoc(doc(db, "campaigns", campaignId, "tribunals", sessionId), { currentSpeakerUid: uid, updatedAt: Date.now() }); }
+    catch (err) { setError(err.message || "Falha ao atualizar a fala em pauta."); } finally { setBusy(false); }
   };
   const castVote = async suspectId => {
     if (!user || !session || session.phase !== "votacao" || busy) return;
@@ -187,13 +276,31 @@ function App() {
     ),
     h("div", { className: "trial-layout" },
       h("section", { className: "trial-arena" },
-        h(Arena, { people: people.map((p, i) => ({ ...p, ownerUid: p.ownerUid || p.id, name: p.name || p.player || "Estudante", sprite: avatarSprite(p, colorFor(p.ownerUid || p.id)) })), turnUid }),
+        h(Arena, { people: people.map(p => { const ownerUid = p.ownerUid || p.id, trialProfile = presence[ownerUid] || {}; return { ...p, ownerUid, name: trialProfile.name || p.name || p.player || "Estudante", trialProfile, spritePack: spritePack[ownerUid] || {}, sprite: avatarSprite(p, trialProfile.color || colorFor(ownerUid)) }; }), turnUid }),
         h("div", { className: "trial-overlay trial-overlay-top" }, h("span", { className: "trial-phase-mark" }, phaseName(session?.phase)), h("span", null, "CÂMERA LIVRE · ARRASTE PARA GIRAR")),
         h("div", { className: "trial-overlay trial-overlay-bottom" }, h("span", null, "FICHAS NA CAMPANHA"), h("b", null, String(people.length).padStart(2, "0"))),
       ),
       h("aside", { className: "trial-side" },
         h("div", { className: "trial-room-head" }, h("span", { className: "trial-kicker" }, "SESSÃO AO VIVO"), h("h1", null, session?.title || "Tribunal"), h("p", null, campaign?.name || "")),
+        h("section", { className: "trial-character-controls" },
+        h("div", { className: "trial-section-head" }, h("h2", null, "Seu personagem"), h("span", null, spritePack[user.uid]?.[myExpression] ? "EXPRESSÃO ATIVA" : "SPRITE PADRÃO")),
+          h("div", { className: "trial-profile-fields" },
+            h("label", null, "Nome", h("input", { value: displayProfile.name, maxLength: 48, onChange: e => setProfileDraft(old => ({ ...old, name: e.target.value })), placeholder: "Nome no tribunal" })),
+            h("label", null, "Ultimate", h("input", { value: displayProfile.ultimate, maxLength: 64, onChange: e => setProfileDraft(old => ({ ...old, ultimate: e.target.value })), placeholder: "Ex.: Ultimate Detective" })),
+            h("label", { className: "trial-color-field" }, "Cor", h("input", { type: "color", value: /^#[0-9a-f]{6}$/i.test(displayProfile.color) ? displayProfile.color : "#32d4d7", onChange: e => setProfileDraft(old => ({ ...old, color: e.target.value })) })),
+          ),
+          h("div", { className: "trial-expression-grid", "aria-label": "Expressão do personagem" }, ...EXPRESSIONS.map(expression => h("button", { key: expression, type: "button", className: "trial-expression" + (myExpression === expression ? " active" : "") + (spritePack[user.uid]?.[expression] ? " has-sprite" : ""), onClick: () => changeExpression(expression), title: spritePack[user.uid]?.[expression] ? "Sprite personalizado" : "Usar sprite padrão" }, h("span", null, EXPRESSION_LABELS[expression]), h("small", null, spritePack[user.uid]?.[expression] ? "●" : "○")))),
+          h("div", { className: "trial-sprite-actions" },
+          h("label", { className: "trial-upload-button" }, spriteBusy ? "Otimizando sprites…" : "Enviar pasta de expressões", h("input", { type: "file", accept: "image/*", multiple: true, ref: input => { if (input) input.webkitdirectory = true; }, disabled: spriteBusy, onChange: uploadSprites, "aria-label": "Selecionar pasta de expressões" })),
+            h("button", { type: "button", className: "trial-save-profile", onClick: () => persistPresence() }, "Salvar perfil"),
+          ),
+          h("p", { className: "trial-hint" }, "Nomeie os arquivos idle, talking, thinking, point, happy, angry, sad, shock, despair e hurt. Aceita também nomes em português; imagens são otimizadas antes do envio."),
+          h("button", { type: "button", className: "trial-speaking-button" + (myProfile.speaking ? " speaking" : ""), onPointerDown: e => { e.currentTarget.setPointerCapture?.(e.pointerId); setSpeaking(true); }, onPointerUp: () => setSpeaking(false), onPointerCancel: () => setSpeaking(false), onPointerLeave: () => setSpeaking(false), onBlur: () => setSpeaking(false), onKeyDown: e => { if (e.key === " " || e.key === "Enter") { e.preventDefault(); setSpeaking(true); } }, onKeyUp: e => { if (e.key === " " || e.key === "Enter") setSpeaking(false); } }, myProfile.speaking ? "● FALANDO" : "Segure para indicar fala"),
+          spriteNote && h("p", { className: "trial-hint trial-sprite-note" }, spriteNote),
+          Object.keys(spritePack[user.uid] || {}).includes(myExpression) && h("button", { className: "trial-remove-sprite", type: "button", onClick: () => removeSprite(myExpression) }, "Remover sprite “" + EXPRESSION_LABELS[myExpression] + "”"),
+        ),
         isMaster && h("section", { className: "trial-host-controls" }, h("span", { className: "trial-kicker" }, "CONTROLE DO MESTRE"),
+          h("label", { className: "trial-turn-field" }, "FALA EM PAUTA", h("select", { value: session?.currentSpeakerUid || "", disabled: busy, onChange: e => setCurrentSpeaker(e.target.value) }, h("option", { value: "" }, "Sem turno fixo"), ...people.map(p => h("option", { key: p.id, value: p.ownerUid || p.id }, p.name || p.player || "Estudante")))),
           h("div", { className: "trial-phase-actions" },
             h("button", { disabled: busy, className: session?.phase === "debate" ? "selected" : "", onClick: () => setPhase("debate") }, "Abrir debate"),
             h("button", { disabled: busy, className: session?.phase === "votacao" ? "selected" : "", onClick: () => setPhase("votacao") }, "Abrir votação"),

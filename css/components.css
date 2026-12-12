@@ -102,16 +102,15 @@ td .at{display:inline-block;font:700 12px "Courier New",monospace;letter-spacing
 /* controles de proprietário, alinhados aos cartões e botões do sistema */
 .owner-delete{z-index:3;display:grid;place-items:center;width:30px;height:30px;padding:0;border:1px solid #ffffff44;border-radius:4px;background:#090909e8;color:#ddd;font:20px/1 "Courier New",monospace;opacity:.82;transition:opacity .18s,border-color .18s,background .18s,color .18s}
 .owner-delete:hover{border-color:#fff;background:#fff;color:#000;box-shadow:0 0 12px #ffffff55}
-.owner-delete:focus-visible{opacity:1}
-.owner-delete:focus-visible{outline:2px solid #fff;outline-offset:2px}
+.owner-delete:focus-visible{opacity:1;outline:2px solid #fff;outline-offset:2px}
 .ban>.owner-delete{position:absolute;top:10px;right:10px;z-index:3}
 .owner-card-actions{display:flex;justify-content:flex-end;padding-top:10px;margin:0 0 16px;border-top:1px solid #262626}
 .owner-delete-full{display:inline-flex;align-items:center;gap:8px;border:1px solid #343434;background:#111;color:#aaa}
 .owner-delete-full:before{content:"×";font:18px/1 "Courier New",monospace}
 .owner-delete-full:hover{border-color:#888;background:#1b1b1b;color:#fff}
 .campaign-tools{gap:8px;margin-bottom:14px}
-.owner-link-revoke{border:1px solid #393030;background:transparent;color:#cdbebe}
-.owner-link-revoke:hover{border-color:#765555;background:#201818;color:#fff}
+.owner-link-revoke{border:1px solid #343434;background:transparent;color:#aaa}
+.owner-link-revoke:hover{border-color:#777;background:#1b1b1b;color:#fff}
 .share-panel>b{display:block;margin-bottom:4px;font:700 12px "Courier New",monospace;letter-spacing:.14em;text-transform:uppercase}
 .share-panel>p{max-width:64ch;margin:4px 0 12px;font-size:12px;line-height:1.55;color:var(--mu)}
 .share-controls{display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:8px;align-items:stretch;margin:10px 0}

@@ -112,8 +112,7 @@ td .at{display:inline-block;font:700 12px "Courier New",monospace;letter-spacing
 .campaign-tools{gap:8px;margin-bottom:14px}
 .owner-link-revoke{border:1px solid #343434;background:transparent;color:#aaa}
 .owner-link-revoke:hover{border-color:#777;background:#1b1b1b;color:#fff}
-.share-panel>b{display:block;margin-bottom:4px;font:700 12px "Courier New",monospace;letter-spacing:.14em;text-transform:uppercase}
-.share-panel .ficha-settings-content>p{max-width:64ch;margin:4px 0 12px;font-size:12px;line-height:1.55;color:var(--mu)}
+.share-modal-content>p{max-width:64ch;margin:4px 0 12px;font-size:12px;line-height:1.55;color:var(--mu)}
 .share-controls{display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:8px;align-items:stretch;margin:10px 0}
 .share-controls .dd{width:100%;min-width:0}
 .share-controls .dd-b{min-height:36px}
@@ -129,16 +128,17 @@ td .at{display:inline-block;font:700 12px "Courier New",monospace;letter-spacing
 .ficha-meta{position:relative}
 .ficha-settings-toggle{position:absolute;top:10px;right:10px;z-index:2;display:grid;place-items:center;width:36px;height:36px;padding:0;border:1px solid #303030;border-radius:4px;background:#0b0b0b;color:#aaa;transition:color .18s,border-color .18s,background .18s}
 .ficha-settings-toggle svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round;transition:transform .2s}
-.ficha-settings-toggle:hover,.ficha-settings-toggle.is-open{border-color:#777;background:#1a1a1a;color:#fff}
-.ficha-settings-toggle.is-open svg{transform:rotate(28deg)}
-.ficha-settings-toggle:focus-visible,.ficha-settings-close:focus-visible{outline:2px solid #fff;outline-offset:2px}
-.ficha-settings{margin:0 0 16px;padding:16px}
-.ficha-settings-head{display:flex;align-items:flex-start;gap:12px;border-bottom:1px solid #262626}
-.ficha-settings-tabs{flex:1;margin:0;border:0}
-.ficha-settings-tabs button{padding:7px 4px 10px}
-.ficha-settings-close{display:grid;place-items:center;flex:none;width:30px;height:30px;margin-top:1px;padding:0;border:1px solid #303030;border-radius:4px;background:#0b0b0b;color:#aaa;font-size:18px;line-height:1}
-.ficha-settings-close:hover{border-color:#777;background:#1a1a1a;color:#fff}
-.ficha-settings-content{padding-top:12px}
+.ficha-settings-toggle:hover{border-color:#777;background:#1a1a1a;color:#fff}
+.ficha-settings-toggle:focus-visible,.share-modal-close:focus-visible{outline:2px solid #fff;outline-offset:2px}
+.share-modal-backdrop{position:fixed;inset:0;z-index:20;display:grid;place-items:center;padding:12px;background:#000c}
+.share-modal{width:min(760px,100%);max-height:88vh;overflow:auto;overscroll-behavior:contain;animation:share-modal-in .18s ease-out}
+@keyframes share-modal-in{from{opacity:0;transform:translateY(8px) scale(.985)}}
+.share-modal-head{display:flex;align-items:center;justify-content:space-between;gap:12px}
+.share-modal-head h2{margin:0}
+.share-modal-close{display:grid;place-items:center;flex:none;width:34px;height:34px;padding:0;border:1px solid #303030;border-radius:4px;background:#0b0b0b;color:#aaa;font-size:18px;line-height:1}
+.share-modal-close:hover{border-color:#777;background:#1a1a1a;color:#fff}
+.share-modal-tabs{margin-top:8px}
+.share-modal-content{padding-top:12px}
 .share-view{display:flex;align-items:flex-start;gap:12px;padding:12px;border:1px solid #282828;border-radius:4px;background:#0d0d0d}
 .share-view-mark{display:grid;place-items:center;flex:none;width:26px;height:26px;border:1px solid #666;border-radius:50%;color:#ddd;font:14px "Courier New",monospace}
 .share-view>div{min-width:0}
@@ -154,7 +154,7 @@ td .at{display:inline-block;font:700 12px "Courier New",monospace;letter-spacing
  .share-controls .dd{grid-column:1/-1}
  .share-controls>[data-a="sharecard"],.share-controls>[data-a="unshareall"]{width:100%}
  .campaign-tools{justify-content:flex-start!important}
- .ficha-settings{padding:12px}
+ .share-modal{padding:12px}
  .ficha-settings-toggle{top:8px;right:8px;width:34px;height:34px}
  .share-context{align-items:flex-start;flex-direction:column;gap:3px}
 }

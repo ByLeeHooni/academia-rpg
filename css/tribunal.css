@@ -106,3 +106,29 @@ button{cursor:pointer}
 .trial-player-field{grid-column:1/3}
 .trial-profile-fields input[readonly]{background:#0c1018;color:#d7dce5}
 .trial-sprite-label .trial-player-name{font-size:7px;letter-spacing:.08em;color:#a9b1c2}
+
+
+/* Scene viewer controls */
+.trial-view-controls{position:absolute;left:14px;bottom:14px;z-index:6;display:flex;flex-wrap:wrap;gap:8px;max-width:min(680px,calc(100% - 28px))}
+.trial-view-btn{height:32px;padding:0 12px;border:1px solid #ffffff28;border-radius:3px;background:#0b0f18de;color:#dbe1ee;font:700 9px ui-monospace,monospace;letter-spacing:.08em;text-transform:uppercase;backdrop-filter:blur(4px);transition:background .15s,border-color .15s,color .15s}
+.trial-view-btn:hover{border-color:#ff4a6d88;color:#fff;background:#171c28f2}
+.trial-view-btn.is-on{border-color:#ff4a6d99;color:#fff;background:#3a1220e8;box-shadow:0 0 0 1px #ff4a6d33 inset}
+.trial-view-btn:focus-visible{outline:2px solid #32d4d7;outline-offset:2px}
+.trial-loading{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;background:radial-gradient(ellipse at 50% 40%,#161b28 0,#090b12 70%);color:#e8ecf4;z-index:4}
+.trial-loading-ring{width:54px;height:54px;border:3px solid #ffffff18;border-top-color:#f04b68;border-right-color:#32d4d7;border-radius:50%;animation:trial-spin .9s linear infinite}
+.trial-loading p{margin:0;font:700 10px ui-monospace,monospace;letter-spacing:.18em;color:#c9d1df}
+.trial-loading small{font:600 10px ui-monospace,monospace;letter-spacing:.08em;color:#8f97a8}
+.trial-error-card{max-width:420px;padding:22px 24px;border:1px solid #7a2234;background:#16090ee8;border-radius:4px;text-align:center;box-shadow:0 12px 40px #0008}
+.trial-error-card b{display:block;margin-bottom:8px;color:#ff7b93;font:800 12px ui-monospace,monospace;letter-spacing:.16em}
+.trial-error-card p{margin:0;color:#d8c8cc;font-size:12px;line-height:1.6}
+@keyframes trial-spin{to{transform:rotate(360deg)}}
+@media (max-width: 700px){
+  .trial-view-controls{left:10px;right:10px;bottom:10px;max-width:none}
+  .trial-view-btn{flex:1 1 calc(50% - 8px);min-width:120px;font-size:8px;padding:0 8px}
+  .trial-chip-top{top:10px;left:10px}
+  .trial-chip-right{top:10px;right:10px}
+}
+
+.trial-loading-card{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;min-width:260px;min-height:160px;padding:24px 28px;color:#e8ecf4;text-align:center}
+.trial-loading-card p{margin:0;font:700 10px ui-monospace,monospace;letter-spacing:.18em;color:#d7deea}
+.trial-loading-card small{font:600 10px ui-monospace,monospace;letter-spacing:.08em;color:#8f97a8}

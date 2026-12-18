@@ -51,11 +51,11 @@ function AnimatedLights() {
     h("spotLight", { color: "#ffffff", intensity: 65, distance: 24, angle: 0.58, penumbra: 0.7, position: [0, 12, 5], castShadow: true }));
 }
 const TRIAL_GROUNDS_ASSETS = "assets/trial-grounds/";
-const PODIUM_COUNT = 16;
+const PLAYER_COUNT = 16;
 // The supplied room's gold railing sits at roughly this radius after fitting the map.
-const PODIUM_RADIUS = 4.8;
-const podiumAngle = i => (i / PODIUM_COUNT) * Math.PI * 2;
-const podiumPosition = i => [Math.sin(podiumAngle(i)) * PODIUM_RADIUS, 0, Math.cos(podiumAngle(i)) * PODIUM_RADIUS];
+const PLAYER_RING_RADIUS = 4.8;
+const playerAngle = i => (i / PLAYER_COUNT) * Math.PI * 2;
+const playerPosition = i => [Math.sin(playerAngle(i)) * PLAYER_RING_RADIUS, 0, Math.cos(playerAngle(i)) * PLAYER_RING_RADIUS];
 
 function fitTrialGrounds(object) {
   const root = object.clone(true);
@@ -108,51 +108,23 @@ function TrialGroundsModel({ wireframe }) {
   return h("primitive", { object: room, position: [0, 0, 0] });
 }
 
-function Podium({ index, active }) {
-  const a = podiumAngle(index);
-  const [x, , z] = podiumPosition(index);
-  const rot = -a + Math.PI;
-  const accent = active ? "#f35f7a" : "#6f7688";
-  return h("group", { position: [x, 0, z], rotation: [0, rot, 0] },
-    h("mesh", { position: [0, 0.62, 0], castShadow: true, receiveShadow: true }, h("cylinderGeometry", { args: [0.62, 0.78, 1.24, 8] }), h("meshStandardMaterial", { color: "#2a2f3a", metalness: 0.35, roughness: 0.55 })),
-    h("mesh", { position: [0, 1.26, 0], castShadow: true, receiveShadow: true }, h("cylinderGeometry", { args: [0.78, 0.66, 0.1, 8] }), h("meshStandardMaterial", { color: "#3a4150", metalness: 0.45, roughness: 0.4 })),
-    h("mesh", { position: [0, 1.36, 0.05], castShadow: true }, h("boxGeometry", { args: [0.86, 0.82, 0.34] }), h("meshStandardMaterial", { color: "#1a1f2a", metalness: 0.25, roughness: 0.7 })),
-    h("mesh", { position: [0, 0.08, 0], receiveShadow: true }, h("cylinderGeometry", { args: [0.92, 0.96, 0.16, 8] }), h("meshStandardMaterial", { color: "#1a1d26", metalness: 0.2, roughness: 0.8 })),
-    h("mesh", { position: [0, 1.77, 0.2] }, h("boxGeometry", { args: [0.9, 0.05, 0.06] }), h("meshBasicMaterial", { color: accent, toneMapped: false })),
-  );
-}
-
-function Podiums({ people, turnUid, show }) {
-  if (!show) return null;
-  const active = new Set();
-  people.slice(0, PODIUM_COUNT).forEach((p, i) => { if (p.id === turnUid || (p.ownerUid && p.ownerUid === turnUid)) active.add(i); });
-  return h("group", null, ...Array.from({ length: PODIUM_COUNT }, (_, i) => h(Podium, { key: i, index: i, active: active.has(i) })));
-}
-
-function CourtroomCenter() {
-  return h("group", { position: [0, 0, 0] },
-    h("mesh", { position: [0, 0.03, 0], receiveShadow: true }, h("cylinderGeometry", { args: [1.7, 1.7, 0.06, 24] }), h("meshStandardMaterial", { color: "#1b1f2a", metalness: 0.2, roughness: 0.75 })),
-    h("mesh", { position: [0, 0.07, 0], receiveShadow: true }, h("cylinderGeometry", { args: [0.35, 0.35, 0.08, 20] }), h("meshStandardMaterial", { color: "#6a2a38", metalness: 0.25, roughness: 0.6 })),
-  );
-}
-
 function SpriteCharacter({ person, index, count, turnUid }) {
   const color = palette[index % palette.length];
   const tint = person.trialProfile?.color || color;
   const imageUrl = person.spritePack?.[person.trialProfile?.expression] || person.spritePack?.idle || person.sprite;
-  const [x, , z] = podiumPosition(index);
-  const position = [x, 1.88, z];
+  const [x, , z] = playerPosition(index);
+  const position = [x, 0.1, z];
   const isTurn = person.id === turnUid || (person.ownerUid && person.ownerUid === turnUid);
   return h(Billboard, { position, follow: true, lockX: false, lockY: false, lockZ: false },
-    h(Image, { url: imageUrl || avatarSprite(person, tint), position: [0, 1.05, 0.04], scale: [1.18, 1.72], transparent: true, toneMapped: false }),
+    h(Image, { url: imageUrl || avatarSprite(person, tint), position: [0, 1.0, 0.04], scale: [1.18, 1.72], transparent: true, toneMapped: false }),
     h("mesh", { position: [0, -0.02, 0.01] }, h("boxGeometry", { args: [1.3, 0.04, 0.06] }), h("meshBasicMaterial", { color: isTurn ? "#ffffff" : tint, toneMapped: false })),
-    h(Html, { position: [0, -0.48, 0.08], center: true, distanceFactor: 9, occlude: false },
+    h(Html, { position: [0, -0.02, 0.08], center: true, distanceFactor: 9, occlude: false },
       h("div", { className: "trial-sprite-label", style: { "--sprite-accent": isTurn ? "#fff" : color } },
         h("b", null, person.name || person.player || "Estudante"),
         h("small", { style: { color: person.trialProfile?.speaking ? "#fb647e" : tint } }, person.trialProfile?.speaking ? "● FALANDO" : (person.trialProfile?.ultimate || (isTurn ? "EM PAUTA" : "ESTUDANTE"))),
         person.player && person.player !== person.name && h("small", { className: "trial-player-name" }, person.player))));
 }
-function Room({ people, turnUid, wireframe, showPodiums }) {
+function Room({ people, turnUid, wireframe }) {
   return h(React.Fragment, null,
     h("color", { attach: "background", args: ["#070910"] }),
     h("fog", { attach: "fog", args: ["#070910", 18, 42] }),
@@ -161,9 +133,7 @@ function Room({ people, turnUid, wireframe, showPodiums }) {
     h("directionalLight", { position: [-4, 10, 7], intensity: 1.25, color: "#e8efff", castShadow: true }),
     h(AnimatedLights),
     h(TrialGroundsModel, { wireframe }),
-    h(CourtroomCenter),
-    h(Podiums, { people, turnUid, show: showPodiums }),
-    ...people.slice(0, PODIUM_COUNT).map((person, i) => h(SpriteCharacter, { key: person.id || i, person, index: i, count: Math.min(people.length, PODIUM_COUNT), turnUid })),
+    ...people.slice(0, PLAYER_COUNT).map((person, i) => h(SpriteCharacter, { key: person.id || i, person, index: i, count: Math.min(people.length, PLAYER_COUNT), turnUid })),
     h(Sparkles, { count: 55, scale: [18, 8, 18], size: 2.2, speed: 0.18, opacity: 0.28, color: "#8ea2c8" }));
 }
 function CameraRig({ controlsRef, resetSignal }) {
@@ -200,21 +170,21 @@ class SceneErrorBoundary extends React.Component {
     return this.props.children;
   }
 }
-function Arena({ people, turnUid, wireframe, showPodiums, autoRotate, resetSignal }) {
+function Arena({ people, turnUid, wireframe, autoRotate, resetSignal }) {
   const reducedMotion = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
   const controlsRef = useRef(null);
 
   return h(Canvas, { dpr: [0.8, 1.35], shadows: true, camera: { position: [0, 11.8, 20.5], fov: 43, near: 0.1, far: 80 }, gl: { antialias: true, powerPreference: "high-performance", alpha: false }, frameloop: (reducedMotion && !autoRotate) ? "demand" : "always", onCreated: ({ gl }) => { gl.setClearColor("#070910", 1); } },
     h(React.Suspense, { fallback: h(TrialGroundsLoadingScreen) },
       h(CameraRig, { controlsRef, resetSignal }),
-      h(Room, { people, turnUid, wireframe, showPodiums }),
+      h(Room, { people, turnUid, wireframe }),
       h(OrbitControls, { ref: controlsRef, makeDefault: true, target: [0, 1.0, 0], enablePan: false, minDistance: 8, maxDistance: 30, minPolarAngle: 0.25, maxPolarAngle: 1.48, dampingFactor: 0.08, enableDamping: true, autoRotate: !!autoRotate && !reducedMotion, autoRotateSpeed: 0.55 }),
       h(EffectComposer, { multisampling: 0 }, h(Bloom, { intensity: 0.62, luminanceThreshold: 0.66, luminanceSmoothing: 0.28, mipmapBlur: true }))));
 }
 
 function App() {
   const [user, setUser] = useState(null), [gm, setGm] = useState(false), [campaign, setCampaign] = useState(null), [session, setSession] = useState(null);
-  const [autoRotate, setAutoRotate] = useState(true), [wireframe, setWireframe] = useState(false), [showPodiums, setShowPodiums] = useState(true), [resetSignal, setResetSignal] = useState(0);
+  const [autoRotate, setAutoRotate] = useState(true), [wireframe, setWireframe] = useState(false), [resetSignal, setResetSignal] = useState(0);
   const [people, setPeople] = useState([]), [votes, setVotes] = useState([]), [myVote, setMyVote] = useState(null);
   const [loading, setLoading] = useState(true), [error, setError] = useState(""), [message, setMessage] = useState(""), [busy, setBusy] = useState(false);
   const [presence, setPresence] = useState({}), [spritePack, setSpritePack] = useState({}), [profileDraft, setProfileDraft] = useState({}), [myCards, setMyCards] = useState([]), [selectedCardId, setSelectedCardId] = useState(""), [spriteBusy, setSpriteBusy] = useState(false), [spriteNote, setSpriteNote] = useState("");
@@ -398,10 +368,10 @@ function App() {
           h("button", { className: "trial-view-btn" + (autoRotate ? " is-on" : ""), onClick: () => setAutoRotate(v => !v), "aria-pressed": autoRotate, title: "Girar câmera automaticamente" }, autoRotate ? "Auto-rotação: ON" : "Auto-rotação: OFF"),
           h("button", { className: "trial-view-btn", onClick: () => setResetSignal(n => n + 1), title: "Resetar posição da câmera" }, "Reset câmera"),
           h("button", { className: "trial-view-btn" + (wireframe ? " is-on" : ""), onClick: () => setWireframe(v => !v), "aria-pressed": wireframe, title: "Alternar wireframe do mapa" }, wireframe ? "Wireframe: ON" : "Wireframe: OFF"),
-          h("button", { className: "trial-view-btn" + (showPodiums ? " is-on" : ""), onClick: () => setShowPodiums(v => !v), "aria-pressed": showPodiums, title: "Mostrar/ocultar pódios" }, showPodiums ? "Pódios: ON" : "Pódios: OFF")),
+          h("span", { className: "trial-view-note" }, "MAPA ORIGINAL")),
         h(SceneErrorBoundary, null,
-          h(Arena, { people: people.map(p => { const ownerUid = p.ownerUid || p.id, trialProfile = presence[p.id]?.characterId === p.id ? presence[p.id] : {}; return { ...p, ownerUid, name: trialProfile.name || p.name || p.player || "Estudante", trialProfile, spritePack: spritePack[p.id] || {}, sprite: avatarSprite(p, trialProfile.color || colorFor(ownerUid)) }; }), turnUid, wireframe, showPodiums, autoRotate, resetSignal })),
-        h("div", { className: "trial-overlay trial-overlay-top" }, h("span", { className: "trial-phase-mark" }, phaseName(session?.phase)), h("span", null, "CÂMERA LIVRE · ARRASTE PARA GIRAR")),
+          h(Arena, { people: people.map(p => { const ownerUid = p.ownerUid || p.id, trialProfile = presence[p.id]?.characterId === p.id ? presence[p.id] : {}; return { ...p, ownerUid, name: trialProfile.name || p.name || p.player || "Estudante", trialProfile, spritePack: spritePack[p.id] || {}, sprite: avatarSprite(p, trialProfile.color || colorFor(ownerUid)) }; }), turnUid, wireframe, autoRotate, resetSignal })),
+        h("div", { className: "trial-overlay trial-overlay-top" }, h("span", { className: "trial-phase-mark" }, phaseName(session?.phase)), h("span", null, "CÂMERA AUTOMÁTICA · ÓRBITA DO TRIBUNAL")),
         h("div", { className: "trial-overlay trial-overlay-bottom" }, h("span", null, "FICHAS NA CAMPANHA"), h("b", null, String(people.length).padStart(2, "0"))),
       ),
       h("aside", { className: "trial-side" },

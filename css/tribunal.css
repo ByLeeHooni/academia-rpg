@@ -113,6 +113,7 @@ button{cursor:pointer}
 .trial-view-btn{height:32px;padding:0 12px;border:1px solid #ffffff28;border-radius:3px;background:#0b0f18de;color:#dbe1ee;font:700 9px ui-monospace,monospace;letter-spacing:.08em;text-transform:uppercase;backdrop-filter:blur(4px);transition:background .15s,border-color .15s,color .15s}
 .trial-view-btn:hover{border-color:#ff4a6d88;color:#fff;background:#171c28f2}
 .trial-view-btn.is-on{border-color:#ff4a6d99;color:#fff;background:#3a1220e8;box-shadow:0 0 0 1px #ff4a6d33 inset}
+.trial-view-note{height:32px;display:inline-flex;align-items:center;padding:0 10px;color:#9ca8bb;font:700 9px ui-monospace,monospace;letter-spacing:.08em;text-transform:uppercase}
 .trial-view-btn:focus-visible{outline:2px solid #32d4d7;outline-offset:2px}
 .trial-loading{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;background:radial-gradient(ellipse at 50% 40%,#161b28 0,#090b12 70%);color:#e8ecf4;z-index:4}
 .trial-loading-ring{width:54px;height:54px;border:3px solid #ffffff18;border-top-color:#f04b68;border-right-color:#32d4d7;border-radius:50%;animation:trial-spin .9s linear infinite}

@@ -52,7 +52,8 @@ function AnimatedLights() {
 }
 const TRIAL_GROUNDS_ASSETS = "assets/trial-grounds/";
 const PODIUM_COUNT = 16;
-const PODIUM_RADIUS = 6.15;
+// The supplied room's gold railing sits at roughly this radius after fitting the map.
+const PODIUM_RADIUS = 4.8;
 const podiumAngle = i => (i / PODIUM_COUNT) * Math.PI * 2;
 const podiumPosition = i => [Math.sin(podiumAngle(i)) * PODIUM_RADIUS, 0, Math.cos(podiumAngle(i)) * PODIUM_RADIUS];
 
@@ -168,10 +169,10 @@ function Room({ people, turnUid, wireframe, showPodiums }) {
 function CameraRig({ controlsRef, resetSignal }) {
   const { camera } = useThree();
   useEffect(() => {
-    camera.position.set(0, 9.2, 17.5);
-    camera.lookAt(0, 1.2, 0);
+    camera.position.set(0, 11.8, 20.5);
+    camera.lookAt(0, 1.0, 0);
     camera.updateProjectionMatrix();
-    if (controlsRef.current) { controlsRef.current.target.set(0, 1.2, 0); controlsRef.current.update(); }
+    if (controlsRef.current) { controlsRef.current.target.set(0, 1.0, 0); controlsRef.current.update(); }
   }, [resetSignal]);
   return null;
 }
@@ -203,11 +204,11 @@ function Arena({ people, turnUid, wireframe, showPodiums, autoRotate, resetSigna
   const reducedMotion = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
   const controlsRef = useRef(null);
 
-  return h(Canvas, { dpr: [0.8, 1.35], shadows: true, camera: { position: [0, 9.2, 17.5], fov: 43, near: 0.1, far: 80 }, gl: { antialias: true, powerPreference: "high-performance", alpha: false }, frameloop: (reducedMotion && !autoRotate) ? "demand" : "always", onCreated: ({ gl }) => { gl.setClearColor("#070910", 1); } },
+  return h(Canvas, { dpr: [0.8, 1.35], shadows: true, camera: { position: [0, 11.8, 20.5], fov: 43, near: 0.1, far: 80 }, gl: { antialias: true, powerPreference: "high-performance", alpha: false }, frameloop: (reducedMotion && !autoRotate) ? "demand" : "always", onCreated: ({ gl }) => { gl.setClearColor("#070910", 1); } },
     h(React.Suspense, { fallback: h(TrialGroundsLoadingScreen) },
       h(CameraRig, { controlsRef, resetSignal }),
       h(Room, { people, turnUid, wireframe, showPodiums }),
-      h(OrbitControls, { ref: controlsRef, makeDefault: true, target: [0, 1.2, 0], enablePan: false, minDistance: 8, maxDistance: 30, minPolarAngle: 0.25, maxPolarAngle: 1.48, dampingFactor: 0.08, enableDamping: true, autoRotate: !!autoRotate && !reducedMotion, autoRotateSpeed: 0.55 }),
+      h(OrbitControls, { ref: controlsRef, makeDefault: true, target: [0, 1.0, 0], enablePan: false, minDistance: 8, maxDistance: 30, minPolarAngle: 0.25, maxPolarAngle: 1.48, dampingFactor: 0.08, enableDamping: true, autoRotate: !!autoRotate && !reducedMotion, autoRotateSpeed: 0.55 }),
       h(EffectComposer, { multisampling: 0 }, h(Bloom, { intensity: 0.62, luminanceThreshold: 0.66, luminanceSmoothing: 0.28, mipmapBlur: true }))));
 }
 

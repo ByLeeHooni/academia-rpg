@@ -1,7 +1,7 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import { createRoot } from "react-dom/client";
 import { Canvas, useFrame, useLoader, useThree } from "@react-three/fiber";
-import { Billboard, Html, Image, OrbitControls } from "@react-three/drei";
+import { Html, useTexture, OrbitControls } from "@react-three/drei";
 import * as THREE from "three";
 import { MTLLoader } from "three/addons/loaders/MTLLoader.js";
 import { OBJLoader } from "three/addons/loaders/OBJLoader.js";
@@ -52,27 +52,12 @@ function AnimatedLights() {
 }
 const TRIAL_GROUNDS_ASSETS = "assets/trial-grounds/";
 const PLAYER_COUNT = 16;
-// The supplied room's gold railing sits at roughly this radius after fitting the map.
-const PLAYER_RING_RADIUS = 4.8;
-const playerAngle = i => (i / PLAYER_COUNT) * Math.PI * 2;
-const playerPosition = i => [Math.sin(playerAngle(i)) * PLAYER_RING_RADIUS, 0, Math.cos(playerAngle(i)) * PLAYER_RING_RADIUS];
-
-function fitTrialGrounds(object) {
-  const root = object.clone(true);
-  const box = new THREE.Box3().setFromObject(root);
-  const size = box.getSize(new THREE.Vector3());
-  const center = box.getCenter(new THREE.Vector3());
-  root.position.x += -center.x;
-  root.position.z += -center.z;
-  root.position.y += -box.min.y;
-  root.updateMatrixWorld(true);
-  const maxXZ = Math.max(size.x, size.z) || 1;
-  const scale = 16.4 / maxXZ;
-  root.scale.setScalar(scale);
-  root.updateMatrixWorld(true);
-  const box2 = new THREE.Box3().setFromObject(root);
-  root.position.y += -box2.min.y;
-  return root;
+// Native OBJ coordinates: carpet at y=0, rail posts at 11.25° + n × 22.5°.
+// Start on the far side and spread smaller parties across actual bays.
+function playerPosition(index, count) {
+  const seat = Math.round(index * PLAYER_COUNT / count);
+  const angle = Math.PI + seat * 2 * Math.PI / PLAYER_COUNT;
+  return [Math.sin(angle) * 1.41, 0.002, Math.cos(angle) * 1.41];
 }
 
 function TrialGroundsModel({ wireframe }) {
@@ -80,7 +65,7 @@ function TrialGroundsModel({ wireframe }) {
   materials.preload();
   const object = useLoader(OBJLoader, TRIAL_GROUNDS_ASSETS + "trial-grounds.obj", loader => loader.setMaterials(materials));
   const room = useMemo(() => {
-    const fitted = fitTrialGrounds(object);
+    const fitted = object.clone(true);
     fitted.traverse(node => {
       if (!node.isMesh) return;
       node.castShadow = true;
@@ -112,13 +97,26 @@ function SpriteCharacter({ person, index, count, turnUid }) {
   const color = palette[index % palette.length];
   const tint = person.trialProfile?.color || color;
   const imageUrl = person.spritePack?.[person.trialProfile?.expression] || person.spritePack?.idle || person.sprite;
-  const [x, , z] = playerPosition(index);
-  const position = [x, 0.1, z];
+  const texture = useTexture(imageUrl || avatarSprite(person, tint));
+  const facing = useRef(null);
+  useFrame(({ camera }) => {
+    const sprite = facing.current;
+    if (sprite) sprite.rotation.y = Math.atan2(camera.position.x - sprite.position.x, camera.position.z - sprite.position.z);
+  });
+  React.useLayoutEffect(() => {
+    texture.colorSpace = THREE.SRGBColorSpace;
+    texture.needsUpdate = true;
+  }, [texture]);
+  const aspect = texture.image.width / texture.image.height || 0.72;
+  const height = Math.min(1.22, (count > 8 ? 0.57 : 0.82) / aspect);
+  const lift = Math.max(0, 1.1 - height);
+  const [hover, setHover] = useState(false);
   const isTurn = person.id === turnUid || (person.ownerUid && person.ownerUid === turnUid);
-  return h(Billboard, { position, follow: true, lockX: false, lockY: false, lockZ: false },
-    h(Image, { url: imageUrl || avatarSprite(person, tint), position: [0, 1.0, 0.04], scale: [1.18, 1.72], transparent: true, toneMapped: false }),
-    h("mesh", { position: [0, -0.02, 0.01] }, h("boxGeometry", { args: [1.3, 0.04, 0.06] }), h("meshBasicMaterial", { color: isTurn ? "#ffffff" : tint, toneMapped: false })),
-    h(Html, { position: [0, -0.02, 0.08], center: true, distanceFactor: 9, occlude: false },
+  return h("group", { ref: facing, position: playerPosition(index, count) },
+    h("mesh", { position: [0, lift + height / 2, 0], onPointerOver: () => setHover(true), onPointerOut: () => setHover(false) },
+      h("planeGeometry", { args: [height * aspect, height] }),
+      h("meshBasicMaterial", { map: texture, transparent: true, alphaTest: 0.08, side: THREE.DoubleSide, toneMapped: false })),
+    (hover || isTurn || person.trialProfile?.speaking) && h(Html, { position: [0, lift + height + 0.12, 0], center: true, pointerEvents: "none", zIndexRange: [1, 0] },
       h("div", { className: "trial-sprite-label", style: { "--sprite-accent": isTurn ? "#fff" : color } },
         h("b", null, person.name || person.player || "Estudante"),
         h("small", { style: { color: person.trialProfile?.speaking ? "#fb647e" : tint } }, person.trialProfile?.speaking ? "● FALANDO" : (person.trialProfile?.ultimate || (isTurn ? "EM PAUTA" : "ESTUDANTE"))),
@@ -135,14 +133,24 @@ function Room({ people, turnUid, wireframe }) {
     h(TrialGroundsModel, { wireframe }),
     ...people.slice(0, PLAYER_COUNT).map((person, i) => h(SpriteCharacter, { key: person.id || i, person, index: i, count: Math.min(people.length, PLAYER_COUNT), turnUid })));
 }
+const ringTarget = [0, 0.42, 0];
+const ringView = [0, 3.35, 2.85];
 function CameraRig({ controlsRef, resetSignal }) {
-  const { camera } = useThree();
-  useEffect(() => {
-    camera.position.set(0, 8.5, 12.8);
-    camera.lookAt(0, 1.0, 0);
+  const { camera, size } = useThree();
+  React.useLayoutEffect(() => {
+    // Keep the sides of the circle in view on narrow screens.
+    const aspect = size.width / size.height;
+    camera.fov = 2 * Math.atan(Math.max(0.405, 0.48 / aspect)) * 180 / Math.PI;
     camera.updateProjectionMatrix();
-    if (controlsRef.current) { controlsRef.current.target.set(0, 1.0, 0); controlsRef.current.update(); }
-  }, [resetSignal]);
+  }, [camera, size.width, size.height]);
+  React.useLayoutEffect(() => {
+    camera.position.set(...ringView);
+    camera.lookAt(...ringTarget);
+    if (controlsRef.current) {
+      controlsRef.current.target.set(...ringTarget);
+      controlsRef.current.update();
+    }
+  }, [camera, controlsRef, resetSignal]);
   return null;
 }
 
@@ -173,11 +181,11 @@ function Arena({ people, turnUid, wireframe, autoRotate, resetSignal }) {
   const reducedMotion = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
   const controlsRef = useRef(null);
 
-  return h(Canvas, { dpr: [0.8, 1.35], shadows: true, camera: { position: [0, 8.5, 12.8], fov: 43, near: 0.1, far: 80 }, gl: { antialias: true, powerPreference: "high-performance", alpha: false }, frameloop: (reducedMotion && !autoRotate) ? "demand" : "always", onCreated: ({ gl }) => { gl.setClearColor("#070910", 1); } },
+  return h(Canvas, { dpr: [0.8, 1.35], shadows: true, camera: { position: ringView, fov: 43, near: 0.1, far: 80 }, gl: { antialias: true, powerPreference: "high-performance", alpha: false }, frameloop: (reducedMotion && !autoRotate) ? "demand" : "always", onCreated: ({ gl }) => { gl.setClearColor("#070910", 1); } },
     h(React.Suspense, { fallback: h(TrialGroundsLoadingScreen) },
       h(CameraRig, { controlsRef, resetSignal }),
       h(Room, { people, turnUid, wireframe }),
-      h(OrbitControls, { ref: controlsRef, makeDefault: true, target: [0, 1.0, 0], enablePan: false, minDistance: 8, maxDistance: 30, minPolarAngle: 0.25, maxPolarAngle: 1.48, dampingFactor: 0.08, enableDamping: true, autoRotate: !!autoRotate && !reducedMotion, autoRotateSpeed: 0.55 }),
+      h(OrbitControls, { ref: controlsRef, makeDefault: true, target: ringTarget, enablePan: false, minDistance: 2, maxDistance: 6.2, minPolarAngle: 0.25, maxPolarAngle: 1.48, dampingFactor: 0.08, enableDamping: true, autoRotate: !!autoRotate && !reducedMotion, autoRotateSpeed: 0.55 }),
       h(EffectComposer, { multisampling: 0 }, h(Bloom, { intensity: 0.62, luminanceThreshold: 0.66, luminanceSmoothing: 0.28, mipmapBlur: true }))));
 }
 
@@ -374,11 +382,10 @@ function App() {
           h("button", { className: "trial-view-btn" + (autoRotate ? " is-on" : ""), onClick: () => setAutoRotate(v => !v), "aria-pressed": autoRotate, title: "Girar câmera automaticamente" }, autoRotate ? "Auto-rotação: ON" : "Auto-rotação: OFF"),
           h("button", { className: "trial-view-btn", onClick: () => setResetSignal(n => n + 1), title: "Resetar posição da câmera" }, "Reset câmera"),
           h("button", { className: "trial-view-btn" + (wireframe ? " is-on" : ""), onClick: () => setWireframe(v => !v), "aria-pressed": wireframe, title: "Alternar wireframe do mapa" }, wireframe ? "Wireframe: ON" : "Wireframe: OFF"),
-          h("span", { className: "trial-view-note" }, "MAPA ORIGINAL")),
+          h("span", { className: "trial-view-note" }, Math.min(people.length, PLAYER_COUNT) + " / " + PLAYER_COUNT + " lugares")),
         h(SceneErrorBoundary, null,
           h(Arena, { people: people.map(p => { const ownerUid = p.ownerUid || p.id, trialProfile = presence[p.id]?.characterId === p.id ? presence[p.id] : {}; return { ...p, ownerUid, name: trialProfile.name || p.name || p.player || "Estudante", trialProfile, spritePack: spritePack[p.id] || {}, sprite: avatarSprite(p, trialProfile.color || colorFor(ownerUid)) }; }), turnUid, wireframe, autoRotate, resetSignal })),
-        h("div", { className: "trial-overlay trial-overlay-top" }, h("span", { className: "trial-phase-mark" }, phaseName(session?.phase)), h("span", null, "CÂMERA AUTOMÁTICA · ÓRBITA DO TRIBUNAL")),
-        h("div", { className: "trial-overlay trial-overlay-bottom" }, h("span", null, "FICHAS NA CAMPANHA"), h("b", null, String(people.length).padStart(2, "0"))),
+        h("div", { className: "trial-overlay trial-overlay-top" }, h("span", { className: "trial-phase-mark" }, phaseName(session?.phase)), h("span", null, autoRotate ? "CÂMERA AUTOMÁTICA" : "CÂMERA LIVRE")),
       ),
       h("aside", { className: "trial-side" },
         h("div", { className: "trial-room-head" }, h("span", { className: "trial-kicker" }, "SESSÃO AO VIVO"), h("h1", null, session?.title || "Tribunal"), h("p", null, campaign?.name || "")),

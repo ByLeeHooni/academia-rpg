@@ -1,7 +1,7 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import { createRoot } from "react-dom/client";
 import { Canvas, useFrame, useLoader, useThree } from "@react-three/fiber";
-import { Billboard, Html, Image, OrbitControls, Sparkles } from "@react-three/drei";
+import { Billboard, Html, Image, OrbitControls } from "@react-three/drei";
 import * as THREE from "three";
 import { MTLLoader } from "three/addons/loaders/MTLLoader.js";
 import { OBJLoader } from "three/addons/loaders/OBJLoader.js";
@@ -133,13 +133,12 @@ function Room({ people, turnUid, wireframe }) {
     h("directionalLight", { position: [-4, 10, 7], intensity: 1.25, color: "#e8efff", castShadow: true }),
     h(AnimatedLights),
     h(TrialGroundsModel, { wireframe }),
-    ...people.slice(0, PLAYER_COUNT).map((person, i) => h(SpriteCharacter, { key: person.id || i, person, index: i, count: Math.min(people.length, PLAYER_COUNT), turnUid })),
-    h(Sparkles, { count: 55, scale: [18, 8, 18], size: 2.2, speed: 0.18, opacity: 0.28, color: "#8ea2c8" }));
+    ...people.slice(0, PLAYER_COUNT).map((person, i) => h(SpriteCharacter, { key: person.id || i, person, index: i, count: Math.min(people.length, PLAYER_COUNT), turnUid })));
 }
 function CameraRig({ controlsRef, resetSignal }) {
   const { camera } = useThree();
   useEffect(() => {
-    camera.position.set(0, 11.8, 20.5);
+    camera.position.set(0, 8.5, 12.8);
     camera.lookAt(0, 1.0, 0);
     camera.updateProjectionMatrix();
     if (controlsRef.current) { controlsRef.current.target.set(0, 1.0, 0); controlsRef.current.update(); }
@@ -174,7 +173,7 @@ function Arena({ people, turnUid, wireframe, autoRotate, resetSignal }) {
   const reducedMotion = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
   const controlsRef = useRef(null);
 
-  return h(Canvas, { dpr: [0.8, 1.35], shadows: true, camera: { position: [0, 11.8, 20.5], fov: 43, near: 0.1, far: 80 }, gl: { antialias: true, powerPreference: "high-performance", alpha: false }, frameloop: (reducedMotion && !autoRotate) ? "demand" : "always", onCreated: ({ gl }) => { gl.setClearColor("#070910", 1); } },
+  return h(Canvas, { dpr: [0.8, 1.35], shadows: true, camera: { position: [0, 8.5, 12.8], fov: 43, near: 0.1, far: 80 }, gl: { antialias: true, powerPreference: "high-performance", alpha: false }, frameloop: (reducedMotion && !autoRotate) ? "demand" : "always", onCreated: ({ gl }) => { gl.setClearColor("#070910", 1); } },
     h(React.Suspense, { fallback: h(TrialGroundsLoadingScreen) },
       h(CameraRig, { controlsRef, resetSignal }),
       h(Room, { people, turnUid, wireframe }),

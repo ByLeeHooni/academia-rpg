@@ -233,7 +233,14 @@ function App() {
         });
       }, err => setError(err.message || "Não foi possível sincronizar os personagens.")));
       setLoading(false);
-    }).catch(err => { if (active) { setError(err.message || "Não foi possível abrir o Tribunal."); setLoading(false); } });
+    }).catch(err => {
+      if (!active) return;
+      const permissionDenied = err?.code === "permission-denied" || /permission-denied|insufficient permissions/i.test(err?.message || "");
+      setError(permissionDenied
+        ? "Sua conta ainda não tem acesso a esta sala. Entre primeiro na campanha usando o link de convite gerado pelo Mestre e confirme que o Tribunal foi liberado para os jogadores."
+        : (err.message || "Não foi possível abrir o Tribunal."));
+      setLoading(false);
+    });
     return () => { active = false; unsubs.forEach(off => off()); };
   }, [user]);
   useEffect(() => {

@@ -124,13 +124,18 @@ service cloud.firestore {
     // A public profile contains only fields chosen by the player.
     match /profiles/{uid} {
       allow get: if signedIn();
-      allow create: if owner(uid) && validProfile(request.resource.data,uid);
+      allow create: if owner(uid) && validProfile(request.resource.data,uid)
+        && request.resource.data.handleChangedAt == request.time;
       allow update: if owner(uid) && validProfile(request.resource.data,uid)
         && (resource.data.handle == request.resource.data.handle
-          || !existsAfter(/databases/$(database)/documents/handles/$(resource.data.handle)));
+          ? request.resource.data.get('handleChangedAt',null) == resource.data.get('handleChangedAt',null)
+          : (request.resource.data.handleChangedAt == request.time
+            && (!('handleChangedAt' in resource.data)
+              || request.time >= resource.data.handleChangedAt + duration.value(7,'d'))
+            && !existsAfter(/databases/$(database)/documents/handles/$(resource.data.handle))));
     }
     function validProfile(p,uid) {
-      return p.keys().hasOnly(['name','handle','bio','accent','avatar'])
+      return p.keys().hasOnly(['name','handle','bio','accent','avatar','handleChangedAt'])
         && p.name is string && p.name.size() > 0 && p.name.size() <= 40
         && p.handle is string && p.handle.matches('^[a-z0-9_][a-z0-9_.]{1,30}[a-z0-9_]$')
         && !p.handle.matches('.*[.][.].*')
@@ -155,10 +160,12 @@ service cloud.firestore {
       match /private/{doc} { allow read: if owner(uid) || isGM(); allow write: if isGM(); }
     }
 
-    /* Full ID Cards are private to their creator and the exact UIDs they approved. */
+    // The campaign owner may consult its cards. Private subdocuments remain owner-only.
     match /cards/{cardId} {
       allow read: if signedIn() && (resource.data.ownerUid == request.auth.uid
-        || request.auth.uid in resource.data.get('sharedWith', []));
+        || request.auth.uid in resource.data.get('sharedWith', [])
+        || (resource.data.character.camp is string && resource.data.character.camp != ''
+          && campaignOwner(resource.data.character.camp)));
       allow create: if signedIn() && request.resource.data.ownerUid == request.auth.uid
         && request.resource.data.get('sharedWith', []) is list;
       allow update: if signedIn() && resource.data.ownerUid == request.auth.uid

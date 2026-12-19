@@ -1,19 +1,26 @@
 import {db,doc,getDoc,collection,query,where,getDocs} from "./firebase.js?v=20261130-2";
-import {runTransaction} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
+import {runTransaction,serverTimestamp,getDocFromServer} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
 import {logout} from "./auth.js?v=20261130-2";
 
 export const profileRef = uid => doc(db,"profiles",uid);
 const handleRef = handle => doc(db,"handles",handle);
 const escapeText = value => String(value??"").replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
 
+const validHandle=h=>!/^(?:__.*__)$/.test(h)&&/^[a-z0-9_][a-z0-9_.]{1,30}[a-z0-9_]$/.test(h)&&!h.includes("..");
+const nextChange=p=>p?.handleChangedAt?.toMillis?.()+7*86400000;
+const blockedUntil=p=>"Você poderá trocar o @ em "+new Date(nextChange(p)).toLocaleString("pt-BR",{dateStyle:"short",timeStyle:"medium"})+".";
 async function saveProfile(uid,profile) {
   const {handle,name}=profile;
-  if(/^__.*__$/.test(handle)||!/^[a-z0-9_][a-z0-9_.]{1,30}[a-z0-9_]$/.test(handle)||handle.includes(".."))
+  if(!validHandle(handle))
     throw Error("Use de 3 a 32 letras sem acentos, números, pontos ou _. Evite pontos seguidos ou nas pontas.");
   if(!name) throw Error("Informe seu nome de exibição.");
   const cards=await getDocs(query(collection(db,"cards"),where("ownerUid","==",uid)));
   await runTransaction(db,async tx=>{
     const current=(await tx.get(profileRef(uid))).data();
+    if(current?.handle!==handle){
+      if(nextChange(current)>Date.now())throw Error(blockedUntil(current));
+      profile.handleChangedAt=serverTimestamp();
+    }else if(current.handleChangedAt)profile.handleChangedAt=current.handleChangedAt;
     const claimed=(await tx.get(handleRef(handle))).data();
     if(claimed && claimed.uid!==uid) throw Error("Esse @usuário já está em uso. Escolha outro.");
     if(current?.handle && current.handle!==handle) tx.delete(handleRef(current.handle));
@@ -50,6 +57,7 @@ export function editProfile(uid,existing,required=false){
         <h2>${required?"Crie seu perfil":"Meu perfil"}</h2>
         <small>Seu perfil é visível para outros jogadores. Use um apelido se preferir.</small>
         <label>Nome de usuário<div class="handle-field">@<input name="handle" required minlength="3" maxlength="32" autocomplete="username" autocapitalize="none" spellcheck="false" placeholder="seu_usuario" value="${escapeText(p.handle)}"></div></label>
+        <small class="handle-status" role="status" aria-live="polite"></small>
         <label>Nome de exibição<input name="display" maxlength="40" placeholder="Como vão chamar você?" value="${escapeText(p.name)}"></label>
         <label>Sobre mim<textarea name="bio" maxlength="190" rows="3" placeholder="Conte um pouco sobre você…">${escapeText(p.bio)}</textarea></label>
         <div class="identity-links"><button type="button" data-remove>Remover foto</button><button type="button" data-copy>Copiar UID</button></div>
@@ -60,6 +68,35 @@ export function editProfile(uid,existing,required=false){
     const image=find(".identity-avatar img"), alert=find('[role="alert"]'),submit=find("[type=submit]");
     let avatar=p.avatar||"", saved=null;
     const handle=()=>fields.handle.value.trim().toLowerCase().replace(/^@/,"");
+    const status=find(".handle-status");
+    let checkTimer,unlockTimer,request=0;
+    function report(text,state=""){
+      status.textContent=text;status.dataset.state=state;
+    }
+    function checkHandle(){
+      clearTimeout(checkTimer);clearTimeout(unlockTimer);
+      const h=handle(),seq=++request;
+      const remaining=nextChange(p)-Date.now();
+      fields.handle.readOnly=remaining>0;
+      if(remaining>0){
+        report(blockedUntil(p));
+        unlockTimer=setTimeout(checkHandle,remaining+10);
+        return;
+      }
+      if(!h||h===p.handle){report("O @ é único e pode ser alterado a cada 7 dias.");return}
+      if(!validHandle(h)){report("Use 3 a 32 letras sem acento, números, pontos ou _.","bad");return}
+      report("Verificando @"+h+"…");
+      checkTimer=setTimeout(async()=>{
+        try{
+          const snap=await getDocFromServer(handleRef(h));
+          if(seq!==request)return;
+          if(snap.exists()&&snap.data().uid!==uid)report("@"+h+" já está em uso.","bad");
+          else report("@"+h+" disponível. Nova troca em 7 dias.","ok");
+        }catch{if(seq===request)report("Não foi possível verificar agora. Tente salvar para conferir novamente.")}
+      },350);
+    }
+    fields.handle.oninput=checkHandle;checkHandle();
+    box.addEventListener("close",()=>{request++;clearTimeout(checkTimer);clearTimeout(unlockTimer)},{once:true});
     const name=()=>fields.display.value.trim()||handle();
     function preview(){
       box.style.setProperty("--cover",fields.accent.value);
@@ -103,7 +140,7 @@ export function editProfile(uid,existing,required=false){
         await saveProfile(uid,profile);saved=profile;box.close();
       }catch(err){alert.textContent=err.message;submit.disabled=false}
     };
-    fields.handle.focus();
+    (fields.handle.readOnly?fields.display:fields.handle).focus();
   });
 }
 

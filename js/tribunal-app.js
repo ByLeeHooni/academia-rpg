@@ -1,4 +1,4 @@
-import {loginProfile} from "./firebase/profile.js?v=1";
+import {loginProfile} from "./firebase/profile.js?v=2";
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import { createRoot } from "react-dom/client";
 import { Canvas, useFrame, useLoader, useThree } from "@react-three/fiber";

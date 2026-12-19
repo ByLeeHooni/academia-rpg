@@ -29,7 +29,9 @@ function hchk(c,b){const f=card(b.id);if(!f)return;b.lv=b.lv||{};b.claimed=b.cla
   if(!rc&&st==="pending"){delete b.lv[L];S.pend=S.pend.filter(q=>!(q.cid===c.id&&q.fid===f.id&&+q.lv===L))}});
  (f.rewards||[]).forEach(r=>{if(b.hearts<r.hearts&&b.claimed.includes(r.id)){b.claimed=b.claimed.filter(x=>x!==r.id);fxRevoke(c,"rw:"+f.id+":"+r.id);toast(r.name||"Habilidade","Perdida: amizade com "+f.name+" abaixo de "+r.hearts+" ♥",null,0,null,"♥","PERDIDA")}})}
 const can=c=>!!(window.AC&&AC.uid&&c&&c.uid===AC.uid);
-const canView=c=>can(c)||(!!window.AC&&!!AC.uid&&c&&Array.isArray(c.sharedWith)&&c.sharedWith.includes(AC.uid));
+const personalCard=c=>can(c)||(!!window.AC&&!!AC.uid&&c&&Array.isArray(c.sharedWith)&&c.sharedWith.includes(AC.uid));
+const campaignAccess=c=>!!(c && !c._pub && !AC.asPlayer && S.camps.some(o=>o.id===c.camp && o.ownerUid===AC.uid));
+const canView=c=>personalCard(c)||campaignAccess(c);
 const cidx=()=>{const h=location.hash,id=h.startsWith("#editar-")?h.slice(8):h.startsWith("#campanha-")?h.slice(10):"";return S.camps.findIndex(o=>o.id===id)};
 
 /* Efeitos automáticos: aplicam-se à ficha e são revertidos pela origem (src) */

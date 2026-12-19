@@ -1,4 +1,4 @@
-import {profileRef} from "./profile.js?v=1";
+import {profileRef} from "./profile.js?v=2";
 import {writeBatch,getDocsFromServer} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
 /* Firestore: cartões e campanhas isolados por documento e protegidos por UID. */
 import { db, doc, collection, query, where, orderBy, limit, getDoc, getDocs, setDoc, updateDoc, deleteDoc, onSnapshot, arrayUnion } from "./firebase.js?v=20261130-2";
@@ -57,7 +57,43 @@ const markCard = (id, d, removed = false) => {
   if (i >= 0) S.chars[i] = { ...S.chars[i], ...c }; else S.chars.push(c);
   S.chars.sort((x, y) => (x.ts || 0) - (y.ts || 0)); A().markSeen(c);
 };
-const cardSnapshot = snap => snap.docChanges().forEach(ch => markCard(ch.doc.id, ch.doc.data(), ch.type === "removed"));
+// The same card may arrive from both the sharing and campaign queries.
+const masterFeeds=new Map(), sharedIds=new Set();
+function dropUnlinked(id){
+  if(sharedIds.has(id) || [...masterFeeds.values()].some(feed=>feed.ids.has(id)))return;
+  const c=A().S.chars.find(c=>c.id===id);
+  if(c && c.uid!==A().uid)markCard(id,null,true);
+}
+function syncForeignCards(snap,ids){
+  for(const ch of snap.docChanges()){
+    const id=ch.doc.id, data=ch.doc.data();
+    if(data.ownerUid===A().uid)continue;
+    if(ch.type==="removed"){ids.delete(id);dropUnlinked(id)}
+    else {ids.add(id);markCard(id,data)}
+  }
+}
+function closeFeed(id){
+  const feed=masterFeeds.get(id);
+  if(!feed)return;
+  masterFeeds.delete(id);feed.off();
+  feed.ids.forEach(dropUnlinked);
+}
+function syncMasterFeeds(){
+  const a=A(), owned=new Set(a.S.camps.filter(o=>o.ownerUid===a.uid).map(o=>o.id));
+  for(const id of masterFeeds.keys())if(!owned.has(id))closeFeed(id);
+  for(const id of owned){
+    if(masterFeeds.has(id))continue;
+    const feed={ids:new Set(),off:()=>{}};
+    masterFeeds.set(id,feed);
+    feed.off=onSnapshot(query(collection(db,"cards"),where("character.camp","==",id)),snap=>{
+      if(masterFeeds.get(id)===feed)a.keepTyping(()=>syncForeignCards(snap,feed.ids));
+    },err=>{
+      if(masterFeeds.get(id)!==feed)return;
+      closeFeed(id);a.render();
+      if(err.code!=="permission-denied" || a.S.camps.some(o=>o.id===id))a.error("Falha ao carregar as fichas da campanha. "+err.message);
+    });
+  }
+}
 const campaignSnapshot = snap => {
   const S = A().S;
   snap.docChanges().forEach(ch => {
@@ -77,6 +113,7 @@ const campaignSnapshot = snap => {
     }
   });
   applyNotes();
+  syncMasterFeeds();
   syncTribunalCampaignListeners();
   syncMemberProfiles();
   if (snap.docChanges().length) A().render();
@@ -109,8 +146,8 @@ export async function startSync(user, gm) {
   stopSync();
   const a = A(), S = a.S, uid = user.uid, ps = [];
   syncMemberProfiles();
-  ps.push(on(query(collection(db, "cards"), where("ownerUid", "==", uid)), "cards-own", cardSnapshot));
-  ps.push(on(query(collection(db, "cards"), where("sharedWith", "array-contains", uid)), "cards-shared", cardSnapshot));
+  ps.push(on(query(collection(db, "cards"), where("ownerUid", "==", uid)), "cards-own", snap=>snap.docChanges().forEach(ch=>markCard(ch.doc.id,ch.doc.data(),ch.type==="removed"))));
+  ps.push(on(query(collection(db, "cards"), where("sharedWith", "array-contains", uid)), "cards-shared", snap=>syncForeignCards(snap,sharedIds)));
   ps.push(on(query(collection(db, "campaigns"), where("ownerUid", "==", uid)), "campaigns-own", campaignSnapshot));
   ps.push(on(query(collection(db, "campaigns"), where("members", "array-contains", uid)), "campaigns-member", campaignSnapshot));
   ps.push(on(doc(db, "shared", "meta"), "meta", snap => {
@@ -164,6 +201,7 @@ function syncMemberProfiles(){
   }
 }
 export function stopSync() {
+  sharedIds.clear();for(const id of masterFeeds.keys())closeFeed(id);
   memberProfiles.forEach(off=>off());memberProfiles.clear();
   unsubs.forEach(u => u()); unsubs = [];
   tribunalCampaignUnsubs.forEach(u => u()); tribunalCampaignUnsubs.clear();

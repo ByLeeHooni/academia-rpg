@@ -8,14 +8,58 @@ const logRow=e=>{const f=t=>new Date(t).toLocaleString("pt-BR",{day:"2-digit",mo
  return `<details class="lr ${e.type}"><summary><span class="lt">${LN[e.type]||"LOG"}</span><span class="lx"><b>${esc(e.who)}</b> ${esc(g?e.grp:e.text)}${g?` <em>×${e.n}</em>${num&&dl?esc(` · total ${sum>0?"+":""}${sum}`):""}`:""}</span><small>${g&&e.t0!==e.t1?f(e.t0)+" – "+new Date(e.t1).toLocaleTimeString("pt-BR",{hour:"2-digit",minute:"2-digit"}):f(e.t1)}</small></summary>${g?`<div class="lv">${e.vals.slice(-80).map(v=>`<span>${esc(num&&dl&&v>0?"+"+v:v)}</span>`).join("")}</div>`:""}</details>`};
 const logTab=o=>{const l=S.log.filter(e=>e.camp===o.id&&(lf==="todos"||e.type===lf)).slice().reverse();
  return `<div class="tabs lf">${LT.map(([k,t])=>`<button class="${k===lf?"on":""}" data-a="lf" data-k="${k}">${t}</button>`).join("")}</div>`+(l.length?l.map(logRow).join(""):`<p style="color:var(--mu)">Nenhum registro${lf==="todos"?"":" neste filtro"} ainda. Só entram fichas que estão nesta campanha.</p>`)};
+function playerGallery(campaign,index,manage){
+ const ids=[...new Set(campaign.members||[])].filter(id=>id && id!==campaign.ownerUid);
+ if(!ids.length)return '<p class="campaign-empty">Ainda não há jogadores convidados nesta campanha.</p>';
+ return `<div class="players-grid">${ids.map(id=>{
+   const p=AC.profiles[id], fallback=Object.values(S.pub).find(x=>x.uid===id);
+   const name=p?.name||fallback?.player||"Jogador";
+   const accent=/^#[a-f0-9]{6}$/i.test(p?.accent)?p.accent:"#454552";
+   return `<article class="card player-preview" style="--accent:${accent}">
+    <div class="player-cover"></div>
+    <div class="player-body">
+     <div class="player-photo">${p?.avatar?`<img src="${esc(p.avatar)}" alt="">`:esc(Array.from(name)[0])}</div>
+     <h3>${esc(name)}</h3><small>${p?"@"+esc(p.handle):"Perfil pendente"}</small>
+     <p>${esc(p?.bio||"Sem biografia.")}</p>
+     <div class="player-actions">
+      ${manage?`<button class="red" data-a="rmmember" data-i="${index}" data-uid="${esc(id)}">Remover</button>`:""}
+      ${p?`<button class="btn" data-member="${esc(id)}">Ver perfil</button>`:""}
+     </div>
+    </div></article>`;
+ }).join("")}</div>`;
+}
+
+const cardChoice=new Map();
+document.addEventListener("change",event=>{
+ const select=event.target;
+ if(select.id==="addc")cardChoice.set(select.dataset.campaign,select.value);
+});
+function campaignCards(o,i,mine){
+ const cards=allCards().filter(c=>c.camp===o.id);
+ const choices=mine.map(c=>{
+   const name=c.name?.trim()||"ID Card";
+   const duplicate=mine.some(x=>x.id!==c.id && x.name===c.name);
+   return `<option value="${esc(c.id)}" ${cardChoice.get(o.id)===c.id?"selected":""}>${esc(name)}${duplicate?" · "+esc(c.id.slice(-6)):""}</option>`;
+ }).join("");
+ const add=choices?`<div class="row campaign-add"><select id="addc" data-campaign="${esc(o.id)}" aria-label="ID Card para adicionar">${choices}</select><button class="btn" data-a="addcamp" data-i="${i}">Adicionar ID Card</button></div>`:"";
+ return add+(cards.length?`<div class="grid">${cards.map(c=>`<div class="card ag">
+   <div class="pic">${c.avatar?`<img class="card-portrait" src="${esc(c.avatar)}" alt="">`:esc((c.name||"?")[0])}</div>
+   <div class="i"><b>${esc(c.name||"ID Card")}</b>
+   <small>${c.talent?"Ultimate "+esc(c.talent):"Talento ???"}</small>
+   ${!c._pub?`<small>${esc(c.st||"Vivo")}</small>`:""}
+   <small>Jogador: ${esc(AC.profiles[c.uid]?.name||c.player||"Jogador")}</small>
+   ${!c._pub&&canView(c)?`<a class="btn" href="#ficha-${esc(c.id)}" style="text-decoration:none">Acessar Ficha</a>`:""}</div>
+   ${!c._pub&&can(c)?`<button class="gear" data-a="rmcamp" data-id="${esc(c.id)}" title="Remover da campanha">✕</button>`:""}
+ </div>`).join("")}</div>`:'<p class="campaign-empty">Ainda não há ID Cards nesta campanha.</p>');
+}
 const ctab=(o,i,mine,M)=>{const B=`camps.${i}.`,E="<p style='text-align:center'><b>";
  if(ct==="tribunal")return tribunalAdmin(o,i);
  if(ct==="log")return logTab(o);
- if(ct==="jog"){const l=allCards().filter(c=>c.camp===o.id),members=(o.members||[]).map((id,j)=>`<div class="row" style="justify-content:space-between">${AC.profiles[id]?`<button class="member-profile" data-member="${esc(id)}">${esc(AC.profiles[id].name)} <span>@${esc(AC.profiles[id].handle)}</span></button>`:`<small>Jogador · ${esc(id.slice(0,6))}</small>`}${o.ownerUid===AC.uid?`<button class="red" data-a="rmmember" data-i="${i}" data-j="${j}">Remover</button>`:""}</div>`).join("");return (members?`<div class="card pad"><b>Jogadores convidados</b>${members}</div>`:"")+(l.length?l.map(c=>`<div class="card pad row" style="margin-bottom:6px">${esc(c.name)}${c.player?` <small style="color:var(--mu)">· ${esc(c.player)}</small>`:""}</div>`).join(""):E+"Ainda não há jogadores nesta campanha!</b></p>")}
+ if(ct==="jog")return playerGallery(o,i,M);
  if(ct==="cmb")return o.combats.map((cb,k)=>`<details class="acc"><summary>${esc(cb.name)} <small style="color:var(--mu)">${cb.date}</small></summary><div class="b">`+cb.parts.map((p,j)=>`<div class="row"><input data-p="${B}combats.${k}.parts.${j}.n" value="${esc(p.n)}" style="flex:2"><input type="number" data-p="${B}combats.${k}.parts.${j}.c" value="${p.c}" style="width:60px" title="HP"><input type="number" data-p="${B}combats.${k}.parts.${j}.ini" value="${p.ini||0}" style="width:60px" title="Iniciativa"></div>`).join("")+`<div class="row"><button class="btn" data-a="addpart" data-i="${i}" data-k="${k}">+ Participante</button>${M?`<button class="red" data-a="rmcmb" data-i="${i}" data-k="${k}">Remover combate</button>`:""}</div></div></details>`).join("")||E+"Nenhum combate criado.</b></p>";
  if(ct==="esc")return M?fld(B+"notes","Escudo do Mestre: notas, regras e segredos",o.notes||"","a"):`<div class="card pad">${esc(o.notes||"Sem notas.").replace(/\n/g,"<br>")}</div>`;
- const l=allCards().filter(c=>c.camp===o.id);
- return `<div class="row" style="margin-bottom:12px"><select id="addc"><option value="">Selecione um ID Card…</option>${mine.map(c=>`<option value="${c.id}">${esc(c.name)}</option>`).join("")}</select><button class="btn" data-a="addcamp" data-i="${i}">Adicionar ID Card</button></div>`+(l.length?`<div class="grid">${l.map(c=>`<div class="card ag"><div class="pic" style="${c.avatar?`background-image:url(${c.avatar})`:""}">${c.avatar?"":esc((c.name||"?")[0])}</div><div class="i"><b>${esc(c.name)}</b>${c.st?`<small>${esc(c.st)}</small>`:""}${c.player?`<small>Jogador: ${esc(c.player)}</small>`:""}<a class="btn" href="#ficha-${c.id}" style="text-decoration:none">Acessar Ficha</a></div>${can(c)?`<button class="gear" data-a="rmcamp" data-id="${c.id}" title="Remover da campanha">✕</button>`:""}</div>`).join("")}</div>`:E+"Ainda não há ID Cards nesta campanha!</b></p>")};
+ return campaignCards(o,i,mine);
+};
 
 const TRIBUNAL_PHASE_LABEL={preparacao:"Preparação",debate:"Debate aberto",votacao:"Votação aberta",encerrado:"Encerrado"};
 const tribunalMessagesHtml=id=>(S.tribunals.find(t=>t.id===id)?.messages||[]).map(m=>{const p=Object.values(S.pub||{}).find(x=>x.uid===m.uid),who=p&&(p.player||p.name)||("Jogador "+String(m.uid||"").slice(0,6));return `<div class="tribunal-message"><b>${esc(who)}</b><p>${esc(m.text)}</p><small>${new Date(m.createdAt||Date.now()).toLocaleTimeString("pt-BR",{hour:"2-digit",minute:"2-digit"})}</small></div>`}).join("")||`<p class="tribunal-empty">As mensagens do debate aparecerão aqui em tempo real.</p>`;

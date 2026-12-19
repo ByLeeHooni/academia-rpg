@@ -1,10 +1,12 @@
+import {dialog,loginProfile,editProfile,showProfile} from "./profile.js?v=1";
 /* Ponto de entrada: liga login → banco de dados → app (que está em js/*.js, scripts clássicos). */
 import { configured } from "./firebase.js?v=20261130-2";
 import { watchAuth, loginGoogle, logout, isGM } from "./auth.js?v=20261130-2";
-import { ensureUser, startSync, stopSync, persist, deleteCard, deleteCampaign, createCampaignInvite, disableCampaignInvite, joinCampaign, createTribunal, openTribunal, setTribunalPhase, sendTribunalMessage, castTribunalVote } from "./database.js?v=20261212-6";
+import { ensureUser, startSync, stopSync, persist, deleteCard, deleteCampaign, createCampaignInvite, disableCampaignInvite, joinCampaign, createTribunal, renameTribunal, deleteTribunal, openTribunal, setTribunalPhase, sendTribunalMessage, castTribunalVote } from "./database.js?v=profile1";
 
 const AC = window.AC;
 AC.booted = true;
+AC.dialog=dialog;
 const msg = e => ({
   "auth/popup-closed-by-user": "Login cancelado.",
   "auth/unauthorized-domain": "Domínio não autorizado: adicione este site em Authentication → Settings → Authorized domains.",
@@ -15,6 +17,10 @@ AC.login = async () => { try { AC.err = ""; await loginGoogle(); } catch (e) { A
 AC.logout = async () => { stopSync(); try { await logout(); } catch (e) { AC.error(msg(e)); } };
 AC.persist = persist;
 AC.createTribunal = createTribunal;
+AC.renameTribunal=renameTribunal;
+AC.deleteTribunal=deleteTribunal;
+AC.editProfile=()=>editProfile(AC.uid,AC.profiles[AC.uid]);
+AC.showProfile=uid=>{if(uid===AC.uid)return AC.editProfile();if(AC.profiles[uid])showProfile(AC.profiles[uid])};
 AC.openTribunal = openTribunal;
 AC.setTribunalPhase = setTribunalPhase;
 AC.sendTribunalMessage = sendTribunalMessage;
@@ -50,7 +56,10 @@ else watchAuth(async user => {
   AC.status = "loading"; AC.render();
   try {
     const gm = await isGM(user.uid);
-    AC.setUser({ uid: user.uid, name: user.displayName || user.email, email: user.email, photo: user.photoURL, gm });
+    const profile=await loginProfile(user);
+    if(!profile)return;
+    AC.profiles[user.uid]=profile;
+    AC.setUser({ uid:user.uid,name:profile.name,handle:profile.handle,photo:profile.avatar,gm });
     await ensureUser(user);
     await startSync(user, gm);
     AC.status = "in"; AC.setHeader(); AC.render();

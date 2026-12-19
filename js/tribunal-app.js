@@ -1,3 +1,4 @@
+import {loginProfile} from "./firebase/profile.js?v=1";
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import { createRoot } from "react-dom/client";
 import { Canvas, useFrame, useLoader, useThree } from "@react-three/fiber";
@@ -262,10 +263,10 @@ function App() {
   const [presence, setPresence] = useState({}), [spritePack, setSpritePack] = useState({}), [profileDraft, setProfileDraft] = useState({}), [myCards, setMyCards] = useState([]), [selectedCardId, setSelectedCardId] = useState(""), [spriteBusy, setSpriteBusy] = useState(false), [spriteNote, setSpriteNote] = useState("");
   const bottom = useRef(null);
   useEffect(() => watchAuth(async nextUser => {
-    setUser(nextUser || null);
+    setUser(null);
     if (!nextUser) { setGm(false); setLoading(false); return; }
     setLoading(true); setError("");
-    try { setGm(await isGM(nextUser.uid)); } catch { setGm(false); }
+    try { const profile=await loginProfile(nextUser); if(!profile)return; setGm(await isGM(nextUser.uid));setUser({uid:nextUser.uid,name:profile.name}); } catch(err) { setError(err.message);setGm(false); }
     setLoading(false);
   }), []);
   useEffect(() => {
@@ -288,14 +289,14 @@ function App() {
     }).then(result => {
       if (!active || !result) return;
       const [sessionSnap, cards, ownCards] = result;
-      if (!sessionSnap.exists()) throw new Error("Esta sala do Tribunal não existe mais.");
+      if (!sessionSnap.exists() || sessionSnap.data().deleting) throw new Error("Esta sala do Tribunal não existe mais.");
       setSession({ id: sessionSnap.id, ...sessionSnap.data() }); setPeople(cards); setMyCards(ownCards);
       unsubs.push(onSnapshot(campaignRef, snap => {
         if (!snap.exists()) { setError("Esta campanha não existe mais."); setSession(null); return; }
         const updated = { id: snap.id, ...snap.data() }; setCampaign(updated);
         if (updated.ownerUid !== user.uid && !updated.tribunalEnabled) { setError("O Mestre encerrou o acesso ao Tribunal."); setSession(null); }
       }, err => setError(err.message || "O acesso à campanha foi encerrado.")));
-      unsubs.push(onSnapshot(sessionRef, snap => { if (!snap.exists()) { setError("Esta sala foi encerrada ou removida."); setSession(null); return; } setSession({ id: snap.id, ...snap.data() }); }, err => setError(err.message || "O acesso a esta sala foi encerrado.")));
+      unsubs.push(onSnapshot(sessionRef, snap => { if (!snap.exists() || snap.data().deleting) { setError("Esta sala foi encerrada ou removida."); setSession(null); return; } setSession({ id: snap.id, ...snap.data() }); }, err => setError(err.message || "O acesso a esta sala foi encerrado.")));
       unsubs.push(onSnapshot(query(collection(db, "pub"), where("camp", "==", campaignId)), rows => setPeople(rows.docs.map(x => ({ id: x.id, ...x.data() })))));
       unsubs.push(onSnapshot(collection(sessionRef, "presence"), rows => {
         const profiles = Object.fromEntries(rows.docs.map(x => [x.id, x.data()])); setPresence(profiles);
@@ -369,7 +370,7 @@ function App() {
   const myExpression = myProfile.expression || "idle";
   const displayProfile = {
     name: selectedCharacter.name || "Ficha sem nome",
-    player: selectedCard?.ownerName || selectedPublicCard?.player || user?.displayName || "Jogador",
+    player: selectedCard?.ownerName || selectedPublicCard?.player || user?.name || "Jogador",
     ultimate: selectedCharacter.ultimate?.name || "",
     color: profileDraft.color ?? myProfile.color ?? colorFor(user?.uid),
   };

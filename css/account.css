@@ -1,0 +1,49 @@
+#who{border:0;background:none;max-width:215px}
+#who:empty,.acad-modal [hidden]{display:none}
+#who span,.identity-intro strong,.identity-intro small{white-space:nowrap;text-overflow:ellipsis;overflow:hidden}
+.who-initial{display:grid;place-items:center;flex:none;width:25px;height:25px;border:1px solid #999;border-radius:50%;background:#30283d;text-transform:uppercase}
+.acad-modal{box-sizing:border-box;width:min(94vw,442px);max-height:92dvh;padding:0;overflow:auto;border:1px solid #38383d;border-radius:10px;background:#141417;color:#f7f7fa;font:14px/1.45 "Segoe UI",sans-serif;box-shadow:0 24px 80px #000c;color-scheme:dark}
+.acad-modal *{box-sizing:border-box}
+.acad-modal::backdrop{background:#000b;backdrop-filter:blur(4px)}
+.acad-modal form{margin:0}
+.acad-modal button,.member-profile{border-radius:4px;border:1px solid #444;background:#17171b;color:white;padding:8px 13px;font:600 13px "Segoe UI",sans-serif;cursor:pointer}
+.acad-modal button:hover,.member-profile:hover,.room-row button:hover{background:#303036}
+.acad-modal button:disabled{opacity:.6}
+.acad-modal button.confirm{background:#f5f5f5;color:#111;border-color:#fff}
+.acad-modal button.destructive{background:#b62337;color:white;border-color:#c73a47}
+.identity-cover{display:flex;height:100px;align-items:flex-start;justify-content:space-between;padding:17px 22px;background:linear-gradient(115deg,#0008,transparent),repeating-linear-gradient(130deg,#ffffff0a 0 24px,#0001 24px 48px),var(--cover)}
+.identity-cover small{font:bold 12px monospace;letter-spacing:.16em;text-shadow:0 1px 4px black}
+.identity-cover label{display:flex;align-items:center;gap:8px;color:white;font-size:12px;background:#0006;padding:4px 7px;border-radius:5px}
+.identity-cover input[type=color]{height:22px;width:26px;padding:0;cursor:pointer}
+.identity-intro{margin:-36px 23px 0;display:flex;align-items:flex-end;gap:14px}
+.identity-avatar{position:relative;border-radius:50%;background:#24242c;border:5px solid #141417;overflow:hidden;width:94px;height:94px;flex:none;display:grid;place-items:center;color:white;font:800 31px Arial;text-transform:uppercase}
+label.identity-avatar{cursor:pointer}
+.identity-avatar img{width:100%;height:100%;position:absolute;inset:0;object-fit:cover}
+.identity-avatar span{position:absolute;bottom:0;left:0;width:100%;text-align:center;background:#000a;padding:4px 0 7px;font:bold 9px Arial;letter-spacing:.08em}
+.identity-intro>div:last-child{min-width:0;padding-bottom:4px}
+.identity-intro strong{display:block;font-size:21px}
+.identity-intro small,.member-profile span{display:block;color:#bdbdc6;font-size:13px}
+.identity-fields{padding:21px 24px 24px;display:grid;gap:14px;overflow-wrap:anywhere}
+.identity-fields h2{font:bold 13px "Courier New",monospace;text-transform:uppercase;letter-spacing:.13em;margin:0;border-left:4px solid white;padding-left:10px}
+.identity-fields label{font-weight:600;font-size:13px;color:#d4d4dd;display:grid;gap:5px}
+.identity-fields :is(input,textarea),.handle-field{font:14px "Segoe UI",sans-serif;width:100%;padding:10px;border:1px solid #39393e;border-radius:4px;background:#0b0b0e;color:white;resize:vertical}
+.identity-fields :is(input,textarea):focus,.handle-field:focus-within{outline:1px solid #bcb2da}
+.handle-field{display:flex;align-items:center;gap:4px;color:#bdbdc6}
+.handle-field input,.handle-field input:focus{padding:0;border:none;outline:none}
+.identity-links,.identity-footer,.room-access,.room-row,.room-row>div{display:flex;gap:9px;align-items:center;flex-wrap:wrap}
+.identity-links,.room-access,.room-row{justify-content:space-between}
+.identity-links button{border:0;padding:0;background:none;color:#bbb;font-size:12px}
+.identity-footer{justify-content:flex-end;border-top:1px solid #ffffff1c;padding-top:16px}
+.identity-fields p{margin:0}
+.identity-fields [role=alert],.room-row button.room-danger{color:#ff929d}
+.identity-fields [role=alert]:empty{display:none}
+.identity-bio{white-space:pre-wrap;color:#ddd}
+.room-access{margin:16px 0;padding:10px 0;border-block:1px solid #ffffff1f}
+.room-row .tribunal-session-row{flex:1;min-width:min(100%,245px);overflow-wrap:anywhere}
+.room-row>div{margin-left:auto}
+.member-profile{display:flex;align-items:center;gap:8px;border:none;flex-wrap:wrap;overflow-wrap:anywhere}
+.empty-cards{text-align:center;margin:5vh auto;max-width:520px;color:var(--mu)}
+.empty-cards h2{color:white}
+@media(max-width:570px){.identity-fields{padding:18px}.room-row{padding:10px 0}.room-row .tribunal-session-row{flex-basis:100%}#who{max-width:150px}}
+.identity-fields h2:before{display:none}
+.identity-fields>small{color:#bbb;font-size:12px}

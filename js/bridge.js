@@ -1,5 +1,6 @@
 /* Ponte entre o app (scripts clássicos) e os módulos do Firebase (js/firebase/*.js). */
 window.AC = {
+  profiles:Object.create(null),handle:"",
   uid: "", name: "", email: "", photo: "", gm: false, asPlayer: false, status: "loading", err: "", booted: false,
   get S() { return S; },
   render: () => renderKeep(),
@@ -17,14 +18,15 @@ window.AC = {
   setUser(u) {
     if (!u) {
       Object.assign(this, { uid: "", name: "", email: "", photo: "", gm: false, asPlayer: false, status: "out" });
+      this.profiles=Object.create(null);this.handle="";
       S.chars = []; S.pub = {}; S.pend = []; S.log = []; S.camps = []; S.threats = []; S.tribunals = []; S.tribunalVotes = {}; S.tribunalMyVotes = {}; S.activeTribunal = null; S.lib = { powers: [], rit: [], inv: [], ult: [] };
       snapAll(); this.setHeader(); renderKeep();
     } else Object.assign(this, u);
   },
   setHeader() {
     const w = $("#who"), on = this.status === "in";
-    w.innerHTML = on ? `${this.photo ? `<img src="${esc(this.photo)}" alt="" referrerpolicy="no-referrer">` : ""}<span>${esc(this.name)}</span>${this.gm ? `<em>MESTRE</em>` : ""}` : "";
-    w.title = on ? "Clique para copiar seu UID" : "";
+    w.innerHTML = on ? `${this.photo ? `<img src="${esc(this.photo)}" alt="" referrerpolicy="no-referrer">` : `<b class="who-initial">${esc(this.name[0])}</b>`}<span>${esc(this.name)}</span>${this.gm ? `<em>MESTRE</em>` : ""}` : "";
+    w.title = on ? "Meu perfil · @"+this.handle : "";
     $("#out").hidden = !on; $("#asp").hidden = !(on && this.gm);
     $("#asp").textContent = this.asPlayer ? "👁 Voltar ao Mestre" : "👁 Ver como jogador";
   }
@@ -42,6 +44,6 @@ function gateHtml() {
 }
 $("#out").onclick = () => AC.logout();
 $("#asp").onclick = () => { AC.asPlayer = !AC.asPlayer; AC.setHeader(); renderKeep(); };
-$("#who").onclick = () => { if (AC.uid) { try { navigator.clipboard.writeText(AC.uid); } catch (e) {} toast("UID copiado", AC.uid, null, 0, null, "ID", ""); } };
+$("#who").onclick=()=>{if(AC.status==="in")AC.editProfile()};
 addEventListener("pagehide", () => { try { AC.persist(); } catch (e) {} }); /* grava o que faltar ao fechar a aba */
 setTimeout(() => { if (AC.status === "loading" && !AC.booted) { AC.status = "out"; AC.err = "Não foi possível carregar o Firebase (conexão bloqueada?)."; renderKeep(); } }, 12000);

@@ -121,6 +121,34 @@ service cloud.firestore {
     }
 
     match /gms/{uid} { allow read: if owner(uid); allow write: if false; }
+    // A public profile contains only fields chosen by the player.
+    match /profiles/{uid} {
+      allow get: if signedIn();
+      allow create: if owner(uid) && validProfile(request.resource.data,uid);
+      allow update: if owner(uid) && validProfile(request.resource.data,uid)
+        && (resource.data.handle == request.resource.data.handle
+          || !existsAfter(/databases/$(database)/documents/handles/$(resource.data.handle)));
+    }
+    function validProfile(p,uid) {
+      return p.keys().hasOnly(['name','handle','bio','accent','avatar'])
+        && p.name is string && p.name.size() > 0 && p.name.size() <= 40
+        && p.handle is string && p.handle.matches('^[a-z0-9_][a-z0-9_.]{1,30}[a-z0-9_]$')
+        && !p.handle.matches('.*[.][.].*')
+        && p.bio is string && p.bio.size() <= 190
+        && p.accent is string && p.accent.matches('^#[a-fA-F0-9]{6}$')
+        && p.avatar is string && p.avatar.size() < 150000
+        && (p.avatar == '' || p.avatar.matches('^data:image/(webp|png);base64,[A-Za-z0-9+/=]+$'))
+        && getAfter(/databases/$(database)/documents/handles/$(p.handle)).data.uid == uid;
+    }
+    match /handles/{handle} {
+      allow get: if signedIn();
+      allow create: if signedIn() && request.resource.data.keys().hasOnly(['uid'])
+        && owner(request.resource.data.uid)
+        && getAfter(/databases/$(database)/documents/profiles/$(request.auth.uid)).data.handle == handle;
+      allow delete: if owner(resource.data.uid)
+        && getAfter(/databases/$(database)/documents/profiles/$(request.auth.uid)).data.handle != handle;
+    }
+
     /* Legacy account docs now hold profile metadata only. */
     match /users/{uid} {
       allow read, write: if owner(uid);
@@ -166,7 +194,14 @@ service cloud.firestore {
 
     /* Tribunal rooms: members can debate and vote; only the campaign owner controls phases. */
     match /campaigns/{campaignId}/tribunals/{tribunalId} {
+      function available() {
+        let path = /databases/$(database)/documents/campaigns/$(campaignId)/tribunals/$(tribunalId);
+        return exists(path) && get(path).data.get('deleting',false) == false;
+      }
       allow read: if canReadTribunal(campaignId);
+      allow update: if campaignOwner(campaignId)
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['deleting'])
+        && request.resource.data.deleting == true;
       allow create: if campaignOwner(campaignId)
         && validTribunal(request.resource.data, campaignId)
         && request.resource.data.ownerUid == request.auth.uid
@@ -177,7 +212,7 @@ service cloud.firestore {
           && request.resource.data.createdAt == resource.data.createdAt
           && request.resource.data.campaignId == resource.data.campaignId
           && request.resource.data.messages == resource.data.messages
-          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['phase', 'updatedAt', 'currentSpeakerUid', 'currentSpeakerId']))
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['title', 'phase', 'updatedAt', 'currentSpeakerUid', 'currentSpeakerId']))
         || (canReadTribunal(campaignId)
           && tribunalPhase(campaignId, tribunalId) == 'debate'
           && validTribunal(request.resource.data, campaignId)
@@ -210,8 +245,9 @@ service cloud.firestore {
           && getAfter(card).data.character.stamina.value == get(card).data.character.stamina.value - amount;
       }
       match /live/state {
+        allow delete: if campaignOwner(campaignId);
         allow read: if canReadTribunal(campaignId);
-        allow create, update: if canReadTribunal(campaignId)
+        allow create, update: if available() && canReadTribunal(campaignId)
           && (request.resource.data.kind in ['phase','resume']
             ? (campaignOwner(campaignId) && request.resource.data.start == request.time
               && request.resource.data.keys().hasOnly(['kind','round','start','duration','voteStart'])
@@ -223,8 +259,9 @@ service cloud.firestore {
                 || (exists(livePath()) && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['actor','target','kind','at'])))));
       }
       match /participation/{participant} {
+        allow delete: if campaignOwner(campaignId);
         allow read: if canReadTribunal(campaignId);
-        allow create, update: if canReadTribunal(campaignId) && owner(participant)
+        allow create, update: if available() && canReadTribunal(campaignId) && owner(participant)
           && request.resource.data.keys().hasOnly(['choice','key'])
           && ((tribunalPhase(campaignId, tribunalId) == 'preparacao'
             && request.resource.data.choice in ['ready','wait']
@@ -243,30 +280,30 @@ service cloud.firestore {
             || voterUid == request.auth.uid);
         allow list: if canReadTribunal(campaignId)
           && (campaignOwner(campaignId) || tribunalPhase(campaignId, tribunalId) == 'encerrado');
-        allow create: if canReadTribunal(campaignId)
+        allow create: if available() && canReadTribunal(campaignId)
           && tribunalPhase(campaignId, tribunalId) == 'votacao'
           && voterUid == request.auth.uid
           && validTribunalVote(request.resource.data, voterUid, campaignId);
-        allow update: if canReadTribunal(campaignId)
+        allow update: if available() && canReadTribunal(campaignId)
           && tribunalPhase(campaignId, tribunalId) == 'votacao'
           && voterUid == request.auth.uid
           && validTribunalVote(request.resource.data, voterUid, campaignId)
           && request.resource.data.uid == resource.data.uid;
-        allow delete: if false;
+        allow delete: if campaignOwner(campaignId);
       }
 
       /* Session sprites are compact WebP documents. Only signed-in members
          with access to this Tribunal can read them; each UID writes its own. */
       match /presence/{uid} {
         allow get, list: if canReadTribunal(campaignId);
-        allow create, update: if canReadTribunal(campaignId)
+        allow create, update: if available() && canReadTribunal(campaignId)
           && validTrialPresence(request.resource.data, request.auth.uid, uid, campaignId);
         allow delete: if canReadTribunal(campaignId)
           && (resource.data.uid == request.auth.uid || campaignOwner(campaignId));
       }
       match /sprites/{spriteId} {
         allow get, list: if canReadTribunal(campaignId);
-        allow create, update: if canReadTribunal(campaignId)
+        allow create, update: if available() && canReadTribunal(campaignId)
           && validTrialSprite(request.resource.data, request.auth.uid, spriteId, campaignId);
         allow delete: if canReadTribunal(campaignId)
           && (resource.data.uid == request.auth.uid || campaignOwner(campaignId));
@@ -332,4 +369,3 @@ service cloud.firestore {
     }
   }
 }
-

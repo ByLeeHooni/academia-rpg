@@ -1,3 +1,5 @@
+import {profileRef} from "./profile.js?v=1";
+import {writeBatch,getDocsFromServer} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
 /* Firestore: cartões e campanhas isolados por documento e protegidos por UID. */
 import { db, doc, collection, query, where, orderBy, limit, getDoc, getDocs, setDoc, updateDoc, deleteDoc, onSnapshot, arrayUnion } from "./firebase.js?v=20261130-2";
 import { toDoc, fromDoc, pubPlayer, cardFromPub } from "./mapper.js?v=20261130-2";
@@ -14,23 +16,23 @@ const cardDoc = c => ({ ...toDoc(c), ownerUid: c.uid, ownerName: c.player || "",
 
 /* Mantém o cartão antigo e o copia para a nova coleção no primeiro login. */
 export async function ensureUser(user) {
-  const profile = { name: user.displayName || "", email: user.email || "", photoURL: user.photoURL || "" };
-  const ref = doc(db, "users", user.uid), snap = await getDoc(ref);
-  const old = snap.exists() ? snap.data() : {};
-  await setDoc(ref, { profile, cardsInitialized: !!old.cardsInitialized }, { merge: true });
+  const profile = {name:A().name,handle:A().handle};
+  const ref=doc(db,"users",user.uid), old=(await getDoc(ref)).data()||{};
+  if(old.cardsInitialized)return;
+  if(!old.character){
+    await setDoc(ref,{profile,cardsInitialized:true},{merge:true});
+    return;
+  }
   const own = await getDocs(query(collection(db, "cards"), where("ownerUid", "==", user.uid)));
   if (!own.empty) {
     if (old.character && A().gm) {
       const sec = await getDoc(doc(db, "users", user.uid, "private", "secrets"));
       if (sec.exists()) await setDoc(doc(db, "cards", own.docs[0].id, "private", "secrets"), { sec: sec.data().sec || {} });
     }
-    await setDoc(ref, { profile, cardsInitialized: true });
+    await setDoc(ref, { profile, cardsInitialized: true },{merge:true});
     return;
   }
-  if (old.cardsInitialized) return;
-  let c;
-  if (old.character) c = fromDoc(user.uid, old);
-  else c = A().newCard(profile.name || "Novo ID Card");
+  const c=fromDoc(user.uid,old);
   if (A().gm) {
     const sec = await getDoc(doc(db, "users", user.uid, "private", "secrets"));
     c.sec = sec.exists() ? (sec.data().sec || {}) : {};
@@ -39,7 +41,7 @@ export async function ensureUser(user) {
   await setDoc(doc(db, "cards", c.id), cardDoc(c));
   if (A().gm && c.sec) await setDoc(doc(db, "cards", c.id, "private", "secrets"), { sec: clean(c.sec) });
   await setDoc(doc(db, "pub", c.id), pubPlayer(c));
-  await setDoc(ref, { profile, cardsInitialized: true });
+  await setDoc(ref, { profile, cardsInitialized: true },{merge:true});
 }
 
 const metaDoc = S => ({ lib: S.lib });
@@ -50,7 +52,7 @@ const markCard = (id, d, removed = false) => {
   const S = A().S, i = S.chars.findIndex(c => c.id === id);
   if (removed) { if (i >= 0) S.chars.splice(i, 1); return; }
   const c = fromDoc(id, d); c.uid = d.ownerUid || id; c.sharedWith = d.sharedWith || [];
-  c.player = d.ownerName || c.player || "";
+  c.player = A().profiles[c.uid]?.name || d.ownerName || c.player || "";
   c.sec = i >= 0 ? (S.chars[i].sec || {}) : (SECRETS[id] || {});
   if (i >= 0) S.chars[i] = { ...S.chars[i], ...c }; else S.chars.push(c);
   S.chars.sort((x, y) => (x.ts || 0) - (y.ts || 0)); A().markSeen(c);
@@ -76,6 +78,7 @@ const campaignSnapshot = snap => {
   });
   applyNotes();
   syncTribunalCampaignListeners();
+  syncMemberProfiles();
   if (snap.docChanges().length) A().render();
 };
 const pendSnap = snap => {
@@ -105,6 +108,7 @@ const on = (ref, name, fn) => new Promise(resolve => {
 export async function startSync(user, gm) {
   stopSync();
   const a = A(), S = a.S, uid = user.uid, ps = [];
+  syncMemberProfiles();
   ps.push(on(query(collection(db, "cards"), where("ownerUid", "==", uid)), "cards-own", cardSnapshot));
   ps.push(on(query(collection(db, "cards"), where("sharedWith", "array-contains", uid)), "cards-shared", cardSnapshot));
   ps.push(on(query(collection(db, "campaigns"), where("ownerUid", "==", uid)), "campaigns-own", campaignSnapshot));
@@ -142,7 +146,25 @@ export async function startSync(user, gm) {
     }
   }
 }
+const memberProfiles=new Map();
+function syncMemberProfiles(){
+  const a=A(), ids=new Set(a.S.camps.flatMap(o=>[o.ownerUid,...(o.members||[])])).add(a.uid);
+  for(const [id,off] of memberProfiles)if(!ids.has(id)){off();memberProfiles.delete(id);delete a.profiles[id]}
+  for(const id of ids){
+    if(!id||memberProfiles.has(id))continue;
+    memberProfiles.set(id,onSnapshot(profileRef(id),snap=>{
+      if(!snap.exists())return;
+      const p=snap.data();a.profiles[id]=p;
+      if(id===a.uid){
+        a.name=p.name;a.handle=p.handle;a.photo=p.avatar;a.setHeader();
+        a.S.chars.filter(c=>c.uid===id).forEach(c=>c.player=p.name);
+      }
+      a.render();
+    },err=>console.warn("profile",err.code)));
+  }
+}
 export function stopSync() {
+  memberProfiles.forEach(off=>off());memberProfiles.clear();
   unsubs.forEach(u => u()); unsubs = [];
   tribunalCampaignUnsubs.forEach(u => u()); tribunalCampaignUnsubs.clear();
   if (activeTribunalVotesUnsub) activeTribunalVotesUnsub(); activeTribunalVotesUnsub = null;
@@ -156,7 +178,7 @@ export async function deleteCard(id) {
   await deleteDoc(doc(db, "cards", id, "private", "secrets"));
   await deleteDoc(doc(db, "pub", id));
   await deleteDoc(doc(db, "cards", id));
-  await setDoc(doc(db, "users", a.uid), { profile: { name: a.name, email: a.email, photoURL: a.photo }, cardsInitialized: true }, { merge: true });
+  await setDoc(doc(db, "users", a.uid), { cardsInitialized: true }, { merge: true });
 }
 export async function deleteCampaign(id) {
   const a = A(), o = a.S.camps.find(c => c.id === id);
@@ -265,3 +287,33 @@ export async function persist() {
   await Promise.all(jobs);
 }
 
+
+function managedRoom(campaignId,id){
+  const a=A(),o=a.S.camps.find(c=>c.id===campaignId);
+  if(!a.gm || a.asPlayer || o?.ownerUid!==a.uid)throw Error("Só o Mestre da campanha pode gerenciar tribunais.");
+  return tribunalRef(campaignId,id);
+}
+export async function renameTribunal(campaignId,id,title){
+  title=title.trim();
+  if(!title || title.length>80)throw Error("Informe um nome de até 80 caracteres.");
+  await updateDoc(managedRoom(campaignId,id),{title,updatedAt:Date.now()});
+}
+export async function deleteTribunal(campaignId,id){
+  const room=managedRoom(campaignId,id);
+  await updateDoc(room,{deleting:true});
+  // Lock first so a connected participant can't repopulate a cleared collection.
+  for(const name of ["sprites","presence","votes","participation"]){
+    const rows=query(collection(room,name),limit(10));
+    while(true){
+      const page=await getDocsFromServer(rows);
+      if(page.empty)break;
+      const batch=writeBatch(db);
+      page.forEach(item=>batch.delete(item.ref));
+      await batch.commit();
+    }
+  }
+  const batch=writeBatch(db);
+  batch.delete(doc(room,"live","state"));
+  batch.delete(room);
+  await batch.commit();
+}

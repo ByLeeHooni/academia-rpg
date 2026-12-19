@@ -42,7 +42,11 @@ const toOptimizedSprite = file => new Promise((resolve, reject) => {
   image.onerror = () => { URL.revokeObjectURL(source); reject(new Error("Não foi possível ler " + file.name + ".")); };
   image.src = source;
 });
-const avatarSprite = (person, color) => person.avatar || "data:image/svg+xml;charset=utf-8," + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="240" height="330" viewBox="0 0 240 330"><defs><linearGradient id="g" x2="0" y2="1"><stop stop-color="' + color + '"/><stop offset="1" stop-color="#11131c"/></linearGradient></defs><path fill="url(#g)" stroke="#fff" stroke-opacity=".82" stroke-width="5" d="M120 42c-42 0-67 34-67 82 0 45 28 77 67 77s67-32 67-77c0-48-25-82-67-82zm-84 251c13-49 48-72 84-72s71 23 84 72v37H36z"/><circle cx="97" cy="116" r="7" fill="#fff"/><circle cx="143" cy="116" r="7" fill="#fff"/><path d="M101 151q19 15 38 0" fill="none" stroke="#fff" stroke-width="5" stroke-linecap="round"/><text x="120" y="319" text-anchor="middle" font-family="Arial" font-weight="bold" font-size="22" fill="#fff">' + initials(person.name) + '</text></svg>');
+const avatarSprite = (person, color) => person.avatar || "data:image/svg+xml;charset=utf-8," + encodeURIComponent(
+  '<svg xmlns="http://www.w3.org/2000/svg" width="240" height="480" viewBox="0 0 240 480"><defs><linearGradient id="coat" x2="0" y2="1"><stop stop-color="#29232e"/><stop offset="1" stop-color="#09090e"/></linearGradient></defs>' +
+  '<path fill="url(#coat)" stroke="#9f8060" stroke-width="2" d="M94 102Q80 92 78 70L74 74 75 54 69 58Q74 39 85 32L79 33Q101 10 128 17L125 12Q163 20 164 48L170 53 165 53 164 73 160 67Q157 93 145 103L145 116 185 131Q198 137 201 159L213 294 191 296 169 194 176 304 165 463 130 463 120 315 109 463 74 463 63 304 71 194 48 296 26 294 39 159Q41 137 54 131L94 116Z"/>' +
+  '<path fill="#514651" d="M92 114L120 143 148 114 161 124 120 206 79 124Z"/><path fill="' + color + '" d="M112 143H128L123 151 128 183 120 199 112 183 117 151Z"/></svg>');
+
 
 function AnimatedLights() {
   const group = useRef(null);
@@ -441,11 +445,12 @@ function App() {
   if (!campaignId || !sessionId) return h("main", { className: "trial-gate" }, h("h1", null, "Sala não selecionada"), h("p", null, "Abra o Tribunal a partir da campanha ou da ficha do jogador."), h("a", { className: "trial-button bright", href: backUrl }, "Voltar ao sistema de fichas"));
   if (error && (!campaign || !session)) return h("main", { className: "trial-gate" }, h("h1", null, "Acesso ao Tribunal"), h("p", { className: "trial-error" }, error), h("a", { className: "trial-button", href: backUrl }, "Voltar à campanha"));
   const seats = people.slice(0, PLAYER_COUNT);
-  const last = session?.messages?.at(-1);
+  const latest = session?.messages?.at(-1);
+  const last = latest && Date.now()-latest.createdAt<15000 && latest.createdAt>=(court.stage?.start?.toMillis()||0) ? latest : null;
   const turn = session?.currentSpeakerId ?? session?.currentSpeakerUid;
   const hasSprite = p => !!(spritePack[p.id]?.idle || spritePack[p.id]?.[presence[p.id]?.expression]);
   const preferred = seats.find(p => p.id === selectedCardId && hasSprite(p)) || seats.find(hasSprite);
-  const focus = [watchId, turn, seats.find(p => presence[p.id]?.speaking)?.id, last?.characterId, last?.uid, preferred?.id, selectedCardId]
+  const focus = [watchId, turn, seats.find(p => presence[p.id]?.speaking && Date.now()-presence[p.id].updatedAt<120000)?.id, last?.characterId, last?.uid, preferred?.id, selectedCardId]
     .filter(Boolean).map(id => {
       const exact = seats.findIndex(p => p.id === id);
       return exact >= 0 ? exact : seats.findIndex(p => p.ownerUid === id);

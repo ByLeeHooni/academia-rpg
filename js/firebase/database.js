@@ -1,4 +1,4 @@
-import {profileRef} from "./profile.js?v=2";
+import {profileRef} from "./profile.js?v=3";
 import {writeBatch,getDocsFromServer} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
 /* Firestore: cartões e campanhas isolados por documento e protegidos por UID. */
 import { db, doc, collection, query, where, orderBy, limit, getDoc, getDocs, setDoc, updateDoc, deleteDoc, onSnapshot, arrayUnion } from "./firebase.js?v=20261130-2";

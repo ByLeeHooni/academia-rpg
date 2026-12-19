@@ -1,8 +1,8 @@
-import {dialog,loginProfile,editProfile,showProfile} from "./profile.js?v=2";
+import {dialog,loginProfile,editProfile,showProfile} from "./profile.js?v=3";
 /* Ponto de entrada: liga login → banco de dados → app (que está em js/*.js, scripts clássicos). */
 import { configured } from "./firebase.js?v=20261130-2";
 import { watchAuth, loginGoogle, logout, isGM } from "./auth.js?v=20261130-2";
-import { ensureUser, startSync, stopSync, persist, deleteCard, deleteCampaign, createCampaignInvite, disableCampaignInvite, joinCampaign, createTribunal, renameTribunal, deleteTribunal, openTribunal, setTribunalPhase, sendTribunalMessage, castTribunalVote } from "./database.js?v=profile2";
+import { ensureUser, startSync, stopSync, persist, deleteCard, deleteCampaign, createCampaignInvite, disableCampaignInvite, joinCampaign, createTribunal, renameTribunal, deleteTribunal, openTribunal, setTribunalPhase, sendTribunalMessage, castTribunalVote } from "./database.js?v=profile3";
 
 const AC = window.AC;
 AC.booted = true;
@@ -20,7 +20,11 @@ AC.createTribunal = createTribunal;
 AC.renameTribunal=renameTribunal;
 AC.deleteTribunal=deleteTribunal;
 AC.editProfile=()=>editProfile(AC.uid,AC.profiles[AC.uid]);
-AC.showProfile=uid=>{if(uid===AC.uid)return AC.editProfile();if(AC.profiles[uid])showProfile(AC.profiles[uid])};
+AC.showProfile=(uid,campaignId)=>{
+  if(!campaignId && uid===AC.uid)return AC.editProfile();
+  const master=AC.S.camps.some(c=>c.id===campaignId && c.ownerUid===uid);
+  if(AC.profiles[uid])showProfile(AC.profiles[uid],master);
+};
 AC.openTribunal = openTribunal;
 AC.setTribunalPhase = setTribunalPhase;
 AC.sendTribunalMessage = sendTribunalMessage;

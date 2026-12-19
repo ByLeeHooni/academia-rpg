@@ -1,4 +1,4 @@
-# 🎭 Academia RPG
+# 🎭 Danganronpa: Shattered Reverie
 
 Plataforma de **fichas e gestão de RPG de mesa** com estética inspirada em *Danganronpa* (preto e branco, com Monokumas ao fundo). Login com Google, fichas salvas no Firestore e atualização em tempo real, **sem servidor próprio**: só HTML, CSS, JavaScript e Firebase.
 

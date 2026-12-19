@@ -66,3 +66,12 @@ label.identity-avatar{cursor:pointer}
 .identity-fields .handle-status{margin-top:-9px}
 .identity-fields .handle-status[data-state=ok]{color:#84dfa6}
 .identity-fields .handle-status[data-state=bad]{color:#ff9ba3}
+
+header .logo{font:900 18px/1 "Segoe UI",sans-serif;letter-spacing:-.5px;text-shadow:none;white-space:nowrap}
+header .logo small{display:block;margin:3px 0 0;font:700 10px/1 monospace;letter-spacing:1.45px}
+.identity-cover small{font:700 13px/1.25 "Segoe UI",sans-serif;letter-spacing:.02em;margin-right:10px}
+.player-preview.is-master{border-color:#bd944b}
+.is-master .player-cover{display:flex;justify-content:flex-end;align-items:flex-start;padding:9px}
+.is-master .player-photo{box-shadow:0 0 0 2px #efc878}
+.master-badge{display:inline-flex;align-items:center;gap:6px;width:fit-content;padding:4px 9px;border:1px solid #d7aa56;border-radius:5px;color:#ffda8f;background:#1b150eef;font:700 12px/1.25 "Segoe UI",sans-serif}
+.master-badge::before{content:"";width:14px;height:12px;background:currentColor;clip-path:polygon(0 10%,27% 40%,50% 0,73% 40%,100% 10%,85% 80%,85% 100%,15% 100%,15% 80%)}

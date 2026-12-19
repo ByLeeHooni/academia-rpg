@@ -62,7 +62,7 @@
   };
   document.addEventListener("click",e=>{
     const member=e.target.closest("[data-member]");
-    if(member)AC.showProfile(member.dataset.member);
+    if(member)AC.showProfile(member.dataset.member,member.dataset.campaign);
     const button=e.target.closest("[data-room-action]");
     if(!button)return;
     const {camp,room}=button.closest("[data-room]").dataset;

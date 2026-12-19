@@ -49,7 +49,7 @@ export function editProfile(uid,existing,required=false){
   return new Promise(resolve=>{
     const p=existing||{};
     const box=dialog(`<form>
-      <div class="identity-cover"><small>A.C.A.D.　 /　 PERFIL</small>
+      <div class="identity-cover"><small>Danganronpa: Shattered Reverie</small>
         <label title="Cor da capa">Cor <input type="color" name="accent" value="${escapeText(p.accent||"#654598")}"></label></div>
       <div class="identity-intro"><label class="identity-avatar" title="Alterar avatar"><input type="file" accept="image/png,image/jpeg,image/webp" hidden><img alt=""><b></b><span>Editar</span></label>
         <div><strong></strong><small></small></div></div>
@@ -150,11 +150,11 @@ export async function loginProfile(user){
   return editProfile(user.uid,null,true);
 }
 
-export function showProfile(p){
-  const box=dialog(`<div class="identity-cover"><small>A.C.A.D.　 /　 PERFIL</small><button type="button" aria-label="Fechar">×</button></div>
+export function showProfile(p,master=false){
+  const box=dialog(`<div class="identity-cover"><small>Danganronpa: Shattered Reverie</small><button type="button" aria-label="Fechar">×</button></div>
     <div class="identity-intro"><div class="identity-avatar">${p.avatar?'<img src="'+escapeText(p.avatar)+'" alt="">':escapeText(p.name[0])}</div>
     <div><strong>${escapeText(p.name)}</strong><small>@${escapeText(p.handle)}</small></div></div>
-    <div class="identity-fields"><h2>Sobre mim</h2><div class="identity-bio">${escapeText(p.bio||"Sem biografia.")}</div></div>`);
+    <div class="identity-fields">${master?'<span class="master-badge">Mestre da campanha</span>':""}<h2>Sobre mim</h2><div class="identity-bio">${escapeText(p.bio||"Sem biografia.")}</div></div>`);
   box.style.setProperty("--cover",p.accent);
   box.querySelector("button").onclick=()=>box.close();
 }

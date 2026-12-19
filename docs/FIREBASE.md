@@ -27,7 +27,7 @@ Tudo roda só com o Firebase (sem servidor próprio): **Authentication** (login 
 ## Passo 2: registrar o app Web e copiar as chaves
 
 1. Na página inicial do projeto, clique no ícone **`</>` (Web)**.
-2. Apelido do app: `Academia RPG`. **Não** marque "Firebase Hosting" agora (veja o Passo 7). Clique em **Registrar app**.
+2. Apelido do app: `Danganronpa: Shattered Reverie`. **Não** marque "Firebase Hosting" agora (veja o Passo 7). Clique em **Registrar app**.
 3. Aparece um bloco `const firebaseConfig = { apiKey: ..., authDomain: ..., ... }`.
    (Depois você também o encontra em **⚙ Configurações do projeto → Geral → Seus apps → Configuração do SDK → Config**.)
 4. Abra **`js/firebase/config.js`** e substitua os valores de exemplo pelos seus:

@@ -9,21 +9,22 @@ const logRow=e=>{const f=t=>new Date(t).toLocaleString("pt-BR",{day:"2-digit",mo
 const logTab=o=>{const l=S.log.filter(e=>e.camp===o.id&&(lf==="todos"||e.type===lf)).slice().reverse();
  return `<div class="tabs lf">${LT.map(([k,t])=>`<button class="${k===lf?"on":""}" data-a="lf" data-k="${k}">${t}</button>`).join("")}</div>`+(l.length?l.map(logRow).join(""):`<p style="color:var(--mu)">Nenhum registro${lf==="todos"?"":" neste filtro"} ainda. Só entram fichas que estão nesta campanha.</p>`)};
 function playerGallery(campaign,index,manage){
- const ids=[...new Set(campaign.members||[])].filter(id=>id && id!==campaign.ownerUid);
+ const ids=[...new Set([campaign.ownerUid,...(campaign.members||[])])].filter(Boolean);
  if(!ids.length)return '<p class="campaign-empty">Ainda não há jogadores convidados nesta campanha.</p>';
  return `<div class="players-grid">${ids.map(id=>{
+   const master=id===campaign.ownerUid;
    const p=AC.profiles[id], fallback=Object.values(S.pub).find(x=>x.uid===id);
    const name=p?.name||fallback?.player||"Jogador";
    const accent=/^#[a-f0-9]{6}$/i.test(p?.accent)?p.accent:"#454552";
-   return `<article class="card player-preview" style="--accent:${accent}">
-    <div class="player-cover"></div>
+   return `<article class="card player-preview${master?" is-master":""}" style="--accent:${accent}">
+    <div class="player-cover">${master?'<span class="master-badge">Mestre da campanha</span>':""}</div>
     <div class="player-body">
      <div class="player-photo">${p?.avatar?`<img src="${esc(p.avatar)}" alt="">`:esc(Array.from(name)[0])}</div>
      <h3>${esc(name)}</h3><small>${p?"@"+esc(p.handle):"Perfil pendente"}</small>
      <p>${esc(p?.bio||"Sem biografia.")}</p>
      <div class="player-actions">
-      ${manage?`<button class="red" data-a="rmmember" data-i="${index}" data-uid="${esc(id)}">Remover</button>`:""}
-      ${p?`<button class="btn" data-member="${esc(id)}">Ver perfil</button>`:""}
+      ${manage&&!master?`<button class="red" data-a="rmmember" data-i="${index}" data-uid="${esc(id)}">Remover</button>`:""}
+      ${p?`<button class="btn" data-member="${esc(id)}" data-campaign="${esc(campaign.id)}">Ver perfil</button>`:""}
      </div>
     </div></article>`;
  }).join("")}</div>`;

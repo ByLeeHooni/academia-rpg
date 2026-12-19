@@ -1,4 +1,4 @@
-import {loginProfile} from "./firebase/profile.js?v=2";
+import {loginProfile} from "./firebase/profile.js?v=3";
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import { createRoot } from "react-dom/client";
 import { Canvas, useFrame, useLoader, useThree } from "@react-three/fiber";
@@ -442,7 +442,7 @@ function App() {
   const backUrl = campaignId ? "./?v=20261212-7#campanha-" + encodeURIComponent(campaignId) : "./";
   if (!configured) return h("main", { className: "trial-gate" }, h("h1", null, "Tribunal indisponível"), h("p", null, "A configuração do Firebase não foi carregada."));
   if (loading && !campaign) return h("main", { className: "trial-gate" }, h("div", { className: "trial-loader" }), h("p", null, "Preparando a sala do Tribunal…"));
-  if (!user) return h("main", { className: "trial-gate" }, h("p", { className: "trial-kicker" }, "A.C.A.D. · SALA DO TRIBUNAL"), h("h1", null, "Entre no Tribunal"), h("p", null, "Use a conta que participa da campanha para acessar esta sala."), h("button", { className: "trial-button bright", onClick: () => loginGoogle().catch(err => setError(err.message)) }, "Entrar com Google"), error && h("p", { className: "trial-error" }, error));
+  if (!user) return h("main", { className: "trial-gate" }, h("p", { className: "trial-kicker" }, "Danganronpa: Shattered Reverie · SALA DO TRIBUNAL"), h("h1", null, "Entre no Tribunal"), h("p", null, "Use a conta que participa da campanha para acessar esta sala."), h("button", { className: "trial-button bright", onClick: () => loginGoogle().catch(err => setError(err.message)) }, "Entrar com Google"), error && h("p", { className: "trial-error" }, error));
   if (!campaignId || !sessionId) return h("main", { className: "trial-gate" }, h("h1", null, "Sala não selecionada"), h("p", null, "Abra o Tribunal a partir da campanha ou da ficha do jogador."), h("a", { className: "trial-button bright", href: backUrl }, "Voltar ao sistema de fichas"));
   if (error && (!campaign || !session)) return h("main", { className: "trial-gate" }, h("h1", null, "Acesso ao Tribunal"), h("p", { className: "trial-error" }, error), h("a", { className: "trial-button", href: backUrl }, "Voltar à campanha"));
   const seats = people.slice(0, PLAYER_COUNT);

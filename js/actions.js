@@ -43,7 +43,7 @@ rmcamp:e=>{const c=S.chars.find(x=>x.id===e.id);if(c&&can(c)){c.camp="";save();r
 rt:e=>{tabanim=1;rt=e.k;render()},
 
 newcamp:()=>{const n=prompt("Nome da campanha:");if(n){S.camps.push({id:uid(),name:n,date:new Date().toLocaleDateString("pt-BR"),role:"Mestre",ownerUid:AC.uid,members:[]});save();render()}},
-rmmember:e=>{const o=S.camps[e.i];if(!o||!isM()||o.ownerUid!==AC.uid||!e.uid)return;
+rmmember:e=>{const o=S.camps[e.i];if(!o||!isM()||o.ownerUid!==AC.uid||!e.uid||e.uid===o.ownerUid)return;
  if(!confirm("Remover "+(AC.profiles[e.uid]?.name||"este jogador")+" da campanha?"))return;
  o.members=o.members.filter(uid=>uid!==e.uid);save();render()},
 newcard:()=>{const c=NC(AC.name+" · Novo ID Card");c.uid=AC.uid;c.player=AC.name;c.sharedWith=[];S.chars.push(c);location.hash="agentes";save();render()},

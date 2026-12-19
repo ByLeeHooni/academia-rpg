@@ -1,0 +1,54 @@
+.tribunal-app{--gold:#ffca58;--pink:#ed3851;--cyan:#ffce67;min-height:0;background:#080505}
+.tribunal-app .trial-layout,.tribunal-app .trial-arena{display:block;width:100%;height:100dvh;max-height:none;min-height:0;padding:0;margin:0;border:0;border-radius:0;overflow:hidden}
+.trial-arena:after{background:linear-gradient(#090200b8,transparent 24%,transparent 72%,#09020091);box-shadow:inset 0 0 8vw #09000091}
+.trial-arena :is(button,a){border:0;color:white;background:transparent;text-decoration:none;text-transform:uppercase;font:900 clamp(11px,1vw,16px) Arial,sans-serif;letter-spacing:.04em;text-shadow:0 2px 5px #000;padding:7px}
+.trial-arena :is(button,a):hover,.trial-arena :is(button,a):focus-visible{color:var(--gold)}
+.hud-name,.hud-status,.hud-clue,.hud-actions,.hud-faces,.hud-alert{position:absolute;z-index:4;text-shadow:0 2px 6px #000;color:white}
+.hud-name,.hud-status{top:4%;font:900 clamp(11px,1.1vw,20px) Arial,sans-serif;text-transform:uppercase}
+.hud-name{left:4%;max-width:47%}
+.hud-name a{padding-left:0;font-size:.73em;color:#ffe3a5}
+.hud-name strong{display:block;font-size:clamp(20px,2.25vw,46px);line-height:1.04;padding:9px 0;border-bottom:2px solid #ffffff9c;overflow-wrap:anywhere;max-height:2.65em;overflow:hidden}
+.hud-name small,.hud-sheet small{display:block;color:var(--gold);margin-top:6px;letter-spacing:.1em}
+.hud-seats{display:grid;grid-template-columns:repeat(8,1fr);width:fit-content}
+.hud-seats button{width:clamp(21px,1.8vw,34px);height:clamp(22px,1.8vw,34px);padding:0}
+.hud-seats button:after{display:block;margin:auto;content:"";width:8px;height:8px;background:#fff;border-radius:50%;box-shadow:0 1px 5px black}
+.hud-seats button:is(:hover,[aria-pressed=true]):after{background:var(--gold);box-shadow:0 0 0 3px #24170b,0 0 0 5px var(--gold)}
+.hud-status{right:4%;text-align:right;width:min(32%,460px)}
+.hud-status meter{appearance:none;display:block;width:100%;height:10px;background:#453e43;transform:skew(-25deg);margin:9px 0}
+.hud-status meter::-webkit-meter-bar{background:#443e40;border:none;border-radius:0}
+.hud-status meter::-webkit-meter-optimum-value{background:#96ff81}
+.hud-status time{display:block;font:900 italic clamp(22px,3vw,60px) Arial,sans-serif;font-variant-numeric:tabular-nums;letter-spacing:-.04em}
+.hud-status button{font-size:clamp(10px,.76vw,14px);background:#090406a8;margin:4px 0 0 4px;border-bottom:2px solid #ffc859}
+.trial-arena .hud-clue{top:48%;transform:translateY(-50%);writing-mode:vertical-rl;left:0;padding:32px 12px;font-size:clamp(13px,1.3vw,24px);background:linear-gradient(90deg,#57000c,#bf101e);clip-path:polygon(0 0,100% 10%,100% 90%,0 100%);border-right:2px solid #ffb677}
+.hud-actions{bottom:5%;left:0;display:grid;align-content:center;transform:rotate(-12deg);transform-origin:left center;padding-left:clamp(76px,9vw,170px)}
+.hud-actions button{text-align:left;font-size:clamp(13px,1.2vw,21px);padding:10px 18px}
+.hud-actions .hud-primary{background:linear-gradient(90deg,#f4a721,#ffe59b 72%,#ffb731);color:#241204;text-shadow:none;font-size:clamp(16px,1.5vw,27px);border-radius:0 60px 60px 0;padding:10px 45px 10px 26px;min-width:clamp(148px,18vw,340px);box-shadow:0 0 19px #ff9b1944}
+.hud-actions .hud-primary:hover,.hud-actions .hud-primary:focus-visible{color:#400617;background:#fff0bb}
+.hud-dial{position:absolute;right:calc(100% - clamp(76px,9vw,170px) - 10px);top:50%;transform:translateY(-50%);width:clamp(120px,14vw,265px);aspect-ratio:1;border-radius:50%;background:radial-gradient(circle,#570d15 12%,#bd2028 13%,#7c0813 65%,#300407 66%);outline:2px solid #88e4ddab;outline-offset:7px;box-shadow:0 0 0 3px #e85841;pointer-events:none}
+.hud-dial i{position:absolute;left:40%;top:40%;width:20%;height:20%;border-radius:50%;transform:rotate(calc(var(--n)*60deg + 30deg)) translateX(162%);background:radial-gradient(#ffcf53 35%,#b86b08 38%,#ffe392 52%,#753807 55%,#f2b427 68%,#490c00 70%)}
+.hud-faces{right:4%;bottom:5%;display:grid;grid-template-columns:repeat(3,clamp(47px,min(5vw,7.8vh),105px));gap:6px;max-height:54%;overflow:auto;padding:4px}
+.hud-faces button{border:1px solid #fff5;background:#0c050794;aspect-ratio:3/4;padding:0;overflow:hidden}
+.hud-faces img{display:block;width:100%;height:100%;object-fit:cover;object-position:center top}
+.hud-faces button:is([aria-pressed=true],:hover){border:2px solid var(--gold);background:#6d360770}
+.hud-faces .hud-add{font-size:24px}
+.hud-faces .hud-add:only-child{grid-column:1/-1;aspect-ratio:auto;padding:12px 4px;font-size:11px}
+.trial-arena .hud-shade{position:absolute;inset:0;z-index:8;background:#0007;width:100%;height:100%}
+.tribunal-app .trial-side,.hud-sheet{position:fixed;z-index:10;right:0;top:0;width:min(440px,100%);height:100dvh;max-height:none;min-height:0;background:linear-gradient(155deg,#220e13,#0c0b0f 45%);border:0;border-left:2px solid #b72937;border-radius:0;overflow:auto;box-shadow:-15px 0 55px #0009}
+.trial-side[hidden],.trial-side:not([data-panel=profile]) .trial-character-controls,.trial-side:not([data-panel=master]) .trial-host-controls,.trial-side:not([data-panel=activity]) .trial-activity{display:none}
+.trial-side .trial-character-controls{max-height:none;background:transparent}
+.trial-side .trial-room-head{padding-right:55px}
+.trial-side .trial-activity{min-height:320px;overflow:auto}
+.trial-side .trial-messages{min-height:100px}
+.hud-sheet{padding:24px}
+.hud-sheet article{padding:16px 0;border-top:1px solid #fff3;overflow-wrap:anywhere}
+.hud-sheet p{white-space:pre-line;color:#cbc4c4}
+.tribunal-app .hud-close{position:absolute;right:12px;top:12px;font:24px Arial;background:#0005;border:1px solid #fff4;width:36px;height:36px;padding:0}
+.hud-options{display:grid;gap:10px}
+.hud-options button{background:#ffffff09;border:1px solid #fff3;padding:14px}
+.hud-alert{top:25%;left:50%;transform:translateX(-50%);background:#540719;padding:10px;font-size:13px}
+@media(max-width:650px),(max-height:510px){
+.hud-name,.hud-status{top:2%}.hud-name strong{font-size:17px}.hud-status{width:42%}.hud-status button{padding:6px 4px}
+.hud-actions{bottom:3%;padding-left:49px}.hud-actions button{font-size:11px;padding:8px 11px}.hud-actions .hud-primary{min-width:110px;font-size:13px;padding:9px 16px}
+.hud-dial{width:88px;right:calc(100% - 51px)}.hud-faces{grid-template-columns:repeat(3,38px);right:2%;bottom:3%;gap:3px;max-height:44%}
+.trial-arena .hud-clue{padding:20px 7px;font-size:11px}.hud-seats button{width:18px;height:19px}.hud-seats button:after{width:6px;height:6px}
+}

@@ -9,6 +9,7 @@ import { Bloom, EffectComposer } from "@react-three/postprocessing";
 import { configured, db, doc, collection, query, where, getDoc, getDocs, setDoc, updateDoc, deleteDoc, onSnapshot, arrayUnion } from "./firebase/firebase.js?v=20261130-2";
 import { watchAuth, loginGoogle, logout, isGM } from "./firebase/auth.js?v=20261130-2";
 
+import { TrialHUD } from "./trial-hud.js?v=19";
 const h = React.createElement;
 const params = new URLSearchParams(location.search);
 const campaignId = params.get("campaign") || "";
@@ -74,8 +75,15 @@ function TrialGroundsModel({ wireframe }) {
       mats.forEach(mat => {
         if (!mat) return;
         mat.side = THREE.DoubleSide;
+        // The exported curtain and sconce PNGs carry their own alpha.
+        if (["Material__30", "Material__32"].includes(mat.name)) mat.alphaMap = null;
+        if (["Material__30", "Material__31", "Material__32"].includes(mat.name)) {
+          mat.color.setScalar(0.9);
+          mat.transparent = false;
+          mat.alphaTest = 0.08;
+        }
         if (mat.map) { mat.map.colorSpace = THREE.SRGBColorSpace; mat.map.needsUpdate = true; }
-        if (mat.alphaMap || mat.transparent || (mat.opacity != null && mat.opacity < 1)) {
+        if ((mat.alphaMap && mat.name !== "Material__31") || mat.transparent || (mat.opacity != null && mat.opacity < 1)) {
           mat.transparent = true; mat.alphaTest = 0.18; mat.depthWrite = true;
         }
         mat.needsUpdate = true;
@@ -93,7 +101,7 @@ function TrialGroundsModel({ wireframe }) {
   return h("primitive", { object: room, position: [0, 0, 0] });
 }
 
-function SpriteCharacter({ person, index, count, turnUid, blackBackground }) {
+function SpriteCharacter({ person, index, count, turnUid }) {
   const color = palette[index % palette.length];
   const tint = person.trialProfile?.color || color;
   const imageUrl = person.spritePack?.[person.trialProfile?.expression] || person.spritePack?.idle || person.sprite;
@@ -113,22 +121,19 @@ function SpriteCharacter({ person, index, count, turnUid, blackBackground }) {
   const dimensions = [height * aspect, height];
   const hoverEvents = { onPointerOver: () => setHover(true), onPointerOut: () => setHover(false) };
   return h("group", { position, rotation: [0, yaw, 0] },
-    blackBackground && h("mesh", { position: [0, center[1], -0.001] },
-      h("planeGeometry", { args: dimensions }),
-      h("meshBasicMaterial", { color: "#000", toneMapped: false })),
     h("mesh", { position: center, ...hoverEvents },
       h("planeGeometry", { args: dimensions }),
       h("meshBasicMaterial", { map: texture, transparent: true, alphaTest: 0.08, side: THREE.FrontSide, toneMapped: false })),
     h("mesh", { position: center, ...hoverEvents },
       h("planeGeometry", { args: dimensions }),
       h("meshBasicMaterial", { map: texture, color: "#000", transparent: true, alphaTest: 0.08, side: THREE.BackSide, toneMapped: false })),
-    (hover || isTurn || person.trialProfile?.speaking) && h(Html, { position: [0, lift + height + 0.12, 0], center: true, pointerEvents: "none", zIndexRange: [1, 0] },
+    hover && h(Html, { position: [0, lift + height + 0.12, 0], center: true, pointerEvents: "none", zIndexRange: [1, 0] },
       h("div", { className: "trial-sprite-label", style: { "--sprite-accent": isTurn ? "#fff" : color } },
         h("b", null, person.name || person.player || "Estudante"),
         h("small", { style: { color: person.trialProfile?.speaking ? "#fb647e" : tint } }, person.trialProfile?.speaking ? "● FALANDO" : (person.trialProfile?.ultimate || (isTurn ? "EM PAUTA" : "ESTUDANTE"))),
         person.player && person.player !== person.name && h("small", { className: "trial-player-name" }, person.player))));
 }
-function Room({ people, turnUid, blackBackground, wireframe }) {
+function Room({ people, turnUid, wireframe }) {
   return h(React.Fragment, null,
     h("color", { attach: "background", args: ["#070910"] }),
     h("ambientLight", { intensity: 0.72, color: "#a8b8d0" }),
@@ -136,7 +141,7 @@ function Room({ people, turnUid, blackBackground, wireframe }) {
     h("directionalLight", { position: [-4, 10, 7], intensity: 1.25, color: "#e8efff", castShadow: true }),
     h(AnimatedLights),
     h(TrialGroundsModel, { wireframe }),
-    ...people.slice(0, PLAYER_COUNT).map((person, i) => h(SpriteCharacter, { key: person.id || i, person, index: i, count: Math.min(people.length, PLAYER_COUNT), turnUid, blackBackground })));
+    ...people.slice(0, PLAYER_COUNT).map((person, i) => h(SpriteCharacter, { key: person.id || i, person, index: i, count: Math.min(people.length, PLAYER_COUNT), turnUid })));
 }
 const ringTarget = [0, 0.42, 0];
 const ringView = [0, 3.35, 2.85];
@@ -191,21 +196,55 @@ class SceneErrorBoundary extends React.Component {
     return this.props.children;
   }
 }
-function Arena({ people, turnUid, blackBackground, wireframe, autoRotate, resetSignal }) {
+function SpeakerCamera({ index, count }) {
+  const { camera, size, gl } = useThree();
+  const reduced = useMemo(() => window.matchMedia("(prefers-reduced-motion: reduce)").matches, []);
+  const angle = useRef(null);
+  const zoom = useRef(1);
+  const [x, , z] = playerPosition(index, count);
+  const target = Math.atan2(x, z);
+  React.useLayoutEffect(() => {
+    const wheel = e => {
+      e.preventDefault();
+      zoom.current = Math.max(0.12, Math.min(4, zoom.current * Math.exp(e.deltaY * 0.001)));
+    };
+    gl.domElement.addEventListener("wheel", wheel, { passive: false });
+    return () => gl.domElement.removeEventListener("wheel", wheel);
+  }, [gl]);
+  useFrame((_, dt) => {
+    if (angle.current == null || reduced) angle.current = target;
+    const diff = target - angle.current;
+    angle.current += Math.atan2(Math.sin(diff), Math.cos(diff)) * (1 - Math.exp(-8 * dt));
+    camera.position.set(0, 0.93, 0);
+    camera.lookAt(Math.sin(angle.current) * 1.41, 0.86, Math.cos(angle.current) * 1.41);
+    const fov = 2 * Math.atan(Math.max(0.28, 0.27 * size.height / size.width) * zoom.current) * 180 / Math.PI;
+    if (camera.fov !== fov) { camera.fov = fov; camera.updateProjectionMatrix(); }
+  }, -1);
+  return null;
+}
+
+function Arena({ people, turnUid, wireframe, autoRotate, resetSignal, focusIndex }) {
   const reducedMotion = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
   const controlsRef = useRef(null);
 
-  return h(Canvas, { dpr: [0.8, 1.35], shadows: true, camera: { position: ringView, fov: 43, near: 0.005, far: 80 }, gl: { antialias: true, powerPreference: "high-performance", alpha: false }, frameloop: (reducedMotion && !autoRotate) ? "demand" : "always", onCreated: ({ gl }) => { gl.setClearColor("#070910", 1); } },
+  return h(Canvas, { dpr: [0.8, 1.35], shadows: true, camera: { position: ringView, fov: 43, near: 0.005, far: 80 }, gl: { antialias: true, powerPreference: "high-performance", alpha: false }, frameloop: (focusIndex < 0 && reducedMotion && !autoRotate) ? "demand" : "always", onCreated: ({ gl }) => { gl.setClearColor("#070910", 1); } },
     h(React.Suspense, { fallback: h(TrialGroundsLoadingScreen) },
-      h(CameraRig, { controlsRef, resetSignal }),
-      h(Room, { people, turnUid, blackBackground, wireframe }),
-      h(OrbitControls, { ref: controlsRef, makeDefault: true, target: ringTarget, enablePan: false, minDistance: 0, maxDistance: Infinity, minPolarAngle: 0.25, maxPolarAngle: 1.48, dampingFactor: 0.08, enableDamping: true, autoRotate: !!autoRotate && !reducedMotion, autoRotateSpeed: 0.55 }),
+      focusIndex >= 0 ? h(SpeakerCamera, { key: resetSignal, index: focusIndex, count: Math.min(people.length, PLAYER_COUNT) }) : h(CameraRig, { controlsRef, resetSignal }),
+      h(Room, { people, turnUid, wireframe }),
+      focusIndex < 0 && h(OrbitControls, { ref: controlsRef, makeDefault: true, target: ringTarget, enablePan: false, minDistance: 0, maxDistance: Infinity, minPolarAngle: 0.25, maxPolarAngle: 1.48, dampingFactor: 0.08, enableDamping: true, autoRotate: !!autoRotate && !reducedMotion, autoRotateSpeed: 0.55 }),
       h(EffectComposer, { multisampling: 0 }, h(Bloom, { intensity: 0.62, luminanceThreshold: 0.66, luminanceSmoothing: 0.28, mipmapBlur: true }))));
 }
 
 function App() {
   const [user, setUser] = useState(null), [gm, setGm] = useState(false), [campaign, setCampaign] = useState(null), [session, setSession] = useState(null);
-  const [blackBackground, setBlackBackground] = useState(true);
+  const [panel, setPanel] = useState("");
+  const [closeUp, setCloseUp] = useState(true);
+  const [watchId, setWatchId] = useState("");
+  useEffect(() => {
+    const escape = e => { if (e.key === "Escape") setPanel(""); };
+    window.addEventListener("keydown", escape);
+    return () => window.removeEventListener("keydown", escape);
+  }, []);
   const [autoRotate, setAutoRotate] = useState(true), [wireframe, setWireframe] = useState(false), [resetSignal, setResetSignal] = useState(0);
   const [people, setPeople] = useState([]), [votes, setVotes] = useState([]), [myVote, setMyVote] = useState(null);
   const [loading, setLoading] = useState(true), [error, setError] = useState(""), [message, setMessage] = useState(""), [busy, setBusy] = useState(false);
@@ -285,7 +324,7 @@ function App() {
         }), err => setError(err.message || "Não foi possível carregar o sprite atual.")));
       });
     });
-    return () => { unsubs.forEach(off => off()); setSpritePack({}); };
+    return () => unsubs.forEach(off => off());
   }, [user, people, presence]);
   useEffect(() => {
     if (!user || !session) return;
@@ -296,6 +335,7 @@ function App() {
     if (session.phase === "votacao") getDoc(doc(db, "campaigns", campaignId, "tribunals", sessionId, "votes", user.uid)).then(s => setMyVote(s.exists() ? s.data() : null)).catch(() => setMyVote(null));
     else setMyVote(null);
   }, [user, session?.phase, campaign?.ownerUid, gm]);
+  useEffect(() => { setSpritePack({}); }, [user?.uid]);
   const colorFor = uid => palette[Math.abs(String(uid || "").split("").reduce((n, c) => n + c.charCodeAt(0), 0)) % palette.length];
   const isMaster = !!user && !!campaign && campaign.ownerUid === user.uid && gm;
   const turnUid = session && "currentSpeakerId" in session ? session.currentSpeakerId : (session && "currentSpeakerUid" in session ? session.currentSpeakerUid : (session?.messages?.length ? session.messages[session.messages.length - 1].uid : ""));
@@ -352,7 +392,7 @@ function App() {
     try { await deleteDoc(doc(db, "campaigns", campaignId, "tribunals", sessionId, "sprites", selectedCardId + "--" + expression)); setSpriteNote(EXPRESSION_LABELS[expression] + " removida. O personagem usará o retrato padrão."); }
     catch (err) { setError(err.message || "Não foi possível remover o sprite."); }
   };
-  useEffect(() => { bottom.current?.scrollIntoView({ behavior: "smooth", block: "end" }); }, [session?.messages?.length]);
+  useEffect(() => { if (panel === "activity") bottom.current?.scrollIntoView({ block: "end" }); }, [session?.messages?.length, panel]);
   const send = async event => {
     event.preventDefault(); const body = message.trim();
     if (!body || !session || session.phase !== "debate" || busy) return;
@@ -385,25 +425,23 @@ function App() {
   if (!user) return h("main", { className: "trial-gate" }, h("p", { className: "trial-kicker" }, "A.C.A.D. · SALA DO TRIBUNAL"), h("h1", null, "Entre no Tribunal"), h("p", null, "Use a conta que participa da campanha para acessar esta sala."), h("button", { className: "trial-button bright", onClick: () => loginGoogle().catch(err => setError(err.message)) }, "Entrar com Google"), error && h("p", { className: "trial-error" }, error));
   if (!campaignId || !sessionId) return h("main", { className: "trial-gate" }, h("h1", null, "Sala não selecionada"), h("p", null, "Abra o Tribunal a partir da campanha ou da ficha do jogador."), h("a", { className: "trial-button bright", href: backUrl }, "Voltar ao sistema de fichas"));
   if (error && (!campaign || !session)) return h("main", { className: "trial-gate" }, h("h1", null, "Acesso ao Tribunal"), h("p", { className: "trial-error" }, error), h("a", { className: "trial-button", href: backUrl }, "Voltar à campanha"));
+  const seats = people.slice(0, PLAYER_COUNT);
+  const last = session?.messages?.at(-1);
+  const turn = session?.currentSpeakerId || session?.currentSpeakerUid;
+  const focus = [watchId, turn, seats.find(p => presence[p.id]?.speaking)?.id, last?.characterId, last?.uid, selectedCardId]
+    .filter(Boolean).map(id => seats.findIndex(p => p.id === id || p.ownerUid === id)).find(i => i >= 0) ?? 0;
   return h("main", { className: "tribunal-app" },
-    h("header", { className: "trial-header" },
-      h("a", { className: "trial-brand", href: backUrl }, h("span", null, "A.C.A.D."), h("small", null, "TRIBUNAL")),
-      h("div", { className: "trial-context" }, h("b", null, campaign?.name || "Campanha"), h("span", null, session?.title || "Sala")),
-      h("div", { className: "trial-account" }, h("span", null, user.displayName || user.email), isMaster && h("b", { className: "trial-master-badge" }, "MESTRE"), h("button", { title: "Sair", onClick: () => logout().catch(err => setError(err.message)) }, "Sair")),
-    ),
     h("div", { className: "trial-layout" },
       h("section", { className: "trial-arena" },
-        h("div", { className: "trial-view-controls", "aria-label": "Controles da cena" },
-          h("button", { className: "trial-view-btn" + (autoRotate ? " is-on" : ""), onClick: () => setAutoRotate(v => !v), "aria-pressed": autoRotate, title: "Girar câmera automaticamente" }, autoRotate ? "Auto-rotação: ON" : "Auto-rotação: OFF"),
-          h("button", { className: "trial-view-btn", onClick: () => setResetSignal(n => n + 1), title: "Resetar posição da câmera" }, "Reset câmera"),
-          h("button", { className: "trial-view-btn" + (wireframe ? " is-on" : ""), onClick: () => setWireframe(v => !v), "aria-pressed": wireframe, title: "Alternar wireframe do mapa" }, wireframe ? "Wireframe: ON" : "Wireframe: OFF"),
-          h("button", { className: "trial-view-btn" + (blackBackground ? " is-on" : ""), onClick: () => setBlackBackground(v => !v), "aria-pressed": blackBackground }, blackBackground ? "Fundo preto" : "Fundo transparente"),
-          h("span", { className: "trial-view-note" }, Math.min(people.length, PLAYER_COUNT) + " / " + PLAYER_COUNT + " lugares")),
         h(SceneErrorBoundary, null,
-          h(Arena, { people: people.map(p => { const ownerUid = p.ownerUid || p.id, trialProfile = presence[p.id]?.characterId === p.id ? presence[p.id] : {}; return { ...p, ownerUid, name: trialProfile.name || p.name || p.player || "Estudante", trialProfile, spritePack: spritePack[p.id] || {}, sprite: avatarSprite(p, trialProfile.color || colorFor(ownerUid)) }; }), turnUid, blackBackground, wireframe, autoRotate, resetSignal })),
-        h("div", { className: "trial-overlay trial-overlay-top" }, h("span", { className: "trial-phase-mark" }, phaseName(session?.phase)), h("span", null, autoRotate ? "CÂMERA AUTOMÁTICA" : "CÂMERA LIVRE")),
+          h(Arena, { people: people.map(p => { const ownerUid = p.ownerUid || p.id, trialProfile = presence[p.id]?.characterId === p.id ? presence[p.id] : {}; return { ...p, ownerUid, name: trialProfile.name || p.name || p.player || "Estudante", trialProfile, spritePack: spritePack[p.id] || {}, sprite: avatarSprite(p, trialProfile.color || colorFor(ownerUid)) }; }), turnUid, wireframe, autoRotate, resetSignal, focusIndex: closeUp && seats.length ? focus : -1 })),
+        h(TrialHUD, { seats, focus, presence, session, phase: phaseName(session?.phase), backUrl, selectedCard, myExpression,
+          expressions: EXPRESSIONS, labels: EXPRESSION_LABELS, changeExpression, panel, setPanel, isMaster, error,
+          watchId, setWatchId, closeUp, setCloseUp, autoRotate, setAutoRotate, wireframe, setWireframe,
+          reset: () => setResetSignal(n => n + 1), sprites: spritePack[selectedCardId], sessionId, campaignId }),
       ),
-      h("aside", { className: "trial-side" },
+      h("aside", { className: "trial-side", "data-panel": panel, hidden: !["profile","activity","master"].includes(panel) },
+        h("button", { className: "hud-close", onClick: () => setPanel(""), "aria-label": "Fechar" }, "×"),
         h("div", { className: "trial-room-head" }, h("span", { className: "trial-kicker" }, "SESSÃO AO VIVO"), h("h1", null, session?.title || "Tribunal"), h("p", null, campaign?.name || "")),
         h("section", { className: "trial-character-controls" },
         h("div", { className: "trial-section-head" }, h("h2", null, "Sua ficha no Tribunal"), h("span", null, selectedCard && spritePack[selectedCardId]?.[myExpression] ? "EXPRESSÃO ATIVA" : "SPRITE PADRÃO")),

@@ -191,6 +191,52 @@ service cloud.firestore {
           && validTribunalMessageAppend(resource.data, request.resource.data, campaignId));
       allow delete: if campaignOwner(campaignId);
 
+      function livePath() {
+        return /databases/$(database)/documents/campaigns/$(campaignId)/tribunals/$(tribunalId)/live/state;
+      }
+      function duelActive() {
+        return exists(livePath()) && get(livePath()).data.kind == 'duel';
+      }
+      function validReaction(d) {
+        let card = /databases/$(database)/documents/cards/$(d.actor);
+        let target = /databases/$(database)/documents/pub/$(d.target);
+        let amount = d.kind == 'agree' ? 3 : 6;
+        return d.actor is string && d.target is string && d.actor != d.target
+          && d.kind in ['agree','duel'] && d.at == request.time
+          && tribunalPhase(campaignId, tribunalId) == 'debate' && !duelActive()
+          && cardOwner(d.actor) && get(card).data.character.camp == campaignId
+          && get(target).data.camp == campaignId
+          && getAfter(card).data.character.stamina.value >= 0
+          && getAfter(card).data.character.stamina.value == get(card).data.character.stamina.value - amount;
+      }
+      match /live/state {
+        allow read: if canReadTribunal(campaignId);
+        allow create, update: if canReadTribunal(campaignId)
+          && (request.resource.data.kind in ['phase','resume']
+            ? (campaignOwner(campaignId) && request.resource.data.start == request.time
+              && request.resource.data.keys().hasOnly(['kind','round','start','duration','voteStart'])
+              && (request.resource.data.get('voteStart', null) == null || request.resource.data.voteStart is timestamp)
+              && request.resource.data.duration is number && request.resource.data.duration >= 0
+              && request.resource.data.round is string)
+            : (validReaction(request.resource.data)
+              && ((!exists(livePath()) && request.resource.data.keys().hasOnly(['actor','target','kind','at']))
+                || (exists(livePath()) && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['actor','target','kind','at'])))));
+      }
+      match /participation/{participant} {
+        allow read: if canReadTribunal(campaignId);
+        allow create, update: if canReadTribunal(campaignId) && owner(participant)
+          && request.resource.data.keys().hasOnly(['choice','key'])
+          && ((tribunalPhase(campaignId, tribunalId) == 'preparacao'
+            && request.resource.data.choice in ['ready','wait']
+            && request.resource.data.key == (exists(livePath()) ? get(livePath()).data.round : 'initial'))
+          || (tribunalPhase(campaignId, tribunalId) == 'debate' && duelActive()
+            && request.resource.data.key == get(livePath()).data.at
+            && request.time < get(livePath()).data.at + duration.value(90,'s')
+            && request.resource.data.choice in ['left','right']
+            && get(/databases/$(database)/documents/pub/$(get(livePath()).data.actor)).data.ownerUid != participant
+            && get(/databases/$(database)/documents/pub/$(get(livePath()).data.target)).data.ownerUid != participant));
+      }
+
       match /votes/{voterUid} {
         allow get: if canReadTribunal(campaignId)
           && (campaignOwner(campaignId) || tribunalPhase(campaignId, tribunalId) == 'encerrado'

@@ -9,7 +9,8 @@ import { Bloom, EffectComposer } from "@react-three/postprocessing";
 import { configured, db, doc, collection, query, where, getDoc, getDocs, setDoc, updateDoc, deleteDoc, onSnapshot, arrayUnion } from "./firebase/firebase.js?v=20261130-2";
 import { watchAuth, loginGoogle, logout, isGM } from "./firebase/auth.js?v=20261130-2";
 
-import { TrialHUD } from "./trial-hud.js?v=19";
+import { TrialHUD } from "./trial-hud.js?v=21";
+import { useCourt } from "./trial-live.js?v=21";
 const h = React.createElement;
 const params = new URLSearchParams(location.search);
 const campaignId = params.get("campaign") || "";
@@ -201,6 +202,7 @@ function SpeakerCamera({ index, count }) {
   const { camera, size, gl } = useThree();
   const reduced = useMemo(() => window.matchMedia("(prefers-reduced-motion: reduce)").matches, []);
   const angle = useRef(null);
+  const moved=useRef(-10);
   const zoom = useRef(1);
   const [x, , z] = playerPosition(index, count);
   const target = Math.atan2(x, z);
@@ -212,13 +214,16 @@ function SpeakerCamera({ index, count }) {
     gl.domElement.addEventListener("wheel", wheel, { passive: false });
     return () => gl.domElement.removeEventListener("wheel", wheel);
   }, [gl]);
-  useFrame((_, dt) => {
+  useFrame(({clock}, dt) => {
     if (angle.current == null || reduced) angle.current = target;
     const diff = target - angle.current;
+    const delta=Math.atan2(Math.sin(diff),Math.cos(diff));
+    if(Math.abs(delta)>0.12)moved.current=clock.elapsedTime;
+    const cut=reduced?0:Math.exp(-3*Math.max(0,clock.elapsedTime-moved.current));
     angle.current += Math.atan2(Math.sin(diff), Math.cos(diff)) * (1 - Math.exp(-8 * dt));
-    camera.position.set(0, 0.93, 0);
-    camera.lookAt(Math.sin(angle.current) * 1.41, 0.86, Math.cos(angle.current) * 1.41);
-    const fov = 2 * Math.atan(Math.max(0.28, 0.27 * size.height / size.width) * zoom.current) * 180 / Math.PI;
+    camera.position.set(0, 0.93 + cut*0.22, 0);
+    camera.lookAt(Math.sin(angle.current) * 1.41, 0.86 - cut*0.21, Math.cos(angle.current) * 1.41);
+    const fov = 2 * Math.atan(Math.max((count>2?0.365:0.28) + cut*0.15, 0.25 * size.height / size.width) * zoom.current) * 180 / Math.PI;
     if (camera.fov !== fov) { camera.fov = fov; camera.updateProjectionMatrix(); }
   }, -1);
   return null;
@@ -231,7 +236,7 @@ function Arena({ people, turnUid, wireframe, autoRotate, resetSignal, focusIndex
   const [ready, setReady] = useState(false);
   return h(React.Fragment, null, !ready && h(TrialGroundsLoadingScreen), h(Canvas, { dpr: [0.8, 1.35], shadows: true, camera: { position: ringView, fov: 43, near: 0.005, far: 80 }, gl: { antialias: true, powerPreference: "high-performance", alpha: false }, frameloop: (focusIndex < 0 && reducedMotion && !autoRotate) ? "demand" : "always", onCreated: ({ gl }) => { gl.setClearColor("#070910", 1); } },
     h(React.Suspense, { fallback: null },
-      focusIndex >= 0 ? h(SpeakerCamera, { key: resetSignal, index: focusIndex, count: Math.min(people.length, PLAYER_COUNT) }) : h(CameraRig, { controlsRef, resetSignal }),
+      focusIndex >= 0 ? h(SpeakerCamera, { key: resetSignal, index: focusIndex, count: Math.max(1,people.length) }) : h(CameraRig, { controlsRef, resetSignal }),
       h(Room, { people, turnUid, wireframe, onReady: setReady }),
       focusIndex < 0 && h(OrbitControls, { ref: controlsRef, makeDefault: true, target: ringTarget, enablePan: false, minDistance: 0, maxDistance: Infinity, minPolarAngle: 0.25, maxPolarAngle: 1.48, dampingFactor: 0.08, enableDamping: true, autoRotate: !!autoRotate && !reducedMotion, autoRotateSpeed: 0.55 }),
       h(EffectComposer, { multisampling: 0 }, h(Bloom, { intensity: 0.62, luminanceThreshold: 0.66, luminanceSmoothing: 0.28, mipmapBlur: true })))));
@@ -332,6 +337,7 @@ function App() {
     if (!user || !session) return;
     const votesRef = collection(db, "campaigns", campaignId, "tribunals", sessionId, "votes");
     const isOwner = campaign?.ownerUid === user.uid && gm;
+    if (session.phase === "votacao" && isOwner) getDoc(doc(votesRef,user.uid)).then(s=>setMyVote(s.data()||null)).catch(()=>setMyVote(null));
     if (isOwner || session.phase === "encerrado") return onSnapshot(votesRef, snap => setVotes(snap.docs.map(x => x.data())), err => console.warn("tribunal-votes", err));
     setVotes([]);
     if (session.phase === "votacao") getDoc(doc(db, "campaigns", campaignId, "tribunals", sessionId, "votes", user.uid)).then(s => setMyVote(s.exists() ? s.data() : null)).catch(() => setMyVote(null));
@@ -342,6 +348,17 @@ function App() {
   const isMaster = !!user && !!campaign && campaign.ownerUid === user.uid && gm;
   const turnUid = session && "currentSpeakerId" in session ? session.currentSpeakerId : (session && "currentSpeakerUid" in session ? session.currentSpeakerUid : (session?.messages?.length ? session.messages[session.messages.length - 1].uid : ""));
   const selectedCard = myCards.find(card => card.id === selectedCardId);
+  const court=useCourt({user,session,campaignId,sessionId,selectedCard,isMaster,setError,busy,setBusy});
+  useEffect(()=>{
+    if (!user || !selectedCardId) return;
+    return onSnapshot(doc(db,"cards",selectedCardId),snap=>{
+      if(snap.exists()) setMyCards(old=>old.map(c=>c.id===snap.id?{...snap.data(),id:snap.id}:c));
+    },e=>setError(e.message));
+  },[user,selectedCardId]);
+  useEffect(()=>{
+    setPanel(["votacao","encerrado"].includes(session?.phase)?"vote":"");
+    setWatchId("");
+  },[session?.phase,court.duel]);
   const selectedCharacter = selectedCard?.character || {};
   const selectedPublicCard = people.find(card => card.id === selectedCardId);
   const myProfile = presence[selectedCardId] || {};
@@ -395,19 +412,14 @@ function App() {
     catch (err) { setError(err.message || "Não foi possível remover o sprite."); }
   };
   useEffect(() => { if (panel === "activity") bottom.current?.scrollIntoView({ block: "end" }); }, [session?.messages?.length, panel]);
-  const send = async event => {
-    event.preventDefault(); const body = message.trim();
+  const send = async (event,proposal) => {
+    event?.preventDefault(); const body = proposal || message.trim();
     if (!body || !session || session.phase !== "debate" || busy) return;
     setBusy(true); setError("");
-    try { const post = { uid: user.uid, text: body.slice(0, 500), createdAt: Date.now() }; if (selectedCard) post.characterId = selectedCard.id; await updateDoc(doc(db, "campaigns", campaignId, "tribunals", sessionId), { messages: arrayUnion(post) }); setMessage(""); }
+    try { const post = { uid: user.uid, text: body.slice(0, 500), createdAt: Date.now() }; if (selectedCard) post.characterId = selectedCard.id; await updateDoc(doc(db, "campaigns", campaignId, "tribunals", sessionId), { messages: arrayUnion(post) }); if(!proposal)setMessage(""); }
     catch (err) { setError(err.message || "Falha ao enviar argumento."); } finally { setBusy(false); }
   };
-  const setPhase = async phase => {
-    if (!isMaster || busy) return;
-    setBusy(true); setError("");
-    try { await updateDoc(doc(db, "campaigns", campaignId, "tribunals", sessionId), { phase, updatedAt: Date.now() }); }
-    catch (err) { setError(err.message || "Falha ao mudar a fase."); } finally { setBusy(false); }
-  };
+  const setPhase = court.phase;
   const setCurrentSpeaker = async uid => {
     if (!isMaster || busy) return;
     setBusy(true); setError("");
@@ -420,7 +432,8 @@ function App() {
     try { const ballot = { uid: user.uid, suspectId, createdAt: Date.now() }; await setDoc(doc(db, "campaigns", campaignId, "tribunals", sessionId, "votes", user.uid), ballot); setMyVote(ballot); }
     catch (err) { setError(err.message || "Falha ao registrar voto."); } finally { setBusy(false); }
   };
-  const counts = useMemo(() => votes.reduce((out, vote) => ({ ...out, [vote.suspectId]: (out[vote.suspectId] || 0) + 1 }), {}), [votes]);
+  const voteStart=court.stage?.voteStart?.toMillis()||0;
+  const counts = useMemo(() => votes.filter(v=>v.createdAt>=voteStart).reduce((out, vote) => ({ ...out, [vote.suspectId]: (out[vote.suspectId] || 0) + 1 }), {}), [votes,voteStart]);
   const backUrl = campaignId ? "./?v=20261212-7#campanha-" + encodeURIComponent(campaignId) : "./";
   if (!configured) return h("main", { className: "trial-gate" }, h("h1", null, "Tribunal indisponível"), h("p", null, "A configuração do Firebase não foi carregada."));
   if (loading && !campaign) return h("main", { className: "trial-gate" }, h("div", { className: "trial-loader" }), h("p", null, "Preparando a sala do Tribunal…"));
@@ -429,7 +442,7 @@ function App() {
   if (error && (!campaign || !session)) return h("main", { className: "trial-gate" }, h("h1", null, "Acesso ao Tribunal"), h("p", { className: "trial-error" }, error), h("a", { className: "trial-button", href: backUrl }, "Voltar à campanha"));
   const seats = people.slice(0, PLAYER_COUNT);
   const last = session?.messages?.at(-1);
-  const turn = session?.currentSpeakerId || session?.currentSpeakerUid;
+  const turn = session?.currentSpeakerId ?? session?.currentSpeakerUid;
   const hasSprite = p => !!(spritePack[p.id]?.idle || spritePack[p.id]?.[presence[p.id]?.expression]);
   const preferred = seats.find(p => p.id === selectedCardId && hasSprite(p)) || seats.find(hasSprite);
   const focus = [watchId, turn, seats.find(p => presence[p.id]?.speaking)?.id, last?.characterId, last?.uid, preferred?.id, selectedCardId]
@@ -441,8 +454,9 @@ function App() {
     h("div", { className: "trial-layout" },
       h("section", { className: "trial-arena" },
         h(SceneErrorBoundary, null,
-          h(Arena, { people: people.map(p => { const ownerUid = p.ownerUid || p.id, trialProfile = presence[p.id]?.characterId === p.id ? presence[p.id] : {}; return { ...p, ownerUid, name: trialProfile.name || p.name || p.player || "Estudante", trialProfile, spritePack: spritePack[p.id] || {}, sprite: avatarSprite(p, trialProfile.color || colorFor(ownerUid)) }; }), turnUid, wireframe, autoRotate, resetSignal, focusIndex: closeUp && seats.length ? focus : -1 })),
-        h(TrialHUD, { seats, focus, presence, session, phase: phaseName(session?.phase), backUrl, selectedCard, myExpression,
+          h(Arena, { people: (court.duel?[]:people).map(p => { const ownerUid = p.ownerUid || p.id, trialProfile = presence[p.id]?.characterId === p.id ? presence[p.id] : {}; return { ...p, ownerUid, name: trialProfile.name || p.name || p.player || "Estudante", trialProfile, spritePack: spritePack[p.id] || {}, sprite: avatarSprite(p, trialProfile.color || colorFor(ownerUid)) }; }), turnUid, wireframe, autoRotate, resetSignal, focusIndex: court.duel?0:closeUp && seats.length ? focus : -1 })),
+        h(TrialHUD, { court, uid:user.uid, counts, myVote:myVote?.createdAt>=voteStart?myVote:null, castVote, busy, send, propose:()=>{send(null,"Solicito a abertura da votação.");setPanel("chat")}, message, setMessage,
+          portrait:p=>spritePack[p.id]?.[presence[p.id]?.expression] || spritePack[p.id]?.idle || avatarSprite(p,colorFor(p.ownerUid||p.id)), seats, focus, presence, session, phase: phaseName(session?.phase), backUrl, selectedCard, myExpression,
           expressions: EXPRESSIONS, labels: EXPRESSION_LABELS, changeExpression, panel, setPanel, isMaster, error,
           watchId, setWatchId, closeUp, setCloseUp, autoRotate, setAutoRotate, wireframe, setWireframe,
           reset: () => setResetSignal(n => n + 1), sprites: spritePack[selectedCardId], sessionId, campaignId }),
@@ -472,7 +486,10 @@ function App() {
         ),
         isMaster && h("section", { className: "trial-host-controls" }, h("span", { className: "trial-kicker" }, "CONTROLE DO MESTRE"),
           h("label", { className: "trial-turn-field" }, "FALA EM PAUTA", h("select", { value: session?.currentSpeakerId || session?.currentSpeakerUid || "", disabled: busy, onChange: e => setCurrentSpeaker(e.target.value) }, h("option", { value: "" }, "Sem turno fixo"), ...people.map(p => h("option", { key: p.id, value: p.id }, p.name || p.player || "Estudante")))),
+          h("label",{className:"trial-turn-field"},"TEMPO DO DEBATE",h("select",{value:court.seconds,onChange:e=>court.setSeconds(Number(e.target.value))},...[60,180,300,600,900,1800].map(t=>h("option",{key:t,value:t},t/60+" min")))),
           h("div", { className: "trial-phase-actions" },
+            h("button",{disabled:busy,onClick:()=>setPhase("preparacao")},"Preparação"),
+            court.duel && h("button",{disabled:busy,onClick:court.finish},"Finalizar duelo"),
             h("button", { disabled: busy, className: session?.phase === "debate" ? "selected" : "", onClick: () => setPhase("debate") }, "Abrir debate"),
             h("button", { disabled: busy, className: session?.phase === "votacao" ? "selected" : "", onClick: () => setPhase("votacao") }, "Abrir votação"),
             h("button", { disabled: busy, className: session?.phase === "encerrado" ? "selected" : "", onClick: () => setPhase("encerrado") }, "Encerrar"),
@@ -501,4 +518,3 @@ function App() {
 
 const root = createRoot(document.getElementById("tribunal-root"));
 root.render(h(App));
-

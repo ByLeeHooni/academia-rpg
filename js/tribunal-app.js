@@ -41,7 +41,7 @@ const toOptimizedSprite = file => new Promise((resolve, reject) => {
   image.onerror = () => { URL.revokeObjectURL(source); reject(new Error("Não foi possível ler " + file.name + ".")); };
   image.src = source;
 });
-const avatarSprite = (person, color) => person.avatar || "data:image/svg+xml;charset=utf-8," + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 330"><defs><linearGradient id="g" x2="0" y2="1"><stop stop-color="' + color + '"/><stop offset="1" stop-color="#11131c"/></linearGradient></defs><path fill="url(#g)" d="M0 0h240v330H0z"/><path fill="#101116" stroke="#fff" stroke-opacity=".82" stroke-width="5" d="M120 42c-42 0-67 34-67 82 0 45 28 77 67 77s67-32 67-77c0-48-25-82-67-82zm-84 251c13-49 48-72 84-72s71 23 84 72v37H36z"/><circle cx="97" cy="116" r="7" fill="#fff"/><circle cx="143" cy="116" r="7" fill="#fff"/><path d="M101 151q19 15 38 0" fill="none" stroke="#fff" stroke-width="5" stroke-linecap="round"/><text x="120" y="319" text-anchor="middle" font-family="Arial" font-weight="bold" font-size="22" fill="#fff">' + initials(person.name) + '</text></svg>');
+const avatarSprite = (person, color) => person.avatar || "data:image/svg+xml;charset=utf-8," + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="240" height="330" viewBox="0 0 240 330"><defs><linearGradient id="g" x2="0" y2="1"><stop stop-color="' + color + '"/><stop offset="1" stop-color="#11131c"/></linearGradient></defs><path fill="url(#g)" stroke="#fff" stroke-opacity=".82" stroke-width="5" d="M120 42c-42 0-67 34-67 82 0 45 28 77 67 77s67-32 67-77c0-48-25-82-67-82zm-84 251c13-49 48-72 84-72s71 23 84 72v37H36z"/><circle cx="97" cy="116" r="7" fill="#fff"/><circle cx="143" cy="116" r="7" fill="#fff"/><path d="M101 151q19 15 38 0" fill="none" stroke="#fff" stroke-width="5" stroke-linecap="round"/><text x="120" y="319" text-anchor="middle" font-family="Arial" font-weight="bold" font-size="22" fill="#fff">' + initials(person.name) + '</text></svg>');
 
 function AnimatedLights() {
   const group = useRef(null);
@@ -133,7 +133,8 @@ function SpriteCharacter({ person, index, count, turnUid }) {
         h("small", { style: { color: person.trialProfile?.speaking ? "#fb647e" : tint } }, person.trialProfile?.speaking ? "● FALANDO" : (person.trialProfile?.ultimate || (isTurn ? "EM PAUTA" : "ESTUDANTE"))),
         person.player && person.player !== person.name && h("small", { className: "trial-player-name" }, person.player))));
 }
-function Room({ people, turnUid, wireframe }) {
+function Room({ people, turnUid, wireframe, onReady }) {
+  useEffect(() => { onReady(true); }, [onReady]);
   return h(React.Fragment, null,
     h("color", { attach: "background", args: ["#070910"] }),
     h("ambientLight", { intensity: 0.72, color: "#a8b8d0" }),
@@ -174,7 +175,7 @@ function CameraRig({ controlsRef, resetSignal }) {
 }
 
 function TrialGroundsLoadingScreen() {
-  return h(Html, { center: true },
+  return h("div", { style: { position: "absolute", inset: 0, display: "grid", placeItems: "center", pointerEvents: "none", zIndex: 1 } },
     h("div", { className: "trial-loading", style: { position: "relative", inset: "auto", minWidth: 260, minHeight: 180, background: "transparent" } },
       h("div", { className: "trial-loading-ring", "aria-hidden": "true" }),
       h("p", null, "CARREGANDO TRIBUNAL..."),
@@ -227,12 +228,13 @@ function Arena({ people, turnUid, wireframe, autoRotate, resetSignal, focusIndex
   const reducedMotion = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
   const controlsRef = useRef(null);
 
-  return h(Canvas, { dpr: [0.8, 1.35], shadows: true, camera: { position: ringView, fov: 43, near: 0.005, far: 80 }, gl: { antialias: true, powerPreference: "high-performance", alpha: false }, frameloop: (focusIndex < 0 && reducedMotion && !autoRotate) ? "demand" : "always", onCreated: ({ gl }) => { gl.setClearColor("#070910", 1); } },
-    h(React.Suspense, { fallback: h(TrialGroundsLoadingScreen) },
+  const [ready, setReady] = useState(false);
+  return h(React.Fragment, null, !ready && h(TrialGroundsLoadingScreen), h(Canvas, { dpr: [0.8, 1.35], shadows: true, camera: { position: ringView, fov: 43, near: 0.005, far: 80 }, gl: { antialias: true, powerPreference: "high-performance", alpha: false }, frameloop: (focusIndex < 0 && reducedMotion && !autoRotate) ? "demand" : "always", onCreated: ({ gl }) => { gl.setClearColor("#070910", 1); } },
+    h(React.Suspense, { fallback: null },
       focusIndex >= 0 ? h(SpeakerCamera, { key: resetSignal, index: focusIndex, count: Math.min(people.length, PLAYER_COUNT) }) : h(CameraRig, { controlsRef, resetSignal }),
-      h(Room, { people, turnUid, wireframe }),
+      h(Room, { people, turnUid, wireframe, onReady: setReady }),
       focusIndex < 0 && h(OrbitControls, { ref: controlsRef, makeDefault: true, target: ringTarget, enablePan: false, minDistance: 0, maxDistance: Infinity, minPolarAngle: 0.25, maxPolarAngle: 1.48, dampingFactor: 0.08, enableDamping: true, autoRotate: !!autoRotate && !reducedMotion, autoRotateSpeed: 0.55 }),
-      h(EffectComposer, { multisampling: 0 }, h(Bloom, { intensity: 0.62, luminanceThreshold: 0.66, luminanceSmoothing: 0.28, mipmapBlur: true }))));
+      h(EffectComposer, { multisampling: 0 }, h(Bloom, { intensity: 0.62, luminanceThreshold: 0.66, luminanceSmoothing: 0.28, mipmapBlur: true })))));
 }
 
 function App() {
@@ -428,8 +430,13 @@ function App() {
   const seats = people.slice(0, PLAYER_COUNT);
   const last = session?.messages?.at(-1);
   const turn = session?.currentSpeakerId || session?.currentSpeakerUid;
-  const focus = [watchId, turn, seats.find(p => presence[p.id]?.speaking)?.id, last?.characterId, last?.uid, selectedCardId]
-    .filter(Boolean).map(id => seats.findIndex(p => p.id === id || p.ownerUid === id)).find(i => i >= 0) ?? 0;
+  const hasSprite = p => !!(spritePack[p.id]?.idle || spritePack[p.id]?.[presence[p.id]?.expression]);
+  const preferred = seats.find(p => p.id === selectedCardId && hasSprite(p)) || seats.find(hasSprite);
+  const focus = [watchId, turn, seats.find(p => presence[p.id]?.speaking)?.id, last?.characterId, last?.uid, preferred?.id, selectedCardId]
+    .filter(Boolean).map(id => {
+      const exact = seats.findIndex(p => p.id === id);
+      return exact >= 0 ? exact : seats.findIndex(p => p.ownerUid === id);
+    }).find(i => i >= 0) ?? 0;
   return h("main", { className: "tribunal-app" },
     h("div", { className: "trial-layout" },
       h("section", { className: "trial-arena" },

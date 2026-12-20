@@ -1,6 +1,33 @@
 # Danganronpa: Shattered Reverie
 
-Esta branch contém o servidor híbrido e a interface do RPG. O pacote estático anterior está na tag `backup/pre-hibrida-2872802`. O código da tag continua usando Firestore. Cada versão grava em seu próprio banco.
+## Produção na Cloudflare
+
+Abra [Danganronpa: Shattered Reverie](https://dsrf.pages.dev/#agentes). A branch `feature/cloudflare` contém o aplicativo. A branch `main` mantém os redirecionamentos do GitHub Pages, incluindo consulta e fragmento.
+
+O Pages serve `dist/` e encaminha apenas `/api/*` ao Durable Object `Reverie` do Worker `dsrf-api`. A instância `production` usa SQLite para documentos e sprites, transações síncronas para gravações e WebSocket com hibernação. As permissões e mutações em Rust são compiladas para WebAssembly. A autenticação continua no Firebase do projeto academia-rpg. A versão em produção não usa PostgreSQL, Firestore ou R2. Consulte os [limites gratuitos](https://developers.cloudflare.com/durable-objects/platform/pricing/) antes de aumentar a carga.
+
+### Atualização da produção
+
+Use a conta Cloudflare do projeto, Node.js, Wrangler e Rust estável. Mantenha os nomes da classe, do Worker e da instância. A chave Web do Firebase está configurada em `FIREBASE_API_KEY` no Worker. O domínio dsrf.pages.dev deve permanecer autorizado no Firebase.
+
+```sh
+npm ci
+npm run build
+rustup target add wasm32-unknown-unknown
+cargo build --locked --release --manifest-path edge/Cargo.toml --target wasm32-unknown-unknown
+npm run test:edge
+wrangler deploy -c edge/wrangler.toml
+cd edge/pages
+wrangler pages deploy --project-name dsrf --branch main
+```
+
+Verifique [a saúde da API](https://dsrf.pages.dev/api/health), o login e o Tribunal. Os testes usam Miniflare em loopback, dados sintéticos e Edge. Para outro Chromium configure BROWSER_CHANNEL. Nunca publique o ambiente de testes ou arquivos de backup.
+
+A transferência inicial usou `edge/transfer.js` apenas durante a importação, com segredo temporário e banco vazio. O endpoint foi desativado. O PostgreSQL antigo ficou bloqueado para gravações pelo gatilho `dsrf_moved`. As alterações novas só existem na Cloudflare. Antes de restaurar uma versão antiga, exporte e reconcilie as mudanças posteriores à migração.
+
+## Versão anterior com PostgreSQL
+
+O código anterior contém o servidor híbrido e a interface do RPG. O pacote estático anterior está na tag `backup/pre-hibrida-2872802`. O código da tag continua usando Firestore. Cada versão grava em seu próprio banco.
 
 ## Componentes
 
@@ -47,7 +74,7 @@ Abra [localhost](http://localhost:8787). Fichas e Tribunal devem usar a mesma or
 
 ## Importação e publicação
 
-O site está em [Railway](https://reverie-production-64ada237.up.railway.app/). A branch `main` redireciona os links do GitHub Pages e mantém a consulta e o fragmento. Publique o servidor a partir de `feature/arquitetura-hibrida` com `railway up --service reverie` no projeto shattered-reverie. Confira `/api/health`. Alterações no Worker exigem `wrangler deploy --config worker/wrangler.toml`. Para instalar o segredo use `wrangler secret put STORAGE_TOKEN --config worker/wrangler.toml` e configure o mesmo valor no serviço reverie. A importação é única. Não há sincronização posterior com o Firestore.
+As etapas abaixo descrevem a antiga migração Firestore para PostgreSQL.
 
 1. Faça uma cópia do banco original antes da troca. Use `FIRESTORE_ACCESS_TOKEN` com permissão de leitura e execute `node scripts/export.mjs /pasta/privada/snapshot` com um caminho novo fora do projeto. Remova o token do ambiente após a exportação. O script fixa o instante de leitura, percorre as subcoleções e salva documentos e manifesto. Os dados são privados. A autenticação permanece no Firebase.
 2. Execute `node scripts/convert.mjs /pasta/privada/snapshot` para criar `postgres.ndjson`. A conversão preserva caminhos, listas, campos e horários com precisão de milissegundos.

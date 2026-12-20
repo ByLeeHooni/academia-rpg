@@ -1,0 +1,13 @@
+name = "dsrf-api"
+main = "api.js"
+compatibility_date = "2026-07-01"
+workers_dev = false
+preview_urls = false
+
+[[durable_objects.bindings]]
+name = "GAME"
+class_name = "Reverie"
+
+[[migrations]]
+tag = "v1"
+new_sqlite_classes = ["Reverie"]

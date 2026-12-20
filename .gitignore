@@ -9,3 +9,5 @@ dist/
 .local/
 .env.*
 .wrangler/
+edge/target/
+edge/transfer.toml

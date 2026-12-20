@@ -104,9 +104,12 @@ impl Access<'_> {
             ["profiles", user] if *user == id && !del => {
                 let h = d["handle"].as_str().unwrap_or("");
                 let changed = old["handle"] != d["handle"];
-                regex::Regex::new("^[a-z0-9_][a-z0-9_.]{1,30}[a-z0-9_]$")
-                    .unwrap()
-                    .is_match(h)
+                (3..=32).contains(&h.len())
+                    && !h.starts_with('.')
+                    && !h.ends_with('.')
+                    && h.bytes().all(|b| {
+                        b.is_ascii_lowercase() || b.is_ascii_digit() || matches!(b, b'_' | b'.')
+                    })
                     && !h.contains("..")
                     && !(h.starts_with("__") && h.ends_with("__"))
                     && d["name"]

@@ -6,7 +6,10 @@ const { Client } = require(process.env.PGMODULE || "pg"),
   { chromium } = require(process.env.PW_MODULE || "playwright-core");
 const base = "http://127.0.0.1:18787/";
 const env = process.env;
-const url = new URL(env.DATABASE_URL);
+const edge = env.EDGE_TEST === "1";
+let local,
+  identities = ["master", "player", "visitor"];
+const url = new URL(edge ? "postgres://127.0.0.1" : env.DATABASE_URL);
 assert.equal(url.hostname, "127.0.0.1");
 url.pathname = "/reverie_qa";
 const schema = "test_" + Date.now();
@@ -14,6 +17,10 @@ const client = new Client({ connectionString: url.href });
 const delay = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 let server, browser, objectStore;
 async function account() {
+  if (edge) {
+    const uid = identities.shift();
+    return { uid, idToken: uid };
+  }
   const r = await fetch(
     "http://127.0.0.1:19099/identitytoolkit.googleapis.com/v1/accounts:signUp?key=demo-only",
     {
@@ -40,50 +47,55 @@ async function api(user, path, data, status = 200) {
   if (status === 200) return JSON.parse(text);
 }
 async function main() {
-  await client.connect();
-  await client.query("CREATE SCHEMA " + schema);
-  await client.query("SET search_path TO " + schema);
-  url.searchParams.set("options", "-csearch_path=" + schema);
   const objects = new Map();
-  objectStore = require("node:http").createServer(async (req, res) => {
-    if (!req.headers.authorization?.startsWith("AWS4-HMAC-SHA256")) {
-      res.writeHead(403);
-      res.end();
-      return;
+  if (edge) {
+    local = await require("./edge.cjs")();
+  } else {
+    await client.connect();
+    await client.query("CREATE SCHEMA " + schema);
+    await client.query("SET search_path TO " + schema);
+    url.searchParams.set("options", "-csearch_path=" + schema);
+
+    objectStore = require("node:http").createServer(async (req, res) => {
+      if (!req.headers.authorization?.startsWith("AWS4-HMAC-SHA256")) {
+        res.writeHead(403);
+        res.end();
+        return;
+      }
+      if (req.method === "PUT") {
+        const body = [];
+        for await (const chunk of req) body.push(chunk);
+        objects.set(req.url, Buffer.concat(body));
+        res.end();
+      } else if (req.method === "GET" && objects.has(req.url))
+        res.end(objects.get(req.url));
+      else {
+        res.writeHead(404);
+        res.end();
+      }
+    });
+    await new Promise((resolve) =>
+      objectStore.listen(19789, "127.0.0.1", resolve),
+    );
+    server = spawn("server/target/debug/reverie", [], {
+      stdio: "inherit",
+      env: {
+        ...env,
+        DATABASE_URL: url.href,
+        BIND: "127.0.0.1:18787",
+        LOCAL_AUTH_EMULATOR: "yes",
+        FIREBASE_API_KEY: "demo-only",
+        LOCAL_SPRITES: undefined,
+        R2_ENDPOINT: "http://127.0.0.1:19789",
+        R2_BUCKET: "test",
+        R2_ACCESS_KEY_ID: "local",
+        R2_SECRET_ACCESS_KEY: "test-only",
+      },
+    });
+    for (let i = 0; i < 50; i++) {
+      if ((await fetch(base + "api/health").catch(() => null))?.ok) break;
+      await delay(150);
     }
-    if (req.method === "PUT") {
-      const body = [];
-      for await (const chunk of req) body.push(chunk);
-      objects.set(req.url, Buffer.concat(body));
-      res.end();
-    } else if (req.method === "GET" && objects.has(req.url))
-      res.end(objects.get(req.url));
-    else {
-      res.writeHead(404);
-      res.end();
-    }
-  });
-  await new Promise((resolve) =>
-    objectStore.listen(19789, "127.0.0.1", resolve),
-  );
-  server = spawn("server/target/debug/reverie", [], {
-    stdio: "inherit",
-    env: {
-      ...env,
-      DATABASE_URL: url.href,
-      BIND: "127.0.0.1:18787",
-      LOCAL_AUTH_EMULATOR: "yes",
-      FIREBASE_API_KEY: "demo-only",
-      LOCAL_SPRITES: undefined,
-      R2_ENDPOINT: "http://127.0.0.1:19789",
-      R2_BUCKET: "test",
-      R2_ACCESS_KEY_ID: "local",
-      R2_SECRET_ACCESS_KEY: "test-only",
-    },
-  });
-  for (let i = 0; i < 50; i++) {
-    if ((await fetch(base + "api/health").catch(() => null))?.ok) break;
-    await delay(150);
   }
   const master = await account(),
     player = await account(),
@@ -133,10 +145,20 @@ async function main() {
       name: "Alice",
     },
   }))
-    await client.query(
-      "INSERT INTO documents(path,parent,data) VALUES($1,$2,$3)",
-      [path, path.slice(0, path.lastIndexOf("/")), data],
-    );
+    if (edge) {
+      assert(
+        (
+          await fetch(base + "api/seed", {
+            method: "POST",
+            body: JSON.stringify({ path, data }),
+          })
+        ).ok,
+      );
+    } else
+      await client.query(
+        "INSERT INTO documents(path,parent,data) VALUES($1,$2,$3)",
+        [path, path.slice(0, path.lastIndexOf("/")), data],
+      );
   await api(visitor, "read", { path: "cards/hero", list: false }, 403);
   await api(
     visitor,
@@ -283,7 +305,7 @@ async function main() {
     await second.waitForFunction(
       () => document.querySelector('[data-p="chars.0.name"]')?.value === "Ana",
     );
-    console.log("React, WebSocket, PostgreSQL and master edits OK");
+    console.log("React, WebSocket, database and master edits OK");
     await p.reload();
     await p.waitForSelector(".pack-pick");
     assert((await p.locator(".pack-pick").innerText()).includes("Aventura"));
@@ -297,8 +319,8 @@ async function main() {
       await second.locator(".trial-card-select select").inputValue(),
       "hero",
     );
-    assert.equal(objects.size, 1);
-    console.log("Trial and S3-compatible sprite PUT/GET OK");
+    if (!edge) assert.equal(objects.size, 1);
+    console.log("Trial and sprite upload/download OK");
     await p.goto(base + "#biblioteca");
     await p.locator('[data-k="sprites"]').first().click();
     await p.locator("[data-rename-pack]").first().click();
@@ -330,5 +352,6 @@ main()
     if (browser) await browser.close();
     server?.kill();
     objectStore?.close();
-    await client.end();
+    if (local) await local.dispose();
+    else if (!edge) await client.end();
   });

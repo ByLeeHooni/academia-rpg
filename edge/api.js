@@ -1,0 +1,259 @@
+import { DurableObject } from "cloudflare:workers";
+import wasm from "./target/wasm32-unknown-unknown/release/reverie_edge.wasm";
+const encoder = new TextEncoder(),
+  decoder = new TextDecoder();
+const fail = (status) =>
+  new Response(
+    {
+      400: "Dados inválidos.",
+      401: "Sessão expirada.",
+      403: "Acesso negado.",
+      409: "Os dados mudaram.",
+      413: "Dados muito grandes.",
+    }[status] || "Serviço indisponível.",
+    { status },
+  );
+function evaluate(input) {
+  const { memory, alloc, process } = new WebAssembly.Instance(wasm).exports;
+  const bytes = encoder.encode(JSON.stringify(input));
+  if (bytes.length > 12 * 1024 * 1024) return { Err: 413 };
+  const ptr = alloc(bytes.length);
+  new Uint8Array(memory.buffer, ptr, bytes.length).set(bytes);
+  const output = process(ptr, bytes.length);
+  return JSON.parse(
+    decoder.decode(
+      new Uint8Array(
+        memory.buffer,
+        Number(output >> 32n),
+        Number(output & 0xffffffffn),
+      ),
+    ),
+  );
+}
+export class Reverie extends DurableObject {
+  constructor(ctx, env) {
+    super(ctx, env);
+    this.sql = ctx.storage.sql;
+    this.sql.exec(
+      "CREATE TABLE IF NOT EXISTS docs(path TEXT PRIMARY KEY,parent TEXT NOT NULL,data TEXT NOT NULL,version INTEGER NOT NULL);CREATE INDEX IF NOT EXISTS parents ON docs(parent);CREATE TABLE IF NOT EXISTS clock(id INTEGER PRIMARY KEY,rev INTEGER NOT NULL);INSERT OR IGNORE INTO clock VALUES(1,0)",
+    );
+    this.tokens = new Map();
+  }
+  async identify(token) {
+    if (!token || token.length > 8192) return;
+    const cached = this.tokens.get(token);
+    if (cached?.expires > Date.now()) return cached.uid;
+    const response = await fetch(
+      "https://identitytoolkit.googleapis.com/v1/accounts:lookup?key=" +
+        this.env.FIREBASE_API_KEY,
+      {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ idToken: token }),
+      },
+    );
+    if (!response.ok) return;
+    const user = (await response.json()).users?.[0];
+    if (!user?.localId || user.disabled) return;
+    const payload = JSON.parse(
+      atob(token.split(".")[1].replaceAll("-", "+").replaceAll("_", "/")),
+    );
+    if (
+      payload.aud !== "academia-rpg" ||
+      payload.iss !== "https://securetoken.google.com/academia-rpg" ||
+      payload.sub !== user.localId ||
+      !(payload.exp * 1000 > Date.now())
+    )
+      return;
+    if (this.tokens.size >= 256) this.tokens.clear();
+    this.tokens.set(token, {
+      uid: user.localId,
+      expires: Math.min(Date.now() + 90000, payload.exp * 1000),
+    });
+    return user.localId;
+  }
+  async webSocketMessage(ws, msg) {
+    const state = ws.deserializeAttachment();
+    if (state?.ready || typeof msg !== "string" || Date.now() > state.expires)
+      return ws.close(1008);
+    const uid = await this.identify(msg).catch(() => null);
+    if (!uid) return ws.close(1008);
+    ws.serializeAttachment({ ready: true, expires: Date.now() + 1800000 });
+    ws.send("null");
+  }
+  webSocketClose(ws, code, reason) {
+    ws.close(code, reason);
+  }
+  webSocketError(ws) {
+    ws.close(1011);
+  }
+  broadcast(roots) {
+    for (const ws of this.ctx.getWebSockets()) {
+      try {
+        const state = ws.deserializeAttachment();
+        if (state.expires < Date.now()) ws.close(1000);
+        else if (state.ready) ws.send(JSON.stringify(roots));
+      } catch {
+        ws.close(1011);
+      }
+    }
+  }
+  put(path, data, version) {
+    const body = JSON.stringify(data);
+    if (encoder.encode(body).length > 1700000) throw new RangeError();
+    this.sql.exec(
+      "INSERT INTO docs VALUES(?,?,?,?) ON CONFLICT(path) DO UPDATE SET data=excluded.data,version=excluded.version",
+      path,
+      path.slice(0, path.lastIndexOf("/")),
+      body,
+      version,
+    );
+  }
+  run(uid, kind, payload) {
+    const docs = Object.create(null),
+      versions = Object.create(null);
+    const load = (rows, full = true) => {
+      for (const r of rows) {
+        docs[r.path] = JSON.parse(r.data);
+        if (full) versions[r.path] = r.version;
+      }
+    };
+    const loadKeys = (keys, full) =>
+      load(
+        this.sql.exec(
+          "SELECT * FROM docs WHERE path IN (SELECT value FROM json_each(?))",
+          JSON.stringify(keys),
+        ),
+        full,
+      );
+    const input = { uid, docs, versions, ms: Date.now() };
+    if (kind === "read") {
+      const { path, list } = payload;
+      if (typeof path !== "string" || typeof list !== "boolean")
+        return fail(400);
+      const [base, id, sub, room] = path.split("/");
+      const keys = ["gms/" + uid];
+      if (base === "campaigns")
+        keys.push("campaigns/" + id, "campaigns/" + id + "/tribunals/" + room);
+      if (base === "cards" && sub) keys.push("cards/" + id);
+      loadKeys(keys, false);
+      if (base === "cards")
+        load(
+          this.sql.exec(
+            "SELECT path,json_remove(data,'$.cover') data FROM docs WHERE parent='campaigns'",
+          ),
+          false,
+        );
+      load(
+        this.sql.exec(
+          list
+            ? "SELECT * FROM docs WHERE parent=?"
+            : "SELECT * FROM docs WHERE path=?",
+          path,
+        ),
+      );
+      input.query = payload;
+    } else {
+      const { writes, checks } = payload;
+      if (
+        !Array.isArray(writes) ||
+        writes.length > 500 ||
+        !checks ||
+        Object.keys(checks).length > 500 ||
+        writes.some((w) => typeof w?.path !== "string")
+      )
+        return fail(400);
+      load(
+        this.sql.exec(`SELECT path, CASE parent
+    WHEN 'cards' THEN json_remove(data,'$.character.avatar','$.inventory','$.extra','$.skills')
+    WHEN 'campaigns' THEN json_remove(data,'$.cover')
+    WHEN 'spritePacks' THEN '{}'
+    ELSE json_remove(data,'$.messages') END data FROM docs
+    WHERE parent IN ('campaigns','cards','gms','spritePacks','campaignInvites','campaignJoinClaims','handles')
+    OR parent GLOB 'campaigns/*/tribunals' OR parent GLOB 'campaigns/*/live'`),
+        false,
+      );
+      loadKeys(
+        [
+          ...Object.keys(checks),
+          ...writes.map((w) => w.path),
+          ...writes
+            .filter((w) => w.path.startsWith("pub/"))
+            .map((w) => "cards/" + w.path.slice(4)),
+        ],
+        true,
+      );
+      input.batch = payload;
+    }
+    const result = evaluate(input);
+    if (result.Err) return fail(result.Err);
+    if (kind === "read") return Response.json(result.Ok);
+    const changes = result.Ok;
+    if (changes.length) {
+      for (const { root, data } of changes) {
+        if (["frames", "sprites"].includes(root) && data?.dataUrl != null) {
+          const s = data.dataUrl;
+          if (
+            typeof s !== "string" ||
+            s.length > 680023 ||
+            !s.startsWith("data:image/webp;base64,UklGR")
+          )
+            return fail(400);
+          let head;
+          try {
+            head = atob(s.slice(23, 39));
+          } catch {
+            return fail(400);
+          }
+          if (head.slice(8, 12) !== "WEBP") return fail(400);
+        }
+      }
+      this.ctx.storage.transactionSync(() => {
+        const { rev } = this.sql
+          .exec("UPDATE clock SET rev=rev+1 WHERE id=1 RETURNING rev")
+          .one();
+        for (const { path, data } of changes)
+          if (data === null)
+            this.sql.exec("DELETE FROM docs WHERE path=?", path);
+          else this.put(path, data, rev);
+      });
+      this.broadcast([...new Set(changes.map((c) => c.root))]);
+    }
+    return Response.json([]);
+  }
+  async fetch(req) {
+    const path = new URL(req.url).pathname;
+    if (this.sql.exec("SELECT rev FROM clock").one().rev === 0)
+      return fail(503);
+    if (path === "/api/health") return new Response("ok");
+    if (
+      path === "/api/live" &&
+      req.headers.get("Upgrade")?.toLowerCase() === "websocket"
+    ) {
+      const [client, ws] = Object.values(new WebSocketPair());
+      this.ctx.acceptWebSocket(ws);
+      ws.serializeAttachment({ expires: Date.now() + 20000 });
+      return new Response(null, { status: 101, webSocket: client });
+    }
+    if (req.method !== "POST" || !["/api/read", "/api/commit"].includes(path))
+      return new Response(null, { status: 404 });
+    if (+req.headers.get("Content-Length") > 10485760) return fail(413);
+    const auth = req.headers.get("Authorization");
+    if (!auth?.startsWith("Bearer ")) return fail(403);
+    const uid = await this.identify(auth.slice(7)).catch(() => null);
+    if (!uid) return fail(401);
+    const payload = await req.json().catch(() => null);
+    if (!payload || typeof payload !== "object") return fail(400);
+    try {
+      return this.run(uid, path.slice(5), payload);
+    } catch (e) {
+      if (e instanceof RangeError) return fail(413);
+      throw e;
+    }
+  }
+}
+export default {
+  fetch() {
+    return new Response(null, { status: 404 });
+  },
+};

@@ -1,0 +1,8 @@
+name = "dsrf"
+pages_build_output_dir = "../../dist"
+compatibility_date = "2026-07-01"
+
+[[durable_objects.bindings]]
+name = "GAME"
+class_name = "Reverie"
+script_name = "dsrf-api"

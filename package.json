@@ -5,6 +5,7 @@
     "build": "tsc --noEmit && node scripts/build.mjs",
     "start": "cargo run --manifest-path server/Cargo.toml",
     "test": "cargo test --manifest-path server/Cargo.toml",
+    "test:edge": "node -e \"process.env.EDGE_TEST=1;require('./tests/hybrid.cjs')\"",
     "test:integration": "node tests/hybrid.cjs"
   },
   "dependencies": {
@@ -15,6 +16,7 @@
     "@types/react": "^19",
     "@types/react-dom": "^19",
     "esbuild": "^0.27.2",
+    "miniflare": "^4.20260730.0",
     "pg": "^8.23.1",
     "playwright-core": "^1.66.1",
     "prettier": "^3.7",

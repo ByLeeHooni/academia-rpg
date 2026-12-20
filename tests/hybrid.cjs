@@ -326,6 +326,40 @@ async function main() {
       const canvas = document.querySelector(".trial-arena canvas");
       return canvas?.width === 1920 && canvas.height === 1080;
     });
+    assert.equal(await second.locator(".trial-gear").count(), 0);
+    assert.deepEqual(
+      await second.locator(".lobby nav button").allTextContents(),
+      ["Talentos", "Munições", "Argumento"],
+    );
+    await second
+      .getByRole("button", { name: "Argumento", exact: true })
+      .click();
+    await second.locator(".argument-draft textarea").fill("Minha hipótese");
+    await second.getByText("Manter rascunho").click();
+    await second.locator(".lobby nav button").first().click();
+    await second
+      .locator(".archive header")
+      .filter({ hasText: "Talentos" })
+      .waitFor();
+    await second.keyboard.press("Escape");
+    await p.goto(
+      base + "tribunal.html?campaign=school&session=room&card=target",
+    );
+    await p.locator(".trial-gear").click();
+    await p
+      .locator(".backdrop-upload input")
+      .setInputFiles({
+        name: "backdrop.png",
+        mimeType: "image/png",
+        buffer: await p.locator(".lobby header").screenshot(),
+      });
+    await second.locator(".lobby-art img").waitFor();
+    await p.getByText("Remover fundo").click();
+    await second.locator(".lobby-art img").waitFor({ state: "detached" });
+    await p.getByRole("button", { name: "Câmera", exact: true }).click();
+    await p.locator(".hud-options").getByText("Restaurar zoom").click();
+    await p.goto(base + "#agentes");
+    console.log("Master gear, background sync and preparation tabs OK");
     await second.locator(".preparation nav button").nth(1).click();
     await second.locator(".archive").waitFor();
     await second.keyboard.press("Escape");
@@ -340,6 +374,12 @@ async function main() {
       }),
     ]);
     await second.locator(".hud-name").waitFor();
+    await second.locator(".court-tabs").getByText("Argumento").click();
+    assert.equal(
+      await second.locator(".argument-draft textarea").inputValue(),
+      "Minha hipótese",
+    );
+    await second.keyboard.press("Escape");
     await mutate(player, reaction("duel", 15));
     await second.locator(".live-split").waitFor();
     await second.waitForFunction(

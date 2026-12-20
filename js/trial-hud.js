@@ -2,8 +2,9 @@ import React, { useEffect, useState } from "react";
 
 const h = React.createElement;
 
-import {Stage,Wheel,Clock,Archive,VoteScreen,Chat} from "./trial-scenes.js?v=hd1";
-function Expressions({ selectedCard, expressions, labels, campaignId, sessionId, myExpression, changeExpression, sprites, setPanel, favoritesOnly }) {
+import {Stage,Wheel,Clock,Archive,VoteScreen,Chat} from "./trial-scenes.js?v=lobby1";
+import {MasterMenu,SettingsButton,sections} from "./trial-preparation.js";
+function Expressions({ isMaster,selectedCard, expressions, labels, campaignId, sessionId, myExpression, changeExpression, sprites, setPanel, favoritesOnly }) {
   const id=selectedCard?.id;
   const storageKey="trial-favorites-"+id;
   const [stars,star]=useState(()=>JSON.parse(localStorage.getItem(storageKey)||"[]"));
@@ -15,7 +16,7 @@ function Expressions({ selectedCard, expressions, labels, campaignId, sessionId,
   return h("div", { className: "hud-faces" },
     ...keys.map(k => h("div",{className:"face-slot",key:k}, h("button", { title:labels[k], "aria-pressed":myExpression === k, onClick:() => changeExpression(k) },
       h("img", { src:sprites[k], alt:labels[k] })),h("button",{className:"star",title:"Favoritar "+labels[k],"aria-pressed":stars.includes(k),onClick:()=>toggle(k)},stars.includes(k)?"★":"☆"))),
-    h("button", { className:"hud-add", title:"Configurar expressões", onClick:() => setPanel("profile") }, keys.length ? "+" : "Expressões"));
+    isMaster && h("button", { className:"hud-add", title:"Configurar expressões", onClick:() => setPanel("profile") }, keys.length ? "+" : "Expressões"));
 }
 
 export function TrialHUD(props) {
@@ -23,7 +24,9 @@ export function TrialHUD(props) {
     watchId, setWatchId, closeUp, setCloseUp, autoRotate, setAutoRotate, wireframe, setWireframe, reset } = props;
   const person = seats[focus], profile = presence[person?.id];
   const stat = selectedCard?.character?.stamina;
-  const clues = selectedCard?.extra?.rit || [];
+  const extra=selectedCard?.extra||{};
+  const archive=Object.hasOwn(sections,panel);
+  const clues=panel==="talents"?extra.powers||[]:panel==="argument"?extra.trial||[]:extra.rit||[];
   const button = (label, action, cls = "") => h("button", { className:cls, onClick:action }, label);
   const choose = i => { setWatchId(seats[i].id); setCloseUp(true); };
   const clock=h(Clock,{court:props.court,session});
@@ -46,7 +49,7 @@ export function TrialHUD(props) {
     return ()=>window.removeEventListener("keydown",key);
   },[panel,session?.phase,props.court.duel]);
   return h(React.Fragment, null,
-    !props.court.duel && session?.phase!=="preparacao" && !["vote","clues"].includes(panel) && h(React.Fragment,null,
+    !props.court.duel && session?.phase!=="preparacao" && panel!=="vote" && !archive && h(React.Fragment,null,
     h("div", { className:"hud-name" },
       h("a", { href:backUrl }, "‹ Campanha  /  " + phase),
       h("strong", null, profile?.name || person?.name || person?.player || "Tribunal"),
@@ -56,21 +59,22 @@ export function TrialHUD(props) {
     h("div", { className:"hud-status" },
       stat?.max > 0 && h(React.Fragment, null, h("b", null, (stat.name || "Concentração") + "  " + stat.value + "/" + stat.max),
         h("meter", { min:0, max:stat.max, value:stat.value, "aria-label":stat.name || "Concentração" })),
-      clock, h("div",{className:"court-tools"},button(closeUp && seats.length ? "Visão geral" : "Primeiro plano", () => setCloseUp(!closeUp)),
-      button("Câmera", () => setPanel("camera")),button("Ficha",()=>setPanel("profile")),isMaster && button("Mestre",()=>setPanel("master")),document.fullscreenEnabled && h("button",{title:fullscreen?"Sair de tela cheia":"Tela cheia",onClick:toggleScreen,"aria-label":"Tela cheia","aria-pressed":fullscreen},fullscreen?"↙":"⛶"))),
-    button("Evidências", () => setPanel("clues"), "hud-clue"),
+      clock, h("div",{className:"court-tools"},document.fullscreenEnabled && h("button",{title:fullscreen?"Sair de tela cheia":"Tela cheia",onClick:toggleScreen,"aria-label":"Tela cheia","aria-pressed":fullscreen},fullscreen?"↙":"⛶"))),
+    h("div",{className:"court-tabs"},...Object.entries(sections).map(([id,label])=>h("button",{key:id,onClick:()=>setPanel(id)},label))),
     session && h(Wheel,{...props,person,key:session.phase}),
     faces),
     session && h(Stage,{...props,clock,faces}),
+    isMaster && !panel && h(SettingsButton,{open:()=>setPanel("settings")}),
     panel==="chat" && h(Chat,{...props,close}),
-    panel==="clues" && h(Archive,{clues,close,person,portrait:props.portrait}),
+    archive && h(Archive,{key:panel,kind:panel,clues,close,person,portrait:props.portrait,session,setPanel,message:props.message,setMessage:props.setMessage}),
     panel==="vote" && h(VoteScreen,{...props,clock,close}),
     error && !["profile","master","activity","vote"].includes(panel) && h("div",{className:"hud-alert",role:"alert"},error),
-    panel && !["clues","vote","chat"].includes(panel) && button("", () => setPanel(""), "hud-shade"),
-    panel==="camera" && h("aside", {className:"hud-sheet"},
+    panel && !archive && !["vote","chat"].includes(panel) && button("", () => setPanel(""), "hud-shade"),
+    isMaster && panel==="settings" && h(MasterMenu,{session,saveArt:props.saveArt,close,setPanel}),
+    isMaster && panel==="camera" && h("aside", {className:"hud-sheet"},
       button("×", close, "hud-close"),h("h2",null,"Câmera"),
       h("div", {className:"hud-options"},
-        button(autoRotate ? "Parar rotação" : "Girar automaticamente", () => { setCloseUp(false); setAutoRotate(!autoRotate); setPanel(""); }),
+        button(closeUp?"Visão geral":"Primeiro plano",()=>{setCloseUp(!closeUp);close()}),button(autoRotate ? "Parar rotação" : "Girar automaticamente", () => { setCloseUp(false); setAutoRotate(!autoRotate); setPanel(""); }),
         document.fullscreenEnabled && button(fullscreen?"Sair de tela cheia":"Tela cheia",toggleScreen),button("Restaurar zoom", () => { reset(); setPanel(""); }),
         button(wireframe ? "Mostrar texturas" : "Mostrar wireframe", () => setWireframe(!wireframe)),
         button("Seguir fala", () => { setWatchId(""); setCloseUp(true); setPanel(""); }))));

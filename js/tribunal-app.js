@@ -10,7 +10,7 @@ import { Bloom, EffectComposer } from "@react-three/postprocessing";
 import { configured, db, doc, collection, query, where, getDoc, getDocs, setDoc, updateDoc, deleteDoc, onSnapshot, arrayUnion } from "./firebase/firebase.js?v=session2";
 import { watchAuth, isGM } from "./firebase/auth.js?v=session2";
 
-import { TrialHUD } from "./trial-hud.js?v=hd1";
+import { TrialHUD } from "./trial-hud.js?v=lobby1";
 import { useCourt } from "./trial-live.js?v=session2";
 const h = React.createElement;
 const params = new URLSearchParams(location.search);
@@ -123,7 +123,7 @@ function SpriteCharacter({ person, index, count, turnUid }) {
   const yaw = Math.atan2(-position[0], -position[2]);
   React.useLayoutEffect(() => {
     texture.colorSpace = THREE.SRGBColorSpace;
-    texture.anisotropy = 4;
+    texture.anisotropy = 8;
     texture.needsUpdate = true;
   }, [texture]);
   const aspect = texture.image.width / texture.image.height || 0.72;
@@ -560,13 +560,17 @@ function App() {
       h("section", { className: "trial-arena" },
         h(SceneErrorBoundary, null,
           h(Arena, { duel:duelView, people: (court.duel&&!duelView?[]:seats).map(p => { const ownerUid = p.ownerUid || p.id, trialProfile = presence[p.id]?.characterId === p.id ? presence[p.id] : {}; return { ...p, ownerUid, name: trialProfile.name || p.name || p.player || "Estudante", trialProfile, spritePack: spritePack[p.id] || {}, sprite: avatarSprite(p, trialProfile.color || colorFor(ownerUid)) }; }), turnUid, wireframe, autoRotate, resetSignal, focusIndex: court.duel?0:closeUp && seats.length ? focus : -1 })),
-        h(TrialHUD, { duelView, court, uid:user.uid, counts, myVote:myVote?.createdAt>=voteStart?myVote:null, castVote, busy, send, propose:()=>{send(null,"Solicito a abertura da votação.");setPanel("chat")}, message, setMessage,
+        h(TrialHUD, { saveArt: async file=>{
+            if(!isMaster)return;
+            const preparationArt=file?await toOptimizedSprite(file,1920,1080):"";
+            await updateDoc(doc(db,"campaigns",campaignId,"tribunals",sessionId),{preparationArt});
+          }, duelView, court, uid:user.uid, counts, myVote:myVote?.createdAt>=voteStart?myVote:null, castVote, busy, send, propose:()=>{send(null,"Solicito a abertura da votação.");setPanel("chat")}, message, setMessage,
           portrait:p=>spritePack[p.id]?.[presence[p.id]?.expression] || spritePack[p.id]?.idle || avatarSprite(p,colorFor(p.ownerUid||p.id)), seats, focus, presence, session, phase: phaseName(session?.phase), backUrl, selectedCard, myExpression,
           expressions: EXPRESSIONS, labels: EXPRESSION_LABELS, changeExpression, panel, setPanel, isMaster, error,
           watchId, setWatchId, closeUp, setCloseUp, autoRotate, setAutoRotate, wireframe, setWireframe,
           reset: () => setResetSignal(n => n + 1), sprites: spritePack[selectedCardId], sessionId, campaignId }),
       ),
-      h("aside", { className: "trial-side", "data-panel": panel, hidden: !["profile","activity","master"].includes(panel) },
+      h("aside", { className: "trial-side", "data-panel": panel, hidden: !isMaster || !["profile","activity","master"].includes(panel) },
         h("button", { className: "hud-close", onClick: () => setPanel(""), "aria-label": "Fechar" }, "×"),
         h("div", { className: "trial-room-head" }, h("span", { className: "trial-kicker" }, "SESSÃO AO VIVO"), h("h1", null, session?.title || "Tribunal"), h("p", null, campaign?.name || "")),
         h("section", { className: "trial-character-controls" },

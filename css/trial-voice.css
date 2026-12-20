@@ -21,3 +21,7 @@
 @media(max-width:800px),(pointer:coarse){.court-voice kbd{display:none}.trial-arena .court-voice button{padding:10px 8px}}
 @media(max-width:560px){.court-voice{bottom:31%;left:auto;right:2%;transform:none}.court-voice .mic-toggle{font-size:0;padding:10px}}
 @media(max-height:550px) and (orientation:landscape){.court-voice{bottom:12%}}
+
+.trial-arena .court-voice .speech-line{position:absolute;bottom:calc(100% + 5px);left:50%;transform:translateX(-50%);padding:.65em 1.25em;color:#ffdb85;border-left:3px solid #f4b94f;background:#17090eee}
+.trial-arena .court-voice .speech-line[aria-pressed=true]{color:white;background:#970f2a}
+.court-voice small{bottom:215%}

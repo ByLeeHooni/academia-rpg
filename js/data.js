@@ -1,7 +1,7 @@
 /* Dados fixos: atributos, ficha padrão, listas editáveis, abas e rótulos. */
 const ATTRS=[["CRI","Criatividade"],["MAN","Manipulação"],["COM","Compostura"],["PER","Percepção"],["INT","Intelecto"],["PRE","Presença"]],SK={"Investigação":3,"Argumentação":1,"Lógica":4,"Atenção":3,"Furtividade":0,"Eletrônicos":4,"Autópsia":4,"Pressão":5};
 const AKEYS=["creativity","manipulation","composure","perception","intellect","presence"];
-const NC=n=>({id:uid(),ts:Date.now(),name:n||"Novo ID Card",origin:"",cls:"",player:"",talent:"",quote:"",avatar:"",date:new Date().toLocaleDateString("pt-BR"),camp:"",
+const NC=n=>({id:uid(),ts:Date.now(),name:n||"Sem nome",origin:"",cls:"",player:"",talent:"",quote:"",avatar:"",date:new Date().toLocaleDateString("pt-BR"),camp:"",
 attrs:ATTRS.map(([n,f],i)=>({n,f,v:1,key:AKEYS[i]})),vit:[{n:"HP",c:40,m:40,k:"#ffffff",key:"life"},{n:"Concentração",c:30,m:30,k:"#8a8a8a",key:"stamina"},{n:"Esperança",c:35,m:35,k:"#d0d0d0",key:"sanity"}],
 skills:["Investigação","Argumentação","Lógica","Atenção","Furtividade","Eletrônicos","Autópsia","Pressão"].map(n=>({n,a:SK[n]??0,t:0,o:0})),powers:[],inv:[],clues:[],trial:[],desc:"",sec:{}});
 const ACOL=["#d9b36c","#b08ad9","#7fa6d9","#6fc2b0","#b5c97a","#d98a9a"]; /* cor suave de cada atributo ao passar o mouse */
@@ -9,6 +9,6 @@ const LISTS={ult:{t:"Talento Supremo",lib:1,f:[["name","Nome (ex: Detetive)"],["
 inv:{t:"Item",lib:1,f:[["name","Item"],["cat","Categoria (Arma/Munição/Proteção/Geral)"],["dmg","Dano"],["crit","Crítico"],["qty","Quantidade","number"],["weight","Peso","number"],["desc","Descrição","a"]]},
 clues:{t:"Entrada",f:[["name","Título"],["type","Tipo (Pista/Munição/Suspeito/Nota)"],["desc","Detalhes","a"]]},
 trial:{t:"Argumento",f:[["name","Autor"],["type","Tipo (Argumento/Prova/Resposta)"],["desc","Texto","a"]]}};
-const RT=[["combate","Confronto"],["powers","Talentos"],["rit","Munições"],["inv","Itens"],["bond","Amizade"],["trial","Argumentos"],["tribunal","Tribunal"],["desc","Perfil"]];
+const RT=[["combate","Confronto"],["powers","Talentos"],["rit","Munições"],["inv","Itens"],["bond","Amizade"],["trial","Argumentos"],["desc","Perfil"],["tribunal","Tribunal"]];
 const bar=(c,m,k)=>`linear-gradient(90deg,${k} ${m?Math.min(100,c/m*100):0}%,#0c0c0c 0)`;
 const LT=[["todos","Todos"],["vida","Vida"],["dano","Dano"],["pericia","Perícias"],["dado","Dados"],["talento","Talentos"],["historia","História"],["amizade","Amizade"],["item","Itens"]],LN={vida:"VIDA",dano:"DANO",pericia:"PERÍCIA",dado:"DADO",talento:"TALENTO",historia:"HISTÓRIA",amizade:"AMIZADE",item:"ITEM"};

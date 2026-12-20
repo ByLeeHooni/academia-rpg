@@ -277,8 +277,26 @@ async function main() {
     second = await page(player);
   try {
     await second.goto(base + "#agentes");
+    await second.locator('[data-a="newcard"]').waitFor();
+    const cards = second.locator(".card.ag");
+    const count = await cards.count();
+    await second.locator('[data-a="newcard"]').click();
+    await cards.nth(count).waitFor();
+    const fresh = cards.filter({hasNot:second.locator('[href="#ficha-hero"]')}).last();
+    const name = await fresh.locator(".i b").innerText();
+    assert.ok(!name.includes("Novo ID Card"));
+    await fresh.locator('[data-a="delcard"]').click();
+    const warning = second.locator("dialog.card-removal");
+    assert.equal(await warning.locator("strong").innerText(),name);
+    await second.keyboard.press("Escape");
+    await warning.waitFor({state:"detached"});
+    await fresh.locator('[data-a="delcard"]').click();
+    await warning.locator('[value="delete"]').click();
+    await cards.nth(count).waitFor({state:"detached"});
+    console.log("Card naming, cancel and confirm removal OK");
     await second.getByText("Acessar Ficha").click();
     await second.waitForSelector("#vitals input");
+    await second.locator('[data-k="desc"] + [data-k="tribunal"]').waitFor();
     await p.goto(base + "#biblioteca");
     await p.locator('[data-k="sprites"]').first().click();
     await p.getByText("+ Novo pacote").click();
@@ -292,6 +310,10 @@ async function main() {
         buffer: await p.locator("header").screenshot(),
       });
     await p.waitForSelector(".pack-slots img:visible");
+    await p.locator('[aria-label="Importar Falando"]').setInputFiles({
+      name:"talk.png",mimeType:"image/png",buffer:await p.locator("header").screenshot()
+    });
+    await p.waitForSelector('.pack-slots img[alt="Falando"]:visible');
     await p.getByText("Salvar pacote").click();
     await p.waitForSelector("dialog", { state: "hidden" });
     await p.goto(base + "#campanha-school");
@@ -320,7 +342,7 @@ async function main() {
       await second.locator(".trial-card-select select").inputValue(),
       "hero",
     );
-    if (!edge) assert.equal(objects.size, 1);
+    if (!edge) assert.equal(objects.size, 2);
     await second.setViewportSize({ width: 1920, height: 1080 });
     await second.waitForFunction(() => {
       const canvas = document.querySelector(".trial-arena canvas");
@@ -388,6 +410,24 @@ async function main() {
     console.log("Synchronized court opening and speaker focus OK");
     const focused = async (page, id) =>
       page.locator('.hud-name[data-focus="' + id + '"]').waitFor();
+    const line = page => page.locator(".speech-line");
+    assert.equal(await p.locator(".hud-add").count(),0);
+    await line(p).click();
+    await focused(second,"target");
+    await line(second).click();
+    await second.locator(".speech-line").filter({hasText:"Sair da fila"}).waitFor();
+    await line(p).click();
+    await focused(p,"hero");
+    await p.locator(".hud-actions button").first().click();
+    await p.locator(".hud-primary").filter({hasText:"Interromper"}).click();
+    await focused(second,"target");
+    assert.equal(await second.locator(".live-split").count(),0);
+    await line(p).click();
+    await focused(p,"hero");
+    await line(second).click();
+    await p.locator(".speech-line").filter({hasText:"Entrar na fila"}).waitFor();
+    console.log("Shared queue, turn handoff and interruption without duel OK");
+    await line(second).blur();
     const hold = p.locator(".hold-voice");
     await hold.hover();
     await p.mouse.down();
@@ -397,6 +437,14 @@ async function main() {
     await second.keyboard.up("Space");
     await focused(p, "target");
     await p.mouse.up();
+    await p.locator(".court-voice[data-speaking=false]").waitFor();
+    await focused(second,"target");
+    await second.locator('.face-slot button[title="Falando"]').click();
+    await second.locator('.face-slot button[title="Falando"][aria-pressed=true]').waitFor();
+    await p.waitForTimeout(450);
+    assert.equal(await p.locator(".hud-name").getAttribute("data-focus"),"target");
+    await second.locator('.face-slot button[title="Falando"]').blur();
+    console.log("Talking expression keeps the speaker unchanged");
     // Synthetic, silent input. The test never requests access to a real microphone.
     await p.evaluate(() => {
       navigator.mediaDevices.getUserMedia = async () => {

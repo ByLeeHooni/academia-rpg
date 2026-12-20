@@ -1,5 +1,5 @@
 import { CourtLights, finishMaterial } from "./trial-lighting.js";
-import {speakerFor} from "./trial-voice.js";
+import {speakerFor} from "./trial-voice.js?v=turn1";
 import {serverTimestamp} from "./transport.js";
 import {toOptimizedSprite} from "./sprite-image.js";
 import React, { useEffect, useMemo, useRef, useState } from "react";
@@ -13,7 +13,7 @@ import { Bloom, EffectComposer } from "@react-three/postprocessing";
 import { configured, db, doc, collection, query, where, getDoc, getDocs, setDoc, updateDoc, deleteDoc, onSnapshot, arrayUnion } from "./firebase/firebase.js?v=session2";
 import { watchAuth, isGM } from "./firebase/auth.js?v=session2";
 
-import { TrialHUD } from "./trial-hud.js?v=ammo1";
+import { TrialHUD } from "./trial-hud.js?v=turn1";
 import { useCourt } from "./trial-live.js?v=open1";
 import { useOpening, frameOpening, OPENING_MS } from "./trial-opening.js";
 const h = React.createElement;
@@ -368,7 +368,7 @@ function App() {
   const [loading, setLoading] = useState(true), [error, setError] = useState(""), [message, setMessage] = useState(""), [busy, setBusy] = useState(false);
   const [presence, setPresence] = useState({}), [spritePack, setSpritePack] = useState({}), [profileDraft, setProfileDraft] = useState({}), [myCards, setMyCards] = useState([]), [selectedCardId, setSelectedCardId] = useState(""), [spriteBusy, setSpriteBusy] = useState(false), [spriteNote, setSpriteNote] = useState("");
   useEffect(()=>{
-    if(!Object.values(presence).some(p=>p.speaking))return;
+    if(!Object.values(presence).some(p=>p.speaking || p.queueAt))return;
     tickVoice(Date.now());
     const timer=setInterval(()=>tickVoice(Date.now()),2000);
     return ()=>clearInterval(timer);
@@ -555,17 +555,43 @@ function App() {
     if (myProfile.characterId === selectedCardId && myProfile.name === displayProfile.name && myProfile.ultimate === displayProfile.ultimate) return;
     persistPresence();
   }, [user?.uid, selectedCardId, selectedCard, myProfile.characterId, myProfile.name, myProfile.ultimate]);
-  const changeExpression = async expression => { if (!EXPRESSIONS.includes(expression)) return; await persistPresence(expression==="talking" && !myProfile.speaking ? {expression,speechAt:serverTimestamp()} : {expression}); };
-  const publishVoice = (speaking,heartbeat=false)=>{
+  const changeExpression = async expression => {
+    if (EXPRESSIONS.includes(expression)) await persistPresence({expression});
+  };
+  function writeVoice(fields){
     if(!selectedCard || !user)return;
     const id=selectedCard.id;
     const ref=doc(db,"campaigns",campaignId,"tribunals",sessionId,"presence",id);
-    const patch={uid:user.uid,characterId:id,name:selectedCharacter.name||"",ultimate:selectedCharacter.ultimate?.name||"",speaking,updatedAt:Date.now()};
+    const patch={uid:user.uid,characterId:id,name:selectedCharacter.name||"",ultimate:selectedCharacter.ultimate?.name||"",updatedAt:Date.now(),...fields};
+    voiceQueue.current=voiceQueue.current.then(()=>setDoc(ref,patch,{merge:true})).catch(()=>setError("Não foi possível sincronizar a fala."));
+  }
+  const speech = session?.phase==="debate" ? speakerFor(people.slice(0,PLAYER_COUNT),presence,session,voiceNow) : {};
+  const queued=!!speech.requests?.includes(selectedCardId);
+  const myTurn=queued && speech.active===selectedCardId;
+  const leaveLine=()=>writeVoice({queueAt:null,queuePulse:null,speaking:false});
+  const requestTurn=(interrupt=false)=>{
+    if(interrupt && (!speech.active || speech.active===selectedCardId))
+      return setError("Espere outro jogador começar a falar para interromper.");
+    if(!selectedCard)return setError("Selecione uma ficha antes de falar.");
+    setError("");setWatchId("");
+    writeVoice({queueAt:serverTimestamp(),queuePulse:serverTimestamp(),speaking:false,
+      ...(interrupt?{interruptAt:serverTimestamp()}: {})});
+  };
+  const voiceWriter=useRef();
+  voiceWriter.current=writeVoice;
+  useEffect(()=>{
+    if(!queued || court.duel)return;
+    const pulse=setInterval(()=>voiceWriter.current({queuePulse:serverTimestamp()}),8000);
+    return ()=>clearInterval(pulse);
+  },[queued,selectedCardId,court.duel]);
+  const publishVoice = (speaking,heartbeat=false)=>{
+    if(!speaking && myTurn)return leaveLine();
+    const patch={speaking};
     if(speaking){
       patch.voicePulse=serverTimestamp();
       if(!heartbeat)patch.speechAt=serverTimestamp();
     } else patch.speechEndedAt=serverTimestamp();
-    voiceQueue.current=voiceQueue.current.then(()=>setDoc(ref,patch,{merge:true})).catch(()=>setError("Não foi possível sincronizar a fala."));
+    writeVoice(patch);
   };
   const uploadSprites = async event => {
     const files = Array.from(event.target.files || []); event.target.value = "";
@@ -623,7 +649,7 @@ function App() {
   const turn = session?.currentSpeakerId ?? session?.currentSpeakerUid;
   const hasSprite = p => !!(spritePack[p.id]?.idle || spritePack[p.id]?.[presence[p.id]?.expression]);
   const preferred = session.phase==="debate" ? seats[0] : seats.find(p => p.id === selectedCardId && hasSprite(p)) || seats.find(hasSprite);
-  const speaker=session.phase==="debate"?speakerFor(seats,presence,session,voiceNow):{};
+  const speaker=speech;
   const focus = [watchId, speaker.id, turn, last?.characterId, last?.uid, preferred?.id, selectedCardId]
     .filter(Boolean).map(id => {
       const exact = seats.findIndex(p => p.id === id);
@@ -633,8 +659,10 @@ function App() {
     h("div", { className: "trial-layout" },
       h("section", { className: "trial-arena" },
         h(SceneErrorBoundary, null,
-          h(Arena, { opening, duel:duelView, people: (court.duel&&!duelView?[]:seats).map(p => { const ownerUid = p.ownerUid || p.id, trialProfile = presence[p.id]?.characterId === p.id ? presence[p.id] : {}; return { ...p, ownerUid, name: trialProfile.name || p.name || p.player || "Estudante", trialProfile, spritePack: spritePack[p.id] || {}, sprite: avatarSprite(p, trialProfile.color || colorFor(ownerUid)) }; }), turnUid, wireframe, autoRotate, resetSignal, focusIndex: court.duel?0:(opening||closeUp) && seats.length ? focus : -1 })),
-        h(TrialHUD, { publishVoice,activeVoice:speaker.active,opening, saveArt: async file=>{
+          h(Arena, { opening, duel:duelView, people: (court.duel&&!duelView?[]:seats).map(p => { const ownerUid = p.ownerUid || p.id, trialProfile = presence[p.id]?.characterId === p.id ? presence[p.id] : {}; return { ...p, ownerUid, name: trialProfile.name || p.name || p.player || "Estudante", trialProfile: {...trialProfile,speaking:speaker.active===p.id}, spritePack: spritePack[p.id] || {}, sprite: avatarSprite(p, trialProfile.color || colorFor(ownerUid)) }; }), turnUid, wireframe, autoRotate, resetSignal, focusIndex: court.duel?0:(opening||closeUp) && seats.length ? focus : -1 })),
+        h(TrialHUD, { publishVoice,interrupt:()=>requestTurn(true),
+          line:{queued,toggle:queued?leaveLine:()=>requestTurn(),label:myTurn?"Encerrar fala":queued?"Sair da fila · "+(speech.waiting.indexOf(selectedCardId)+1)+"º":"Entrar na fila"},
+          activeVoice:speaker.active,opening, saveArt: async file=>{
             if(!isMaster)return;
             const preparationArt=file?await toOptimizedSprite(file,1920,1080):"";
             await updateDoc(doc(db,"campaigns",campaignId,"tribunals",sessionId),{preparationArt});

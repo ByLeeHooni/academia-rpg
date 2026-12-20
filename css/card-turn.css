@@ -1,0 +1,21 @@
+.tabs button[data-a="rt"][data-k="tribunal"]{
+  background:linear-gradient(90deg,#ff526e,#d476ff,#64cfff,#62ffbb,#ffdc71,#ff526e) bottom/200% 2px no-repeat;
+  animation:trial-spectrum 5s linear infinite;color:white;border-bottom:0;font-weight:800
+}
+.tabs button[data-k="tribunal"]::before{
+  content:"";display:inline-block;width:6px;height:6px;transform:rotate(45deg);margin:0 8px 2px 1px;
+  background:#ff5873;box-shadow:0 0 7px #ff5873;animation:trial-hue 5s linear infinite
+}
+.tabs button[data-a="rt"][data-k="tribunal"].on{background-color:#ffffff12}
+@keyframes trial-spectrum{to{background-position:200% bottom}}
+@keyframes trial-hue{to{filter:hue-rotate(360deg)}}
+@media(prefers-reduced-motion:reduce){.tabs button[data-a="rt"][data-k="tribunal"],.tabs button[data-k="tribunal"]::before{animation:none}}
+.card-removal{margin:auto;width:min(420px,92vw);box-sizing:border-box;background:#121214;color:#fff;border:1px solid #38373c;border-radius:7px;padding:24px;box-shadow:0 14px 70px #000b}
+.card-removal::backdrop{background:#000b;backdrop-filter:blur(3px)}
+.card-removal header{font:800 11px monospace;letter-spacing:.14em;color:#ff7887}
+.card-removal h2{font-size:23px;margin:12px 0 16px}
+.card-removal strong{display:block;overflow-wrap:anywhere;background:#202024;border-left:3px solid #f04860;padding:12px}
+.card-removal p{font-size:14px;line-height:1.5;color:#cdcbd1;margin:14px 0 22px}
+.card-removal footer{display:flex;justify-content:flex-end;gap:10px}
+.card-removal .btn[value="delete"]{background:#b61b39;color:white;border:1px solid #ed4564}
+.card-removal .btn[value="delete"]:hover{background:#d32044}

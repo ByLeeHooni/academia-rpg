@@ -2,32 +2,44 @@ import React, { useEffect, useRef, useState } from "react";
 const h = React.createElement;
 const millis = (t) => t?.toMillis?.() || 0;
 export function speakerFor(seats, presence, session, now) {
-  const start = millis(session.debateOpenedAt);
   const turn = session.currentSpeakerId ?? session.currentSpeakerUid;
-  const manual = Math.max(start, millis(session.speakerSetAt));
-  let latest = { at: manual, id: turn },
-    live = null;
+  const manual = Math.max(millis(session.debateOpenedAt), millis(session.speakerSetAt));
+  let latest = { at: manual, id: turn }, interrupt = null;
   const msg = session.messages?.at(-1);
   if (msg?.createdAt > latest.at)
     latest = { at: msg.createdAt, id: msg.characterId || msg.uid };
-  for (const seat of seats) {
-    const p = presence[seat.id];
-    const at = millis(p?.speechAt);
-    if (!at || at < manual || p.characterId !== seat.id) continue;
+  const queue = [], live = [];
+  for (const {id} of seats) {
+    const p = presence[id];
+    if (p?.characterId !== id) continue;
+    const at = millis(p.speechAt), cut = millis(p.interruptAt);
+    const request = millis(p.queueAt);
+    if (cut && cut >= manual && (!interrupt || cut > interrupt.at))
+      interrupt = {id, at:cut};
+    if (request && request >= manual && now - millis(p.queuePulse) < 24000)
+      queue.push({id, at:request});
+    if (!at || at < manual) continue;
     const last = Math.max(at, millis(p.speechEndedAt));
-    if (last > latest.at) latest = { id: seat.id, at: last };
-    if (
-      p.speaking &&
-      now - millis(p.voicePulse || p.speechAt) < 24000 &&
-      (!live || at > live.at)
-    )
-      live = { id: seat.id, at };
+    if (last > latest.at) latest = {id, at:last, started:at};
+    if (p.speaking && now - millis(p.voicePulse || p.speechAt) < 24000)
+      live.push({id, at});
   }
-  return { id: live?.id || latest.id, active: live?.id };
+  // Stable seat order resolves requests received in the same millisecond.
+  queue.sort((a,b)=>a.at-b.at);
+  live.sort((a,b)=>b.at-a.at);
+  const cutoff = interrupt?.at || 0;
+  const priority = queue.find(q=>q.id===interrupt?.id && q.at===cutoff);
+  const active = live.find(v=>v.at>=cutoff && (!queue.length || v.at<queue[0].at));
+  const owner = priority || active || queue[0];
+  const waiting = queue.filter(q=>q!==priority && q.id!==owner?.id).map(q=>q.id);
+  return {
+    id: owner?.id || (cutoff>(latest.started??latest.at)?interrupt.id:latest.id),
+    active: owner?.id, waiting,
+    requests:queue.map(q=>q.id)
+  };
 }
-
 // Nothing is connected to an audio output or encoder. Only state edges reach the room.
-export function VoiceControls({ publish, locked }) {
+export function VoiceControls({ publish, locked, line }) {
   const [mic, setMic] = useState("off"),
     [speaking, show] = useState(false),
     [notice, note] = useState("");
@@ -238,6 +250,7 @@ export function VoiceControls({ publish, locked }) {
       ),
       mic === "pending" ? "Cancelar" : mic === "on" ? "Auto ligado" : "Auto",
     ),
+    line && h("button",{type:"button",className:"speech-line",onClick:line.toggle,"aria-pressed":line.queued},line.label),
     notice && h("small", { role: "status", onClick: () => note("") }, notice),
   );
 }

@@ -1,12 +1,12 @@
-import { VoiceControls } from "./trial-voice.js";
+import { VoiceControls } from "./trial-voice.js?v=turn1";
 import {OpeningTitle} from "./trial-opening.js";
 import React, { useEffect, useState } from "react";
 
 const h = React.createElement;
 
-import {Stage,Wheel,Clock,Archive,VoteScreen,Chat} from "./trial-scenes.js?v=ammo1";
+import {Stage,Wheel,Clock,Archive,VoteScreen,Chat} from "./trial-scenes.js?v=turn1";
 import {MasterMenu,SettingsButton,sections} from "./trial-preparation.js";
-function Expressions({ isMaster,selectedCard, expressions, labels, campaignId, sessionId, myExpression, changeExpression, sprites, setPanel, favoritesOnly }) {
+function Expressions({ selectedCard, expressions, labels, myExpression, changeExpression, sprites, favoritesOnly }) {
   const id=selectedCard?.id;
   const storageKey="trial-favorites-"+id;
   const [stars,star]=useState(()=>JSON.parse(localStorage.getItem(storageKey)||"[]"));
@@ -17,8 +17,7 @@ function Expressions({ isMaster,selectedCard, expressions, labels, campaignId, s
   const keys = expressions.filter(k => sprites?.[k] && (!favoritesOnly || !stars.length || stars.includes(k)));
   return h("div", { className: "hud-faces" },
     ...keys.map(k => h("div",{className:"face-slot",key:k}, h("button", { title:labels[k], "aria-pressed":myExpression === k, onClick:() => changeExpression(k) },
-      h("img", { src:sprites[k], alt:labels[k] })),h("button",{className:"star",title:"Favoritar "+labels[k],"aria-pressed":stars.includes(k),onClick:()=>toggle(k)},stars.includes(k)?"★":"☆"))),
-    isMaster && h("button", { className:"hud-add", title:"Configurar expressões", onClick:() => setPanel("profile") }, keys.length ? "+" : "Expressões"));
+      h("img", { src:sprites[k], alt:labels[k] })),h("button",{className:"star",title:"Favoritar "+labels[k],"aria-pressed":stars.includes(k),onClick:()=>toggle(k)},stars.includes(k)?"★":"☆"))));
 }
 
 export function TrialHUD(props) {
@@ -52,7 +51,7 @@ export function TrialHUD(props) {
   },[panel,session?.phase,props.court.duel,props.opening]);
   if(props.opening && !matchMedia("(prefers-reduced-motion: reduce)").matches)return h(OpeningTitle,{opening:props.opening,key:props.opening.start});
   return h(React.Fragment, null,
-    session?.phase==="debate" && !props.court.duel && selectedCard && h(VoiceControls,{key:selectedCard.id,publish:props.publishVoice,locked:!!panel}),
+    session?.phase==="debate" && !props.court.duel && selectedCard && h(VoiceControls,{key:selectedCard.id,line:props.line,publish:props.publishVoice,locked:!!panel}),
     !props.court.duel && session?.phase!=="preparacao" && panel!=="vote" && !archive && h(React.Fragment,null,
     h("div", { className:"hud-name","data-focus":person?.id },
       h("a", { href:backUrl }, "‹ Campanha  /  " + phase),

@@ -1,3 +1,23 @@
+function confirmCardRemoval(c){
+  const dialog=document.createElement("dialog");
+  dialog.className="card-removal";
+  dialog.setAttribute("aria-labelledby","remove-title");
+  dialog.setAttribute("aria-describedby","remove-info");
+  dialog.innerHTML='<form method="dialog"><header> ID CARD &nbsp; / &nbsp; EXCLUSÃO </header><h2 id="remove-title">Excluir esta ficha?</h2><strong></strong><p id="remove-info">A ficha será removida da sua conta e deixará de aparecer para quem tem acesso a ela. Esta ação não pode ser desfeita.</p><footer><button class="btn" autofocus>Cancelar</button><button class="btn" value="delete">Excluir ficha</button></footer></form>';
+  dialog.querySelector("strong").textContent=c.name||"Ficha sem nome";
+  document.body.append(dialog);
+  dialog.addEventListener("close",async()=>{
+    dialog.remove();
+    if(dialog.returnValue!=="delete"||!ownsCard(c))return;
+    try{
+      await flushCardChanges();
+      await AC.deleteCard(c.id);
+      S.chars=S.chars.filter(x=>x.id!==c.id);
+      location.hash="agentes";render();
+    }catch(err){alert(err.message)}
+  },{once:true});
+  dialog.showModal();
+}
 /* Ações (botões), eventos globais, versões e som. */
 const ACT={
 rolla:e=>{const c=S.chars[e.ci],a=c.attrs[e.i],v=+a.v||0,r=Array.from({length:Math.max(v,2)},()=>Math.ceil(Math.random()*20)),t=v>0?Math.max(...r):Math.min(...r),nm=a.f||a.n;toast(nm,c.name,r,0,t,(v>0?v:2)+"D20",v<=0?"MENOR":t===20?"20 NATURAL":"");lg(+e.ci,"dado","at:"+a.n,`rolou ${nm}: ${t}`,`rolou ${nm}`,t)},
@@ -46,12 +66,12 @@ newcamp:()=>{const n=prompt("Nome da campanha:");if(n){S.camps.push({id:uid(),na
 rmmember:e=>{const o=S.camps[e.i];if(!o||!isM()||o.ownerUid!==AC.uid||!e.uid||e.uid===o.ownerUid)return;
  if(!confirm("Remover "+(AC.profiles[e.uid]?.name||"este jogador")+" da campanha?"))return;
  o.members=o.members.filter(uid=>uid!==e.uid);save();render()},
-newcard:()=>{const c=NC(AC.name+" · Novo ID Card");c.uid=AC.uid;c.player=AC.name;c.sharedWith=[];S.chars.push(c);location.hash="agentes";save();render()},
+newcard:()=>{const c=NC(AC.name||"Sem nome");c.uid=AC.uid;c.player=AC.name;c.sharedWith=[];S.chars.push(c);location.hash="agentes";save();render()},
 sharecard:e=>{const c=S.chars[e.ci],target=$("#shareUid")?.value.trim();if(!ownsCard(c)||!target)return;if(target===AC.uid||c.sharedWith?.includes(target))return alert("Escolha um jogador válido que ainda não tenha acesso.");if(!confirm("Tem certeza que quer compartilhar a ficha com este jogador? Ele poderá ver o conteúdo completo da ficha."))return;c.sharedWith=c.sharedWith||[];c.sharedWith.push(target);$("#shareUid").value="";save();render()},
 unsharecard:e=>{const c=S.chars[e.ci];if(!ownsCard(c))return;const id=c.sharedWith?.[+e.j];if(id&&confirm("Revogar o acesso de "+id+" a esta ficha?")){c.sharedWith.splice(+e.j,1);save();render()}},
 unshareall:e=>{const c=S.chars[e.ci];if(!ownsCard(c)||!c.sharedWith?.length)return;if(confirm("Revogar o acesso de todos os jogadores a esta ficha?")){c.sharedWith=[];save();render()}},
 openshare:e=>{const c=S.chars[+e.ci];if(!c||!canView(c))return;mod={k:"share",ci:+e.ci};render()},
-delcard:e=>{const c=e.id?S.chars.find(x=>x.id===e.id):S.chars[e.ci];if(!ownsCard(c)||!confirm("Excluir esta ficha permanentemente?"))return;AC.deleteCard(c.id).then(()=>{S.chars=S.chars.filter(x=>x.id!==c.id);location.hash="agentes";render()}).catch(err=>alert(err.message))},
+delcard:e=>{const c=e.id?S.chars.find(x=>x.id===e.id):S.chars[e.ci];if(c&&ownsCard(c))confirmCardRemoval(c)},
 add:e=>{fresh=1;arr(e.ci,e.k).push(e.ci==="lib"?{id:uid()}:e.k==="rewards"?{id:uid(),hearts:1}:{});render()},del:e=>{(e.ci!==undefined?arr(e.ci,e.k):S[e.k]).splice(+e.i,1);render()},
 fav:e=>{const o=arr(e.ci,e.k)[e.i];o.fav=!o.fav;render()},
 addsk:e=>{if(!isM())return;S.chars[e.ci].skills.push({n:"Nova perícia",a:0,t:0,o:0});render()},

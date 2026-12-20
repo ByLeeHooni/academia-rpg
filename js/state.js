@@ -6,7 +6,19 @@ const card=id=>S.chars.find(x=>x.id===id)||S.pub[id];
 const allCards=()=>{const m=new Map();Object.values(S.pub).forEach(p=>m.set(p.id,p));S.chars.forEach(c=>m.set(c.id,c));return[...m.values()]};
 let lf="todos",SN={},pulse="",fresh=0,rolled=0,tabanim=0,aed=false,lk="",mod=null,lt="powers",ct="idc",fsh=false,rt="powers",snd=false,cnt=0,tm,q="";
 const isM=()=>!!(window.AC&&AC.gm&&!AC.asPlayer),hit=o=>!q||JSON.stringify(o).toLowerCase().includes(q.toLowerCase());
-const save=()=>{clearTimeout(tm);$("#sv").textContent="salvando…";tm=setTimeout(async()=>{try{diffLog()}catch(e){}try{await (window.AC?AC.persist():0);$("#sv").textContent="salvo ✓"}catch(e){console.error(e);$("#sv").textContent="⚠ erro ao salvar"}},400)};
+let saving=Promise.resolve();
+function flushCardChanges(){
+  if(tm==null)return saving;
+  clearTimeout(tm);tm=null;
+  try{diffLog()}catch(e){}
+  saving=saving.catch(()=>{}).then(()=>window.AC?AC.persist():undefined);
+  const current=saving;
+  current.then(()=>{
+    if(current===saving&&tm==null)$("#sv").textContent="salvo ✓";
+  },e=>{console.error(e);$("#sv").textContent="⚠ erro ao salvar"});
+  return current;
+}
+const save=()=>{clearTimeout(tm);$("#sv").textContent="salvando…";tm=setTimeout(flushCardChanges,400)};
 
 const cur=()=>{const id=location.hash.slice(7);const i=S.chars.findIndex(c=>c.id===id);return i}
 const arr=(ci,k)=>ci==="lib"?S.lib[k]:(S.chars[ci][k]=S.chars[ci][k]||[]);

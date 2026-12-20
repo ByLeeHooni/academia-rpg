@@ -113,10 +113,10 @@ export function Stage({panel,duelView,court,session,seats,portrait,isMaster,uid,
     actor&&h("small",null,actor.name+"  ›  "+(target?.name||"")));
 }
 
-export function Wheel({session,court,setPanel,person,propose,busy}){
+export function Wheel({session,interrupt,court,setPanel,person,propose,busy}){
   const [index,pick]=useState(0);
   const debate=session?.phase==="debate";
-  const items=debate?[["Debate",()=>setPanel("chat")],["Pedir votação",propose],["Concordar",()=>court.react("agree",person?.id),3],["Interromper",()=>court.react("duel",person?.id),6]]:
+  const items=debate?[["Debate",()=>setPanel("chat")],["Pedir votação",propose],["Concordar",()=>court.react("agree",person?.id),3],["Desafiar",()=>court.react("duel",person?.id),6],["Interromper",interrupt]]:
     [[session?.phase==="encerrado"?"Resultado":"Votar",()=>setPanel("vote")],["Munições",()=>setPanel("clues")],["Talentos",()=>setPanel("talents")]];
   const shift=d=>pick(n=>n+d);
   const lastScroll=useRef(-Infinity);

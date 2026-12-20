@@ -1,3 +1,4 @@
+import { CourtLights, finishMaterial } from "./trial-lighting.js";
 import {speakerFor} from "./trial-voice.js";
 import {serverTimestamp} from "./transport.js";
 import {toOptimizedSprite} from "./sprite-image.js";
@@ -37,14 +38,6 @@ const avatarSprite = (person, color) => person.avatar || "data:image/svg+xml;cha
   '<path fill="#514651" d="M92 114L120 143 148 114 161 124 120 206 79 124Z"/><path fill="' + color + '" d="M112 143H128L123 151 128 183 120 199 112 183 117 151Z"/></svg>');
 
 
-function AnimatedLights() {
-  const group = useRef(null);
-  useFrame(({ clock }) => { if (group.current) group.current.rotation.y = Math.sin(clock.elapsedTime * 0.16) * 0.5; });
-  return h("group", { ref: group },
-    h("pointLight", { color: "#ff3422", intensity: 34, distance: 14, position: [6, 6, 0], castShadow: false }),
-    h("pointLight", { color: "#ffac6b", intensity: 38, distance: 16, position: [-6, 5, 1], castShadow: false }),
-    h("spotLight", { color: "#ffffff", intensity: 65, distance: 24, angle: 0.58, penumbra: 0.7, position: [0, 12, 5], castShadow: true }));
-}
 const TRIAL_GROUNDS_ASSETS = "assets/trial-grounds/";
 const PLAYER_COUNT = 16;
 // Native OBJ coordinates: carpet at y=0, rail posts at 11.25° + n × 22.5°.
@@ -69,6 +62,7 @@ function TrialGroundsModel({ wireframe }) {
       mats.forEach(mat => {
         if (!mat) return;
         mat.side = THREE.DoubleSide;
+        finishMaterial(mat);
         // The exported curtain and sconce PNGs carry their own alpha.
         if (["Material__30", "Material__32"].includes(mat.name)) mat.alphaMap = null;
         if (["Material__30", "Material__31", "Material__32"].includes(mat.name)) {
@@ -171,14 +165,13 @@ function SpriteCharacter({ person, index, count, turnUid }) {
         h("small", { style: { color: person.trialProfile?.speaking ? "#fb647e" : tint } }, person.trialProfile?.speaking ? "● FALANDO" : (person.trialProfile?.ultimate || (isTurn ? "EM PAUTA" : "ESTUDANTE"))),
         person.player && person.player !== person.name && h("small", { className: "trial-player-name" }, person.player))));
 }
-function Room({ people, turnUid, wireframe, onReady }) {
+function Room({ focusIndex, duel, reducedMotion, people, turnUid, wireframe, onReady }) {
   useEffect(() => { onReady(true); }, [onReady]);
   return h(React.Fragment, null,
     h("color", { attach: "background", args: ["#070910"] }),
-    h("ambientLight", { intensity: 0.89, color: "#ffdcca" }),
-    h("hemisphereLight", { intensity: 0.6, color: "#ffe4d8", groundColor: "#301411" }),
-    h("directionalLight", { position: [-4, 10, 7], intensity: 1.25, color: "#ffe6c8", castShadow: true }),
-    h(AnimatedLights),
+    h(CourtLights, { wireframe, still: reducedMotion,
+      seats: (duel?.indices ?? [focusIndex]).filter(i => i >= 0 && i < people.length)
+        .map(i => playerPosition(i, Math.min(people.length, PLAYER_COUNT))) }),
     h(TrialGroundsModel, { wireframe }),
     ...people.slice(0, PLAYER_COUNT).map((person, i) => h(SpriteCharacter, { key: person.id || i, person, index: i, count: Math.min(people.length, PLAYER_COUNT), turnUid })));
 }
@@ -352,7 +345,7 @@ function Arena({ people, turnUid, wireframe, autoRotate, resetSignal, focusIndex
   return h(React.Fragment, null, !ready && h(TrialGroundsLoadingScreen), h(Canvas, { dpr, shadows: true, camera: { position: ringView, fov: 43, near: 0.005, far: 80 }, gl: { antialias: true, powerPreference: "high-performance", alpha: false }, frameloop: (focusIndex < 0 && reducedMotion && !autoRotate) ? "demand" : "always", onCreated: ({ gl }) => { gl.setClearColor("#070910", 1); } },
     h(React.Suspense, { fallback: null },
       duel ? h(DuelCamera,{duel,count:people.length}) : focusIndex >= 0 ? h(SpeakerCamera, { key: resetSignal, opening, index: focusIndex, count: Math.max(1,people.length) }) : h(CameraRig, { controlsRef, resetSignal }),
-      h(Room, { people, turnUid, wireframe, onReady: setReady }),
+      h(Room, { focusIndex, duel, reducedMotion, people, turnUid, wireframe, onReady: setReady }),
       focusIndex < 0 && h(OrbitControls, { ref: controlsRef, makeDefault: true, target: ringTarget, enablePan: false, minDistance: 0, maxDistance: Infinity, minPolarAngle: 0.25, maxPolarAngle: 1.48, dampingFactor: 0.08, enableDamping: true, autoRotate: !!autoRotate && !reducedMotion, autoRotateSpeed: 0.55 }),
       !duel && h(EffectComposer, { multisampling: 0 }, h(Bloom, { intensity: 0.31, luminanceThreshold: 0.79, luminanceSmoothing: 0.28, mipmapBlur: true })))));
 }

@@ -1,7 +1,7 @@
-import {profileRef} from "./profile.js?v=3";
+import {profileRef} from "./profile.js?v=session2";
 import {writeBatch,getDocsFromServer} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
 /* Firestore: cartões e campanhas isolados por documento e protegidos por UID. */
-import { db, doc, collection, query, where, orderBy, limit, getDoc, getDocs, setDoc, updateDoc, deleteDoc, onSnapshot, arrayUnion } from "./firebase.js?v=20261130-2";
+import { db, doc, collection, query, where, orderBy, limit, getDoc, getDocs, setDoc, updateDoc, deleteDoc, onSnapshot, arrayUnion } from "./firebase.js?v=session2";
 import { toDoc, fromDoc, pubPlayer, cardFromPub } from "./mapper.js?v=20261130-2";
 
 const cj = v => JSON.stringify(v, (k, x) => x && typeof x === "object" && !Array.isArray(x) ? Object.fromEntries(Object.keys(x).sort().map(y => [y, x[y]])) : x);

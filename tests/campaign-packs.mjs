@@ -7,7 +7,7 @@ const value=x=>Array.isArray(x)?{arrayValue:{values:x.map(value)}}:typeof x==="o
 const fields=x=>Object.fromEntries(Object.entries(x).map(([k,v])=>[k,value(v)]));
 async function check(uid,path,data,expected=200){
   const jwt=encode({alg:"none"})+"."+encode({sub:uid,user_id:uid,iat:Math.floor(Date.now()/1000),aud:"demo-shattered",firebase:{sign_in_provider:"custom"}})+".";
-  const res=await fetch(base+path,{method:data?"PATCH":"GET",headers:{authorization:"Bearer "+(uid==="admin"?"owner":jwt),"content-type":"application/json"},body:data?JSON.stringify({fields:fields(data)}):undefined});
+  const res=await fetch(base+path,{method:data==="DELETE"?"DELETE":data?"PATCH":"GET",headers:{authorization:"Bearer "+(uid==="admin"?"owner":jwt),"content-type":"application/json"},body:data&&data!=="DELETE"?JSON.stringify({fields:fields(data)}):undefined});
   assert.equal(res.status,expected,uid+" "+path+" "+await res.text());
 }
 const card={ownerUid:"player",ownerName:"Alice",sharedWith:["viewer"],character:{name:"Alice",ultimate:{name:"Arte"},camp:"school",avatar:""},skills:[],inventory:[],extra:{rit:[],powers:[],bonds:[],rewards:[]}};
@@ -37,4 +37,10 @@ await check("player",cast,{pack:"test"},403);
 await check("other",cast,{pack:"test"},403);
 await check("master",cast,{pack:"missing"},403);
 await check("player","campaigns/school/tribunals/room/presence/hero",{uid:"player",characterId:"hero",name:"Bia",ultimate:"Arte",expression:"confused",speaking:false,updatedAt:1,color:"#aaaaaa"});
+await check("player","spritePacks/test","DELETE",403);
+await check("master","spritePacks/test",{...pack,name:"Novo nome",version:2});
+await check("player","spritePacks/test/frames/confused");
+await check("master","spritePacks/test/frames/confused","DELETE");
+await check("master","spritePacks/test","DELETE");
+await check("master","spritePacks/test/frames/idle",{dataUrl:"data:image/webp;base64,YWJj"},403);
 console.log("Campaign permissions, sprite packs and presence OK");

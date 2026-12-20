@@ -36,11 +36,16 @@ function renderKeep() {
   render();
   if (p) { const n = document.querySelector(`[data-p="${p}"]`); if (n) { n.focus(); try { n.setSelectionRange(s, e); } catch (_) {} } } else if (id && v !== null) { const n=document.getElementById(id); if(n){n.value=v;n.focus();try{n.setSelectionRange(s,e)}catch(_){}} }
 }
+function rememberLogin(){
+  try{return !document.cookie.split(";").some(item=>item.trim()==="dsr_remember=0")}
+  catch{return true}
+}
 function gateHtml() {
   const s = AC.status, box = t => `<div class="gate"><div class="card pad">${t}</div></div>`;
   if (s === "loading") return box(`<h2>Carregando…</h2><p class="mu">Conectando ao Firebase.</p>`);
+  if (s === "sync-error") return box(`<h2>Não foi possível carregar os dados</h2><p class="err">${esc(AC.err)}</p><button class="btn" data-retry>Tentar novamente</button> <button data-signout>Sair</button>`);
   if (s === "setup") return box(`<h2>Configure o Firebase</h2><p>Abra <code>js/firebase/config.js</code>, cole as chaves do seu projeto e publique de novo. O passo a passo está em <code>docs/FIREBASE.md</code>.</p>`);
-  return box(`<h2>Entrar</h2><p class="mu">Use sua conta Google para acessar suas fichas.</p><button class="btn" data-a="login">Entrar com Google</button>${AC.err ? `<p class="err">${esc(AC.err)}</p>` : ""}`);
+  return box(`<h2>Entrar</h2><p class="mu">Use sua conta Google para acessar suas fichas.</p><label class="remember-login"><input id="remember-login" type="checkbox" ${rememberLogin()?"checked":""}> Manter conectado neste dispositivo</label><button class="btn" data-a="login">Entrar com Google</button>${AC.err ? `<p class="err">${esc(AC.err)}</p>` : ""}`);
 }
 $("#out").onclick = () => AC.logout();
 $("#asp").onclick = () => { AC.asPlayer = !AC.asPlayer; AC.setHeader(); renderKeep(); };

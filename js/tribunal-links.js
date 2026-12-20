@@ -6,7 +6,7 @@
       const url="./tribunal.html?campaign="+encodeURIComponent(campaignId)+"&session="+encodeURIComponent(room.id)+(cardId?"&card="+encodeURIComponent(cardId):"");
       const title=esc(room.title);
       return `<div class="room-row" data-room="${esc(room.id)}" data-camp="${esc(campaignId)}">
-        <a class="tribunal-session-row tribunal-page-link" ${room.deleting?"":'href="'+url+'" target="_blank" rel="noopener"'}><b>${title}</b><span>${room.deleting?"Exclusão pendente":esc(TRIBUNAL_PHASE_LABEL[room.phase]||room.phase)+" ↗"}</span></a>
+        <a class="tribunal-session-row tribunal-page-link" ${room.deleting?"":'href="'+url+'" target="'+(rememberLogin()?"_blank":"_self")+'" rel="noopener"'}><b>${title}</b><span>${room.deleting?"Exclusão pendente":esc(TRIBUNAL_PHASE_LABEL[room.phase]||room.phase)+" ↗"}</span></a>
         ${manage?`<div>${room.deleting?"":'<button data-room-action="rename">Renomear</button>'}<button class="room-danger" data-room-action="delete">${room.deleting?"Concluir exclusão":"Excluir"}</button></div>`:""}
       </div>`;
     }).join("")||'<p class="tribunal-empty">Nenhum tribunal criado nesta campanha.</p>';

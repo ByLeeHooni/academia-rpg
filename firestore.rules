@@ -168,7 +168,8 @@ service cloud.firestore {
       return url is string && url.size() <= limitBytes && url.matches('^data:image/webp;base64,[A-Za-z0-9+/]+=*$');
     }
     match /spritePacks/{pack} {
-      allow read: if isGM();
+      allow get: if signedIn();
+      allow list, delete: if isGM();
       allow create, update: if isGM() && request.resource.data.keys().hasOnly(['name','thumbnail','slots','version'])
         && request.resource.data.name is string && request.resource.data.name.size() > 0 && request.resource.data.name.size() <= 60
         && request.resource.data.slots is list && request.resource.data.slots.size() <= 8
@@ -177,7 +178,8 @@ service cloud.firestore {
       match /frames/{pose} {
         allow get: if signedIn();
         allow list, delete: if isGM();
-        allow create, update: if isGM() && pose in ['idle','talking','despair','happy','confused','angry','thinking','shock']
+        allow create, update: if isGM() && existsAfter(/databases/$(database)/documents/spritePacks/$(pack))
+          && pose in ['idle','talking','despair','happy','confused','angry','thinking','shock']
           && request.resource.data.keys().hasOnly(['dataUrl']) && spriteImage(request.resource.data.dataUrl,680000);
       }
     }

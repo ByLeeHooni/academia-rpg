@@ -1,9 +1,9 @@
-import "./packs.js?v=1";
-import {dialog,loginProfile,editProfile,showProfile} from "./profile.js?v=3";
+import "./packs.js?v=session2";
+import {dialog,loginProfile,editProfile,showProfile} from "./profile.js?v=session2";
 /* Ponto de entrada: liga login → banco de dados → app (que está em js/*.js, scripts clássicos). */
-import { configured } from "./firebase.js?v=20261130-2";
-import { watchAuth, loginGoogle, logout, isGM } from "./auth.js?v=20261130-2";
-import { ensureUser, startSync, stopSync, persist, deleteCard, deleteCampaign, createCampaignInvite, disableCampaignInvite, joinCampaign, createTribunal, renameTribunal, deleteTribunal, openTribunal, setTribunalPhase, sendTribunalMessage, castTribunalVote } from "./database.js?v=packs1";
+import { configured } from "./firebase.js?v=session2";
+import { watchAuth, loginGoogle, logout, isGM } from "./auth.js?v=session2";
+import { ensureUser, startSync, stopSync, persist, deleteCard, deleteCampaign, createCampaignInvite, disableCampaignInvite, joinCampaign, createTribunal, renameTribunal, deleteTribunal, openTribunal, setTribunalPhase, sendTribunalMessage, castTribunalVote } from "./database.js?v=session2";
 
 const AC = window.AC;
 AC.booted = true;
@@ -14,8 +14,8 @@ const msg = e => ({
   "permission-denied": "Sem permissão no Firestore: confira se as regras (firestore.rules) foram publicadas."
 }[e.code] || e.message || String(e));
 
-AC.login = async () => { try { AC.err = ""; await loginGoogle(); } catch (e) { AC.error(msg(e)); } };
-AC.logout = async () => { stopSync(); try { await logout(); } catch (e) { AC.error(msg(e)); } };
+AC.login = async () => { try { AC.err = ""; await loginGoogle(document.getElementById("remember-login")?.checked??true); } catch (e) { AC.error(msg(e)); } };
+AC.logout = async () => { try { await logout(); } catch (e) { AC.error(msg(e)); } };
 AC.persist = persist;
 AC.createTribunal = createTribunal;
 AC.renameTribunal=renameTribunal;
@@ -34,7 +34,7 @@ AC.deleteCard = deleteCard;
 AC.deleteCampaign = deleteCampaign;
 AC.createCampaignInvite = createCampaignInvite;
 AC.disableCampaignInvite = disableCampaignInvite;
-document.addEventListener("click", e => { if (e.target.closest('[data-a="login"]')) AC.login(); });
+document.addEventListener("click", e => { if (e.target.closest('[data-a="login"]')) AC.login(); if(e.target.closest("[data-retry]"))location.reload();if(e.target.closest("[data-signout]"))AC.logout(); });
 
 let joiningToken = "";
 async function openCampaignInvite() {
@@ -77,6 +77,6 @@ else watchAuth(async user => {
     }
     await openCampaignInvite();
     if (gm) persist().catch(() => {}); /* grava a Biblioteca inicial na primeira vez */
-  } catch (e) { console.error(e); AC.status = "out"; AC.error(msg(e)); }
+  } catch (e) { console.error(e); AC.status = "sync-error"; AC.error(msg(e)); }
 });
 

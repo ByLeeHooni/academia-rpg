@@ -105,3 +105,11 @@ header .logo small{display:block;margin:3px 0 0;font:700 10px/1 monospace;letter
 .pack-form button.btn{background:#eee;color:#111}
 .pack-form button.btn:hover{background:white}
 @media(max-width:580px){.pack-slots{grid-template-columns:repeat(2,minmax(0,1fr))}.pack-form{padding:12px}}
+
+.pack-actions{display:flex;flex-wrap:wrap;gap:6px;margin-top:auto;padding-top:10px}
+.pack-actions button,.ag .pack-actions .btn{font-size:12px;padding:6px 8px;margin:0}
+.pack-actions button.red,.pack-form button.red{color:#ffabab;border-color:#713c3c}
+.pack-actions button.red:hover,.pack-form button.red:hover{background:#702525;color:white}
+.pack-form p{margin:0;overflow-wrap:anywhere}
+.gate .remember-login{display:flex;align-items:center;justify-content:center;gap:8px;margin:16px 0;font-size:13px;color:#ddd;cursor:pointer}
+.gate .remember-login input{width:15px;height:15px;margin:0;accent-color:white;cursor:pointer}

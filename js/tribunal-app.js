@@ -7,11 +7,11 @@ import * as THREE from "three";
 import { MTLLoader } from "three/addons/loaders/MTLLoader.js";
 import { OBJLoader } from "three/addons/loaders/OBJLoader.js";
 import { Bloom, EffectComposer } from "@react-three/postprocessing";
-import { configured, db, doc, collection, query, where, getDoc, getDocs, setDoc, updateDoc, deleteDoc, onSnapshot, arrayUnion } from "./firebase/firebase.js?v=20261130-2";
-import { watchAuth, isGM } from "./firebase/auth.js?v=20261130-2";
+import { configured, db, doc, collection, query, where, getDoc, getDocs, setDoc, updateDoc, deleteDoc, onSnapshot, arrayUnion } from "./firebase/firebase.js?v=session2";
+import { watchAuth, isGM } from "./firebase/auth.js?v=session2";
 
 import { TrialHUD } from "./trial-hud.js?v=22";
-import { useCourt } from "./trial-live.js?v=21";
+import { useCourt } from "./trial-live.js?v=session2";
 const h = React.createElement;
 const params = new URLSearchParams(location.search);
 const campaignId = params.get("campaign") || "";
@@ -289,8 +289,20 @@ function App() {
       const [sessionSnap, cards, ownCards] = result;
       if (!sessionSnap.exists() || sessionSnap.data().deleting) throw new Error("Esta sala do Tribunal não existe mais.");
       setSession({ id: sessionSnap.id, ...sessionSnap.data() }); setPeople(cards); setMyCards(ownCards);
+      const packListeners=new Map();
+      unsubs.push(()=>packListeners.forEach(off=>off()));
       unsubs.push(onSnapshot(collection(campaignRef,"cast"),rows=>{
-        setCast(Object.fromEntries(rows.docs.map(row=>[row.id,row.data().pack])));
+        const assigned=new Map(rows.docs.map(row=>[row.id,row.data().pack]));
+        const valid=new Set();
+        const refresh=()=>setCast(Object.fromEntries([...assigned].filter(([,id])=>valid.has(id))));
+        packListeners.forEach(off=>off());packListeners.clear();
+        refresh();
+        for(const id of new Set(assigned.values())){
+          packListeners.set(id,onSnapshot(doc(db,"spritePacks",id),snap=>{
+            if(snap.exists())valid.add(id);else valid.delete(id);
+            refresh();
+          },err=>setError(err.message)));
+        }
       },err=>setError(err.message)));
       const requested=params.get("card");
       if(ownCards.some(card=>card.id===requested))setSelectedCardId(requested);

@@ -1,5 +1,5 @@
 import {useEffect,useState} from "react";
-import {db,doc,collection,onSnapshot,setDoc} from "./firebase/firebase.js?v=20261130-2";
+import {db,doc,collection,onSnapshot,setDoc} from "./firebase/firebase.js?v=session2";
 import {runTransaction,serverTimestamp,writeBatch} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
 
 export function balance(value,kind){

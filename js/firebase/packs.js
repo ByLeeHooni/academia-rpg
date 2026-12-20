@@ -1,12 +1,12 @@
-import {db,collection,doc,getDocs,onSnapshot,setDoc,deleteDoc} from "./firebase.js?v=20261130-2";
+import {db,collection,doc,getDocs,onSnapshot,setDoc,deleteDoc} from "./firebase.js?v=session2";
 import {runTransaction} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
-import {dialog} from "./profile.js?v=3";
+import {dialog} from "./profile.js?v=session2";
 import {toOptimizedSprite} from "../sprite-image.js";
 
 const poses={idle:"Parado",talking:"Falando",despair:"Desespero",happy:"Feliz",confused:"Confuso",angry:"Bravo",thinking:"Pensando",shock:"Surpreso"};
 const library=()=>collection(db,"spritePacks");
 const packs=new Map(), casts=new Map();
-let stop, editor;
+let stop, editor, ready=false;
 const AC=window.AC;
 const fail=e=>AC.error("Falha nos pacotes de sprites. "+e.message);
 AC.watchPacks=gm=>{
@@ -14,11 +14,12 @@ AC.watchPacks=gm=>{
   stop=onSnapshot(library(),snap=>{
     packs.clear();
     for(const row of snap.docs)packs.set(row.id,row.data());
+    ready=true;clearMissingPacks();
     AC.render();
   },fail);
 };
 AC.stopPacks=()=>{
-  stop?.();stop=null;editor?.close();packs.clear();
+  ready=false;stop?.();stop=null;editor?.close();packs.clear();
   casts.forEach(c=>c.off());casts.clear();
 };
 AC.syncCast=()=>{
@@ -29,6 +30,7 @@ AC.syncCast=()=>{
     casts.set(id,entry);
     entry.off=onSnapshot(collection(db,"campaigns",id,"cast"),rows=>{
       entry.cards=new Map(rows.docs.map(row=>[row.id,row.data().pack]));
+      if(ready)clearMissingPacks();
       AC.render();
     },fail);
   }
@@ -57,7 +59,9 @@ AC.packGallery=query=>{
   <div class="grid">${rows.map(([id,p])=>`<article class="card ag pack-card">
     <div class="pic">${p.thumbnail?`<img src="${esc(p.thumbnail)}" alt="">`:esc(p.name[0])}</div>
     <div class="i"><b>${esc(p.name)}</b><small>${p.slots.length} de 8 expressões</small>
-    <button class="btn" data-pack="${esc(id)}">Editar pacote</button></div>
+    <div class="pack-actions"><button class="btn" data-pack="${esc(id)}">Editar</button>
+    <button data-rename-pack="${esc(id)}">Renomear</button>
+    <button class="red" data-delete-pack="${esc(id)}">Excluir</button></div></div>
   </article>`).join("")}</div>${rows.length?"":`<p class="campaign-empty">${packs.size?"Nenhum pacote encontrado.":"Crie um pacote para começar a importar as expressões."}</p>`}`;
 };
 document.addEventListener("click",e=>{
@@ -65,6 +69,8 @@ document.addEventListener("click",e=>{
   if(e.target.closest("[data-packs]"))lt="sprites";
   const b=e.target.closest("[data-pack]");
   if(b)openPack(b.dataset.pack).catch(fail);
+  const action=e.target.closest("[data-rename-pack],[data-delete-pack]")?.dataset;
+  if(action)managePack(action.renamePack||action.deletePack,!!action.deletePack);
 });
 
 async function openPack(id){
@@ -139,4 +145,62 @@ async function openPack(id){
       status.textContent="Não foi possível salvar. "+err.message;
     }
   };
+}
+
+function managePack(id,remove){
+  const pack=packs.get(id);
+  if(!pack)return;
+  const box=editor=dialog(`<form class="pack-form">
+    <h2>${remove?"Excluir":"Renomear"} pacote</h2>
+    ${remove?`<p>Excluir <strong>${esc(pack.name)}</strong> e todas as suas expressões? As fichas de todas as campanhas ficarão sem este pacote. As fichas serão mantidas.</p>
+      <small>Esta ação não pode ser desfeita.</small>`:
+      `<label>Nome do pacote<input name="title" required maxlength="60" value="${esc(pack.name)}"></label>`}
+    <output role="alert"></output>
+    <div class="row"><button type="button">Cancelar</button>
+      <button type="submit" class="${remove?"red":"btn"}">${remove?"Excluir pacote":"Salvar nome"}</button></div>
+  </form>`);
+  const form=box.querySelector("form"),cancel=form.querySelector("button"),field=form.elements.title;
+  cancel.onclick=()=>box.close();
+  field?.select();
+  form.onsubmit=async e=>{
+    e.preventDefault();
+    const name=field?.value.trim(),status=form.querySelector("output");
+    if(!remove&&!name){status.textContent="Informe o nome do pacote.";return}
+    if(cancel.disabled)return;
+    form.querySelectorAll("button").forEach(el=>el.disabled=true);
+    box.oncancel=event=>event.preventDefault();
+    try{
+      const ref=doc(library(),id);
+      await runTransaction(db,async tx=>{
+        const current=await tx.get(ref);
+        if(current.data()?.version!==pack.version)throw Error("Este pacote mudou. Reabra para ver a nova versão.");
+        if(remove){
+          for(const pose of Object.keys(poses))tx.delete(doc(ref,"frames",pose));
+          tx.delete(ref);
+        }else tx.update(ref,{name,version:pack.version+1});
+      });
+      box.close();
+    }catch(err){
+      status.textContent=err.message;
+      box.oncancel=null;
+      form.querySelectorAll("button").forEach(el=>el.disabled=false);
+    }
+  };
+}
+
+// Only the campaign owner can clear a stale assignment. Recheck both documents
+// in a transaction so a newer choice always survives a concurrent deletion.
+function clearMissingPacks(){
+  for(const [campaign,entry] of casts){
+    if(!entry.cards)continue;
+    for(const [card,pack] of entry.cards){
+      if(packs.has(pack))continue;
+      const ref=doc(db,"campaigns",campaign,"cast",card);
+      runTransaction(db,async tx=>{
+        const assignment=await tx.get(ref);
+        if(assignment.data()?.pack!==pack)return;
+        if(!(await tx.get(doc(library(),pack))).exists())tx.delete(ref);
+      }).catch(fail);
+    }
+  }
 }

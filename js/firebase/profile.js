@@ -1,6 +1,6 @@
-import {db,doc,getDoc,collection,query,where,getDocs} from "./firebase.js?v=20261130-2";
+import {db,doc,getDoc,collection,query,where,getDocs} from "./firebase.js?v=session2";
 import {runTransaction,serverTimestamp,getDocFromServer} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
-import {logout} from "./auth.js?v=20261130-2";
+import {logout} from "./auth.js?v=session2";
 
 export const profileRef = uid => doc(db,"profiles",uid);
 const handleRef = handle => doc(db,"handles",handle);

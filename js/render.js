@@ -52,8 +52,11 @@ function fx(pv){
  if(rolled){const l=document.querySelector("#app .log div");if(l)l.classList.add("flash");rolled=0}
  if(tabanim){document.querySelectorAll("#app .tabs ~ *").forEach(e=>e.style.animation="in .3s");tabanim=0}
  if(pulse){const h=document.querySelector(pulse);if(h)h.classList.add("pop");pulse=""}}
-function render0(){if(AC.status!=="in"){$("#nav").innerHTML="";$("#app").innerHTML=gateHtml();return}const h=location.hash.slice(1)||"agentes",pg=h.startsWith("ficha")?"ficha":h.startsWith("campanha-")?"campanha":h.startsWith("editar-")||h==="nova-campanha"?"form":h;if(/^(ameacas|biblioteca)$/.test(pg)&&!isM()){location.hash="agentes";return}const PG=["agentes","campanhas",...(isM()?["ameacas","biblioteca"]:[])];
- $("#nav").innerHTML=PG.map(k=>`<a href="#${k}" class="${k===pg||(pg==="ficha"&&k==="agentes")||(/^(campanha|form)$/.test(pg)&&k==="campanhas")?"on":""}">${{agentes:"ID Cards",ameacas:"Ameaças",biblioteca:"Biblioteca"}[k]||k[0].toUpperCase()+k.slice(1)}</a>`).join("");
- $("#app").innerHTML=(PG.includes(pg)?`<input id="q" placeholder="🔍 Buscar…" value="${esc(q)}" style="width:100%;margin-bottom:14px;padding:10px">`:"")+(P[pg]||P.agentes)()+(mod?modal():"");const mq=$("#mq");if(mq)mq.oninput=()=>{mod.q=mq.value;const p=mq.selectionStart;render();const n=$("#mq");n.focus();n.setSelectionRange(p,p)};
+function render0(){if(AC.status!=="in"){window.mountReverie({nav:[],pg:"gate",html:gateHtml()});return}const h=location.hash.slice(1)||"agentes",pg=h.startsWith("ficha")?"ficha":h.startsWith("campanha-")?"campanha":h.startsWith("editar-")||h==="nova-campanha"?"form":h;if(/^(ameacas|biblioteca)$/.test(pg)&&!isM()){location.hash="agentes";return}const PG=["agentes","campanhas",...(isM()?["ameacas","biblioteca"]:[])];
+ const page=pg==='ficha'||PG.includes(pg)||Object.hasOwn(P,pg)?pg:"agentes",ci=page==="ficha"?cur():-1;
+ window.mountReverie({nav:PG,pg:page,sheet:ci>=0?sheetOptions(ci):undefined,master:isM(),uid:AC.uid,search:q,visible:hit,
+  cards:S.chars.filter(personalCard),all:ci>=0?S.chars:allCards(),campaigns:S.camps,ci,editable:ci>=0&&can(S.chars[ci]),
+  html:Object.hasOwn(P,page)?P[page]():"",modal:mod?modal():""});
+ const mq=$("#mq");if(mq)mq.oninput=()=>{mod.q=mq.value;const p=mq.selectionStart;render();const n=$("#mq");n.focus();n.setSelectionRange(p,p)};
  const qi=$("#q");if(qi){qi.oninput=()=>{q=qi.value;const p=qi.selectionStart;render();const n=$("#q");n.focus();n.setSelectionRange(p,p)}}}
 

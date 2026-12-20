@@ -1,0 +1,15 @@
+**
+!package*.json
+!web/
+!js/
+!css/
+!assets/
+!scripts/
+!index.html
+!tribunal.html
+!tsconfig.json
+!server/
+server/target
+**/*.log
+**/*.ndjson
+**/.env*

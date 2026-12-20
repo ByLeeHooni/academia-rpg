@@ -1,0 +1,23 @@
+{
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "tsc --noEmit && node scripts/build.mjs",
+    "start": "cargo run --manifest-path server/Cargo.toml",
+    "test": "cargo test --manifest-path server/Cargo.toml",
+    "test:integration": "node tests/hybrid.cjs"
+  },
+  "dependencies": {
+    "react": "^19.2.0",
+    "react-dom": "^19.2.0"
+  },
+  "devDependencies": {
+    "@types/react": "^19",
+    "@types/react-dom": "^19",
+    "esbuild": "^0.27.2",
+    "pg": "^8.23.1",
+    "playwright-core": "^1.66.1",
+    "prettier": "^3.7",
+    "typescript": "^5.9.3"
+  }
+}

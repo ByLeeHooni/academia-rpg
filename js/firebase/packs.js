@@ -1,5 +1,5 @@
 import {db,collection,doc,getDocs,onSnapshot,setDoc,deleteDoc} from "./firebase.js?v=session2";
-import {runTransaction} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
+import {runTransaction} from "../transport.js";
 import {dialog} from "./profile.js?v=session2";
 import {toOptimizedSprite} from "../sprite-image.js";
 

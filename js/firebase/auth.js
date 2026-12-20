@@ -28,7 +28,7 @@ export async function loginGoogle(remember=true) {
 }
 export const logout = () => signOut(auth);
 
-/* o Mestre é quem tem o documento gms/{uid} (criado só pelo Console do Firebase) */
+/* O papel de Mestre vem do servidor, em gms/{uid}. */
 export async function isGM(uid) {
   try { return (await getDoc(doc(db, "gms", uid))).exists(); } catch (e) { return false; }
 }

@@ -1,62 +1,64 @@
-# 🎭 Danganronpa: Shattered Reverie
+# Danganronpa: Shattered Reverie
 
-Plataforma de **fichas e gestão de RPG de mesa** com estética inspirada em *Danganronpa* (preto e branco, com Monokumas ao fundo). Login com Google, fichas salvas no Firestore e atualização em tempo real, **sem servidor próprio**: só HTML, CSS, JavaScript e Firebase.
+Esta branch contém o servidor híbrido e a interface do RPG. O pacote estático anterior está na tag `backup/pre-hibrida-2872802`. O código da tag continua usando Firestore. Cada versão grava em seu próprio banco.
 
-> **Primeiro uso:** siga o guia **[docs/FIREBASE.md](docs/FIREBASE.md)** (criar o projeto, ativar Google + Firestore, colar as chaves em `js/firebase/config.js` e publicar `firestore.rules`). Enquanto as chaves não forem coladas, o site mostra "Configure o Firebase".
+## Componentes
 
-## Recursos
+| Área | Implementação |
+| --- | --- |
+| Navegação, listas, ficha, atributos, perícias e status | React e TypeScript em `web/interface.tsx` |
+| Abas, janelas, biblioteca, rolagens e comandos existentes | JavaScript em `js/`, integrado à interface React |
+| Tribunal independente | React Three Fiber, Drei, Three.js e o mapa em `assets/trial-grounds` |
+| API e permissões | Rust e Axum em `server/src` |
+| Persistência | PostgreSQL com documentos JSONB, revisões e transações |
+| Atualização ao vivo | WebSocket em `/api/live` e consultas autenticadas em `/api/read` |
+| Imagens das expressões | Bucket privado Cloudflare R2 ou pasta local fora de `dist` |
+| Login | Firebase Authentication. O servidor verifica o token e usa o UID existente. |
 
-| Área | O que faz |
-|---|---|
-| **Login** | Google (Firebase Authentication), sessão mantida entre visitas, UID único por pessoa |
-| **ID Card** | Uma ficha por jogador: foto, Ultimate, Status de Vida, hexágono de atributos (CRI, MAN, COM, PER, INT, PRE), barras animadas e perícias com rolagem de D20 |
-| **Salvamento** | Automático a cada alteração; ao abrir o site os dados carregam sozinhos |
-| **Tempo real** | Mudanças aparecem para os outros sem recarregar a página |
-| **Permissões** | Fichas privadas por padrão, compartilhadas pelo criador com UIDs específicos; campanhas aparecem só para o Mestre criador e convidados |
-| **Abas da ficha** | Confronto, Talentos, Evidências, Itens, Amizade, Argumentos, Tribunal e Perfil |
-| **Amizade** | Até 10 corações; habilidades no mesmo nível são opções A/B; o Mestre libera ou recusa; perder corações perde a habilidade |
-| **Efeitos automáticos** | Ultimate e habilidades de amizade aplicam ± status, ± atributos, perícias, itens e talentos da Biblioteca, e desfazem ao perder |
-| **Campanhas** | Capa, jogadores, combates, Escudo do Mestre (notas privadas) e **Log** agrupado com filtros (só Mestre) |
-| **Tribunal 3D** | Aplicação independente em `tribunal.html`: sala WebGL feita com React Three Fiber, palco circular, bancadas, painéis, luz dinâmica, piso refletivo, bloom e sprites billboard; debate e votação usam a mesma sala do Firestore |
+O cliente envia mutações para `/api/commit`. O servidor verifica os vínculos com as campanhas e a propriedade das fichas. Os comandos de debate validam o desconto de 3 ou 6 de Concentração na mesma transação da reação. O socket avisa quais tipos de dados mudaram. As consultas reaplicam as permissões antes de devolver o conteúdo. Uma reconexão atualiza as consultas ativas.
 
-## Estrutura
+## Execução
 
-```
-index.html            página única
-tribunal.html         aplicação separada do Tribunal 3D
-css/                  base.css · theme.css · components.css
-css/tribunal.css      tema próprio da aplicação Tribunal
-js/                   app (scripts clássicos, na ordem do index.html)
-  utils.js data.js state.js ui-ficha.js ui-campaign.js pages.js render.js actions.js background.js
-  bridge.js           ponte entre o app e o Firebase (window.AC)
-  main.js             inicialização
-  tribunal-links.js   links de abertura da sala em página separada
-  tribunal-app.js     aplicação React Three Fiber do Tribunal
-js/firebase/          módulos ES (Firebase)
-  config.js           ← chaves do seu projeto
-  firebase.js         inicialização (App, Auth, Firestore)
-  auth.js             login Google e verificação do Mestre
-  mapper.js           ficha ⇄ documentos do Firestore
-  database.js         usuário, tempo real e salvamento automático
-  app.js              liga tudo
-firestore.rules       regras de segurança
-firebase.json         configuração opcional (Hosting/regras)
-assets/monokuma.png   imagem do fundo
-docs/                 FIREBASE.md (guia) · ROADMAP.md
+Use Node.js 22 ou superior, Rust estável com Cargo e PostgreSQL. No Linux, instale também pkg-config e os cabeçalhos de desenvolvimento do OpenSSL. Execute na raiz do projeto.
+
+```sh
+npm ci
+npm run build
+cargo build --locked --manifest-path server/Cargo.toml
 ```
 
-O `tribunal.html` carrega versões fixadas de React, Three.js, React Three Fiber, Drei e postprocessing por um import map ESM; a página das fichas continua independente. O Tribunal precisa de conexão com a internet para carregar essas bibliotecas.
+Defina as variáveis de ambiente no processo do servidor. Ele não lê um arquivo .env automaticamente.
 
-## Como rodar
+| Variável | Uso |
+| --- | --- |
+| DATABASE_URL | Conexão PostgreSQL. Use TLS no banco remoto. |
+| FIREBASE_API_KEY | Chave Web do mesmo projeto que `js/firebase/config.js`. |
+| LOCAL_SPRITES | Diretório privado para testes locais. Em produção, deixe ausente para ativar R2. |
+| R2_ENDPOINT | Endpoint HTTPS S3 da conta Cloudflare. |
+| R2_BUCKET | Nome do bucket privado. |
+| R2_ACCESS_KEY_ID e R2_SECRET_ACCESS_KEY | Credenciais de objetos com leitura, gravação e remoção, restritas ao bucket. |
+| BIND | Endereço do servidor. O padrão local é `127.0.0.1:8787`. Quando PORT é informado sem BIND, usa todas as interfaces. |
 
-- **Publicado:** GitHub Pages (branch `main`) ou Firebase Hosting.
-- **Local:** `python3 -m http.server` e abra `http://localhost:8000` (módulos ES não funcionam por `file://`).
+```sh
+npm start
+```
 
-## Limitações
+Abra [localhost](http://localhost:8787). Fichas e Tribunal devem usar a mesma origem. Mantenha o domínio autorizado no Firebase Authentication. A interface depende de internet para o SDK de autenticação e os módulos 3D.
 
-- Regras do tipo "só o Mestre adiciona perícia" ou "só o Mestre libera a amizade" são da interface; as regras do Firestore garantem dono/Mestre, segredos, Ultimate e habilidades de amizade. Detalhes em [docs/FIREBASE.md](docs/FIREBASE.md#limites-e-cuidados).
-- Projeto de fãs, sem afiliação com os criadores de Danganronpa.
+## Importação e publicação
 
-## Licença
+1. Faça uma cópia do banco original antes da troca. Use `FIRESTORE_ACCESS_TOKEN` com permissão de leitura e execute `node scripts/export.mjs /pasta/privada/snapshot` com um caminho novo fora do projeto. Remova o token do ambiente após a exportação. O script fixa o instante de leitura, percorre as subcoleções e salva documentos e manifesto. Os dados são privados. A autenticação permanece no Firebase.
+2. Execute `node scripts/convert.mjs /pasta/privada/snapshot` para criar `postgres.ndjson`. A conversão preserva caminhos, listas, campos e horários com precisão de milissegundos.
+3. Com a conexão e o armazenamento de destino configurados, execute `cargo run --locked --manifest-path server/Cargo.toml -- import /pasta/privada/snapshot/postgres.ndjson`. Use uma base vazia e um bucket separado. O importador cria o esquema e recusa sobrescrever dados. O JSONB guarda as referências às expressões. O armazenamento privado guarda os WebP. O envio de objetos é externo à transação SQL, então uma falha de importação pode deixar objetos sem referência.
+4. Compare a quantidade de documentos e os dados restaurados. Valide login, convites, fichas, pacotes, Tribunal e votação com contas de teste. Antes da virada pública, suspenda temporariamente as gravações anteriores e repita a exportação em uma base nova para incluir as mudanças desde o teste. Não existe sincronização contínua entre os dois bancos.
+5. O Dockerfile inclui o build web e o binário de produção. Use um serviço com HTTPS, suporte a WebSocket, banco persistente e **uma réplica**. Os avisos de mudança são distribuídos no processo. O endpoint de integridade é `/api/health`. Sirva apenas a saída de `dist/` pelo Axum. O GitHub Pages sozinho não executa o servidor.
+6. Para voltar antes de aceitar novas gravações, reative a versão da tag com seu Firestore. Se já houve gravações no PostgreSQL, preserve uma cópia e reconcilie essas alterações antes de retornar. O guia `docs/FIREBASE.md` e as regras antigas são referência da versão anterior.
 
-MIT. Veja [LICENSE](LICENSE).
+## Testes
+
+- `npm test` executa os testes Rust. O build web faz a verificação de tipos.
+- Para integração, crie um banco local separado chamado `reverie_qa` no servidor indicado por DATABASE_URL em 127.0.0.1. O teste usa um esquema novo, um endpoint S3 simulado e o emulador de autenticação. Compile os dois projetos em modo de desenvolvimento. Use Edge ou defina BROWSER_CHANNEL para outro canal instalado do Chromium.
+- Execute `firebase emulators:exec --only auth --project demo-shattered --config tests/auth.json "npm run test:integration"`. Esse teste abre dois navegadores e verifica isolamento, votação, duelos, edição em tempo real e sprites.
+- Nunca ative LOCAL_AUTH_EMULATOR em uma base com dados reais. Somente o binário de desenvolvimento aceita esse modo.
+
+Projeto de fãs, sem afiliação com os criadores de Danganronpa. [Licença MIT](LICENSE).

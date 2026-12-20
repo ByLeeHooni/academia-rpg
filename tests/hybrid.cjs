@@ -1,0 +1,334 @@
+// Requires an isolated PostgreSQL test database and local Firebase Auth emulator.
+const fs = require("node:fs"),
+  assert = require("node:assert/strict"),
+  { spawn } = require("node:child_process");
+const { Client } = require(process.env.PGMODULE || "pg"),
+  { chromium } = require(process.env.PW_MODULE || "playwright-core");
+const base = "http://127.0.0.1:18787/";
+const env = process.env;
+const url = new URL(env.DATABASE_URL);
+assert.equal(url.hostname, "127.0.0.1");
+url.pathname = "/reverie_qa";
+const schema = "test_" + Date.now();
+const client = new Client({ connectionString: url.href });
+const delay = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+let server, browser, objectStore;
+async function account() {
+  const r = await fetch(
+    "http://127.0.0.1:19099/identitytoolkit.googleapis.com/v1/accounts:signUp?key=demo-only",
+    {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: '{"returnSecureToken":true}',
+    },
+  );
+  const { idToken, localId } = await r.json();
+  assert(idToken && localId);
+  return { uid: localId, idToken };
+}
+async function api(user, path, data, status = 200) {
+  const r = await fetch(base + "api/" + path, {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+      Authorization: "Bearer " + user.idToken,
+    },
+    body: JSON.stringify(data),
+  });
+  const text = await r.text();
+  assert.equal(r.status, status, path + " " + text.slice(0, 120));
+  if (status === 200) return JSON.parse(text);
+}
+async function main() {
+  await client.connect();
+  await client.query("CREATE SCHEMA " + schema);
+  await client.query("SET search_path TO " + schema);
+  url.searchParams.set("options", "-csearch_path=" + schema);
+  const objects = new Map();
+  objectStore = require("node:http").createServer(async (req, res) => {
+    if (!req.headers.authorization?.startsWith("AWS4-HMAC-SHA256")) {
+      res.writeHead(403);
+      res.end();
+      return;
+    }
+    if (req.method === "PUT") {
+      const body = [];
+      for await (const chunk of req) body.push(chunk);
+      objects.set(req.url, Buffer.concat(body));
+      res.end();
+    } else if (req.method === "GET" && objects.has(req.url))
+      res.end(objects.get(req.url));
+    else {
+      res.writeHead(404);
+      res.end();
+    }
+  });
+  await new Promise((resolve) =>
+    objectStore.listen(19789, "127.0.0.1", resolve),
+  );
+  server = spawn("server/target/debug/reverie", [], {
+    stdio: "inherit",
+    env: {
+      ...env,
+      DATABASE_URL: url.href,
+      BIND: "127.0.0.1:18787",
+      LOCAL_AUTH_EMULATOR: "yes",
+      FIREBASE_API_KEY: "demo-only",
+      LOCAL_SPRITES: undefined,
+      R2_ENDPOINT: "http://127.0.0.1:19789",
+      R2_BUCKET: "test",
+      R2_ACCESS_KEY_ID: "local",
+      R2_SECRET_ACCESS_KEY: "test-only",
+    },
+  });
+  for (let i = 0; i < 50; i++) {
+    if ((await fetch(base + "api/health").catch(() => null))?.ok) break;
+    await delay(150);
+  }
+  const master = await account(),
+    player = await account(),
+    visitor = await account();
+  const room = "campaigns/school/tribunals/room";
+  const hero = {
+    ownerUid: player.uid,
+    ownerName: "Alice",
+    sharedWith: [],
+    character: {
+      camp: "school",
+      name: "Alice",
+      avatar: "",
+      ultimate: { name: "Arte" },
+      stamina: { value: 30, max: 30, name: "Concentração" },
+    },
+    inventory: [],
+    skills: [],
+    extra: { rit: [], powers: [], rewards: [], bonds: [] },
+  };
+  for (const [path, data] of Object.entries({
+    ["profiles/" + master.uid]: { name: "Mestre", handle: "mestre" },
+    ["gms/" + master.uid]: {},
+    ["profiles/" + player.uid]: { name: "Alice", handle: "alice" },
+    "campaigns/school": {
+      id: "school",
+      ownerUid: master.uid,
+      name: "Escola",
+      members: [player.uid],
+      tribunalEnabled: true,
+    },
+    [room]: {
+      campaignId: "school",
+      ownerUid: master.uid,
+      title: "Sala",
+      phase: "preparacao",
+      messages: [],
+      createdAt: 1,
+      updatedAt: 1,
+    },
+    "cards/hero": hero,
+    "pub/hero": {
+      ownerUid: player.uid,
+      camp: "school",
+      player: "Alice",
+      avatar: "",
+      name: "Alice",
+    },
+  }))
+    await client.query(
+      "INSERT INTO documents(path,parent,data) VALUES($1,$2,$3)",
+      [path, path.slice(0, path.lastIndexOf("/")), data],
+    );
+  await api(visitor, "read", { path: "cards/hero", list: false }, 403);
+  await api(
+    visitor,
+    "commit",
+    {
+      checks: {},
+      writes: [
+        { op: "update", path: "cards/hero", data: { "character.name": "X" } },
+      ],
+    },
+    403,
+  );
+  await api(
+    player,
+    "commit",
+    {
+      checks: { "cards/hero": 0 },
+      writes: [
+        { op: "update", path: "cards/hero", data: { "character.name": "X" } },
+      ],
+    },
+    409,
+  );
+  const mutate = (u, writes, status = 200) =>
+    api(u, "commit", { checks: {}, writes }, status);
+  const set = (path, data) => ({ path, data, op: "set" });
+  const update = (path, data) => ({ path, data, op: "update" });
+  const target = { ...hero, ownerUid: master.uid };
+  await mutate(master, [
+    set("cards/target", target),
+    update(room, { phase: "debate" }),
+    set(room + "/live/state", {
+      kind: "phase",
+      round: "start",
+      start: { $now: true },
+      duration: 90,
+    }),
+  ]);
+  const reaction = (kind, balance) => [
+    update("cards/hero", { "character.stamina.value": balance }),
+    {
+      op: "merge",
+      path: room + "/live/state",
+      data: { kind, actor: "hero", target: "target", at: { $now: true } },
+    },
+  ];
+  await mutate(player, reaction("agree", 29), 403);
+  await mutate(player, reaction("agree", 27));
+  await mutate(player, reaction("duel", 21));
+  await mutate(player, reaction("duel", 15), 403);
+  await mutate(master, [update(room, { phase: "votacao" })]);
+  const vote = room + "/votes/" + player.uid;
+  await mutate(player, [
+    set(vote, { uid: player.uid, suspectId: "hero", createdAt: 123 }),
+  ]);
+  await api(visitor, "read", { path: vote, list: false }, 403);
+  await mutate(master, [
+    update(room, { phase: "preparacao" }),
+    set(room + "/live/state", {
+      kind: "phase",
+      round: "new",
+      start: { $now: true },
+    }),
+  ]);
+  const handle = "handles/visitante";
+  await mutate(visitor, [
+    set(handle, { uid: visitor.uid }),
+    set("profiles/" + visitor.uid, {
+      handle: "visitante",
+      handleChangedAt: { $now: true },
+      name: "Visitante",
+      bio: "",
+    }),
+  ]);
+  await mutate(player, [set(handle, { uid: player.uid })], 403);
+  console.log(
+    "Permissions, conflicts, handles, voting, 3/6 stamina and immediate duel OK",
+  );
+  browser = await chromium.launch({
+    channel: env.BROWSER_CHANNEL || "msedge",
+    headless: true,
+    args: ["--enable-unsafe-swiftshader"],
+  });
+  const errors = [];
+  async function page(user) {
+    const p = await browser.newPage({ viewport: { width: 1050, height: 780 } });
+    p.setDefaultTimeout(12000);
+    p.on("pageerror", (e) => errors.push(e.message));
+    p.on("response", (r) => {
+      if (!r.ok() && r.url().includes("/api/"))
+        console.log("API", r.status(), r.request().postDataJSON()?.path);
+    });
+    await p.route(base + "js/firebase/firebase.js*", (route) =>
+      route.fulfill({
+        contentType: "text/javascript",
+        body: fs
+          .readFileSync("dist/js/firebase/firebase.js", "utf8")
+          .replace(
+            "app && getAuth(app)",
+            '{currentUser:{uid:"' +
+              user.uid +
+              '",getIdToken:async()=>"' +
+              user.idToken +
+              '"}}',
+          )
+          .replace(
+            "export { configured, onAuthStateChanged,",
+            "const watch=(_,fn)=>{fn(auth.currentUser);return ()=>{}};export { configured, watch as onAuthStateChanged,",
+          ),
+      }),
+    );
+    return p;
+  }
+  const p = await page(master),
+    second = await page(player);
+  try {
+    await second.goto(base + "#agentes");
+    await second.getByText("Acessar Ficha").click();
+    await second.waitForSelector("#vitals input");
+    await p.goto(base + "#biblioteca");
+    await p.locator('[data-k="sprites"]').first().click();
+    await p.getByText("+ Novo pacote").click();
+    await p.locator('[name="title"]').fill("Aventura");
+    await p
+      .locator(".pack-slots input")
+      .first()
+      .setInputFiles({
+        name: "image.png",
+        mimeType: "image/png",
+        buffer: await p.locator("header").screenshot(),
+      });
+    await p.waitForSelector(".pack-slots img:visible");
+    await p.getByText("Salvar pacote").click();
+    await p.waitForSelector("dialog", { state: "hidden" });
+    await p.goto(base + "#campanha-school");
+    await p.locator(".pack-pick:has([data-assign=hero]) .dd-b").click();
+    await p
+      .getByText("Aventura", { exact: true })
+      .filter({ visible: true })
+      .click();
+    await p.waitForTimeout(400);
+    await p.goto(base + "#ficha-hero");
+    await p.locator('.ficha-meta input[data-p$=".name"]').fill("Ana");
+    await second.waitForFunction(
+      () => document.querySelector('[data-p="chars.0.name"]')?.value === "Ana",
+    );
+    console.log("React, WebSocket, PostgreSQL and master edits OK");
+    await p.reload();
+    await p.waitForSelector(".pack-pick");
+    assert((await p.locator(".pack-pick").innerText()).includes("Aventura"));
+    await second.goto(
+      base + "tribunal.html?campaign=school&session=room&card=hero",
+    );
+    await second.waitForSelector(".trial-expression.has-sprite", {
+      state: "attached",
+    });
+    assert.equal(
+      await second.locator(".trial-card-select select").inputValue(),
+      "hero",
+    );
+    assert.equal(objects.size, 1);
+    console.log("Trial and S3-compatible sprite PUT/GET OK");
+    await p.goto(base + "#biblioteca");
+    await p.locator('[data-k="sprites"]').first().click();
+    await p.locator("[data-rename-pack]").first().click();
+    await p.locator("dialog input").fill("Renomeado");
+    await p.getByText("Salvar nome").click();
+    await p.waitForSelector("dialog", { state: "hidden" });
+    await p.locator("[data-delete-pack]").first().click();
+    await p.locator("dialog [type=submit]").click();
+    await second.waitForSelector(".trial-expression.has-sprite", {
+      state: "detached",
+    });
+    assert.deepEqual(errors, []);
+    console.log("Rename, delete and live updates OK");
+  } catch (e) {
+    console.error(
+      errors,
+      (await p.locator("body").innerText()).slice(-260),
+      (await second.locator("body").innerText()).slice(-260),
+    );
+    throw e;
+  }
+}
+main()
+  .catch((e) => {
+    console.error(e);
+    process.exitCode = 1;
+  })
+  .finally(async () => {
+    if (browser) await browser.close();
+    server?.kill();
+    objectStore?.close();
+    await client.end();
+  });

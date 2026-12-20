@@ -1,11 +1,4 @@
-/* ─────────────────────────────────────────────────────────────
-   COLE AQUI as chaves do seu projeto Firebase.
-   Onde encontrar: Console do Firebase → ⚙ Configurações do projeto →
-   "Seus apps" → app Web → "Configuração do SDK" (opção "Config").
-   Passo a passo completo: docs/FIREBASE.md
-   Estas chaves são públicas por natureza; a segurança vem das regras
-   do Firestore (firestore.rules).
-   ───────────────────────────────────────────────────────────── */
+/* Firebase é usado para autenticação. O servidor Rust controla o acesso aos dados. */
 export const firebaseConfig = {
   apiKey: "AIzaSyChGr2zH9N-Zt0LiOX8hu75uAc2cStaJjE",
   authDomain: "academia-rpg.firebaseapp.com",

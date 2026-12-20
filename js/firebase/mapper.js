@@ -1,9 +1,9 @@
-/* Converte entre a ficha usada pelo app e os documentos do Firestore (funções puras).
+/* Converte entre a ficha usada pelo app e os documentos JSON (funções puras).
    Estrutura em users/{uid}: profile · character · inventory · skills · extra
    e, só para o Mestre, users/{uid}/private/secrets. */
 export const VK = ["life", "stamina", "sanity"];
 export const AK = ["creativity", "manipulation", "composure", "perception", "intellect", "presence"];
-const clean = x => JSON.parse(JSON.stringify(x)); /* o Firestore não aceita undefined */
+const clean = x => JSON.parse(JSON.stringify(x)); /* JSON não aceita undefined */
 
 export function toDoc(c) {
   const { id, uid, ts, name, talent, talentDesc, talentId, avatar, camp, vit, attrs, inv, skills, sec, player, ...extra } = c;

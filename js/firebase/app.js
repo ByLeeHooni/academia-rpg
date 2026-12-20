@@ -11,7 +11,7 @@ AC.dialog=dialog;
 const msg = e => ({
   "auth/popup-closed-by-user": "Login cancelado.",
   "auth/unauthorized-domain": "Domínio não autorizado: adicione este site em Authentication → Settings → Authorized domains.",
-  "permission-denied": "Sem permissão no Firestore: confira se as regras (firestore.rules) foram publicadas."
+  "permission-denied": "Sua conta não tem permissão para acessar esses dados."
 }[e.code] || e.message || String(e));
 
 AC.login = async () => { try { AC.err = ""; await loginGoogle(document.getElementById("remember-login")?.checked??true); } catch (e) { AC.error(msg(e)); } };

@@ -2,7 +2,7 @@
 function acc(base,k,ci){const a=arr(ci,k),L=LISTS[k],pre=ci==="lib"?`lib.${k}.`:`chars.${ci}.${k}.`;
  return `<div class="row" style="margin-bottom:8px"><button class="btn" data-a="add" data-k="${k}" data-ci="${ci}">+ ${L.t}</button>${ci!=="lib"&&L.lib?`<button class="btn" data-a="open" data-k="${k}" data-ci="${ci}">Adicionar da Biblioteca</button>`:""}</div>`+a.map((o,i)=>hit(o)?`<details class="acc"><summary><span class="star ${o.fav?"on":""}" data-a="fav" data-k="${k}" data-ci="${ci}" data-i="${i}">★</span>${esc(o.name||"Sem nome")}${k==="atk"?`<button class="dice" data-a="rollatk" data-ci="${ci}" data-i="${i}">🎲</button>`:""}</summary><div class="b">`+
  L.f.map(([f,l,t])=>t==="fx"?fxEd(`${pre}${i}.${f}`,o[f]||[]):fld(`${pre}${i}.${f}`,l,o[f]??"",t)).join("")+`<button class="red" data-a="del" data-k="${k}" data-ci="${ci}" data-i="${i}">Remover</button></div></details>`:"").join("")}
-const pxy=i=>{const a=(-90+i*60)*Math.PI/180;return[150+108*Math.cos(a),150+108*Math.sin(a)]};const pos=i=>{const[x,y]=pxy(i);return `left:${x}px;top:${y}px`};
+
 const tot=(c,s)=>(+s.t||0)+(+s.o||0); /* total = treino + outros */
 function rtab(c,ci){const P=`chars.${ci}.`;
  if(rt==="tribunal")return tribunalPlayerRoom(c);

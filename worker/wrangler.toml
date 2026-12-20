@@ -1,0 +1,8 @@
+name = "reverie-storage"
+main = "storage.js"
+compatibility_date = "2025-11-01"
+workers_dev = true
+preview_urls = false
+[[r2_buckets]]
+binding = "SPRITES"
+bucket_name = "shattered-reverie-sprites"

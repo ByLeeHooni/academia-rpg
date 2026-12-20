@@ -6,6 +6,7 @@ use std::{env, path::PathBuf};
 
 pub enum Storage {
     Local(PathBuf),
+    Worker(reqwest::Client, String),
     Cloud(Box<Bucket>),
 }
 impl Storage {
@@ -20,6 +21,21 @@ impl Storage {
                 "Use uma pasta privada"
             );
             return Ok(Self::Local(root));
+        }
+        if let Ok(url) = env::var("STORAGE_WORKER") {
+            use reqwest::header::{AUTHORIZATION, HeaderMap, HeaderValue};
+            let token = env::var("STORAGE_TOKEN")?;
+            ensure!(url.starts_with("https://") && token.trim().len() >= 32);
+            let mut auth = HeaderValue::from_str(&format!("Bearer {}", token.trim()))?;
+            auth.set_sensitive(true);
+            let mut headers = HeaderMap::new();
+            headers.insert(AUTHORIZATION, auth);
+            let client = reqwest::Client::builder()
+                .redirect(reqwest::redirect::Policy::none())
+                .timeout(std::time::Duration::from_secs(15))
+                .default_headers(headers)
+                .build()?;
+            return Ok(Self::Worker(client, url.trim_end_matches('/').into()));
         }
         let region = Region::Custom {
             region: "auto".into(),
@@ -53,6 +69,16 @@ impl Storage {
         let key = format!("{}.webp", uuid::Uuid::new_v4());
         match self {
             Self::Local(dir) => tokio::fs::write(dir.join(&key), bytes).await?,
+            Self::Worker(client, url) => ensure!(
+                client
+                    .put(format!("{url}/{key}"))
+                    .body(bytes)
+                    .send()
+                    .await?
+                    .status()
+                    == 204,
+                "R2 PUT"
+            ),
             Self::Cloud(bucket) => ensure!(
                 (200..300).contains(
                     &bucket
@@ -69,6 +95,11 @@ impl Storage {
     pub async fn read(&self, key: &str) -> Result<String> {
         let bytes = match self {
             Self::Local(dir) => tokio::fs::read(dir.join(key)).await?,
+            Self::Worker(client, url) => {
+                let r = client.get(format!("{url}/{key}")).send().await?;
+                ensure!(r.status() == 200, "R2 GET");
+                r.bytes().await?.to_vec()
+            }
             Self::Cloud(bucket) => {
                 let r = bucket.get_object(key).await?;
                 ensure!(r.status_code() == 200, "R2 GET");
@@ -80,6 +111,10 @@ impl Storage {
     pub async fn remove(&self, key: &str) -> Result<()> {
         match self {
             Self::Local(dir) => tokio::fs::remove_file(dir.join(key)).await?,
+            Self::Worker(client, url) => ensure!(
+                client.delete(format!("{url}/{key}")).send().await?.status() == 204,
+                "R2 DELETE"
+            ),
             Self::Cloud(bucket) => ensure!(
                 (200..300).contains(&bucket.delete_object(key).await?.status_code()),
                 "R2 DELETE"

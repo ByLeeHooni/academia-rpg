@@ -1,3 +1,5 @@
+import {speakerFor} from "./trial-voice.js";
+import {serverTimestamp} from "./transport.js";
 import {toOptimizedSprite} from "./sprite-image.js";
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import { createRoot } from "react-dom/client";
@@ -10,7 +12,7 @@ import { Bloom, EffectComposer } from "@react-three/postprocessing";
 import { configured, db, doc, collection, query, where, getDoc, getDocs, setDoc, updateDoc, deleteDoc, onSnapshot, arrayUnion } from "./firebase/firebase.js?v=session2";
 import { watchAuth, isGM } from "./firebase/auth.js?v=session2";
 
-import { TrialHUD } from "./trial-hud.js?v=open1";
+import { TrialHUD } from "./trial-hud.js?v=voice1";
 import { useCourt } from "./trial-live.js?v=open1";
 import { useOpening, frameOpening, OPENING_MS } from "./trial-opening.js";
 const h = React.createElement;
@@ -115,6 +117,25 @@ function spriteBounds(image) {
   } catch {return full}
 }
 
+// A second, unlit copy of the alpha silhouette sits beyond the figure.
+// The local offset follows the view direction, including the sideways camera dolly.
+function ParallaxShade({texture,dimensions,center,yaw}) {
+  const plane=useRef(null);
+  const view=useMemo(()=>new THREE.Vector3(),[]);
+  const reduced=useMemo(()=>matchMedia("(prefers-reduced-motion: reduce)").matches,[]);
+  useFrame(({camera},dt)=>{
+    const mesh=plane.current;
+    if(!mesh)return;
+    camera.getWorldDirection(view);
+    const side=view.x*Math.cos(yaw)-view.z*Math.sin(yaw);
+    const offset=.029+(reduced?0:THREE.MathUtils.clamp(side*.089,-.067,.067));
+    mesh.position.x=THREE.MathUtils.damp(mesh.position.x,center[0]+offset,14,dt);
+  });
+  return h("mesh",{ref:plane,position:[center[0]+.029,center[1]-.019,-.085],scale:[1.055,1.055,1],renderOrder:-1,raycast:()=>null},
+    h("planeGeometry",{args:dimensions}),
+    h("meshBasicMaterial",{map:texture,color:"#090109",transparent:true,opacity:.76,depthWrite:false,alphaTest:.022,toneMapped:false,side:THREE.FrontSide}));
+}
+
 function SpriteCharacter({ person, index, count, turnUid }) {
   const color = palette[index % palette.length];
   const tint = person.trialProfile?.color || color;
@@ -137,6 +158,7 @@ function SpriteCharacter({ person, index, count, turnUid }) {
   const center = [bounds.x*dimensions[0], lift + height / 2 + bounds.y*dimensions[1], 0];
   const hoverEvents = { onPointerOver: () => setHover(true), onPointerOut: () => setHover(false) };
   return h("group", { position, rotation: [0, yaw, 0] },
+    h(ParallaxShade,{texture,dimensions,center,yaw}),
     h("mesh", { position: center, ...hoverEvents },
       h("planeGeometry", { args: dimensions }),
       h("meshBasicMaterial", { map: texture, transparent: true, alphaTest: 0.08, side: THREE.FrontSide, toneMapped: false })),
@@ -218,6 +240,7 @@ function SpeakerCamera({ index, count, opening }) {
   const { camera, size, gl } = useThree();
   const reduced = useMemo(() => window.matchMedia("(prefers-reduced-motion: reduce)").matches, []);
   const angle = useRef(null), entered = useRef(0), zoom = useRef(1);
+  const flight=useRef({target:null,speed:0,width:0,slide:0});
   const [x, , z] = playerPosition(index, count);
   const target = Math.atan2(x, z);
   React.useLayoutEffect(() => {
@@ -242,18 +265,37 @@ function SpeakerCamera({ index, count, opening }) {
         return;
       }
     }
-    const diff = target - angle.current;
-    const delta = Math.atan2(Math.sin(diff), Math.cos(diff));
-    if (Math.abs(delta) > .08) entered.current = clock.elapsedTime;
-    const age = clock.elapsedTime - entered.current;
-    const pull = reduced ? 0 : Math.exp(-2.7*age);
-    const wide = reduced || zoom.current!==1 ? 0 : THREE.MathUtils.smoothstep(-Math.cos(age*.42),.05,.96);
-    angle.current += delta * (1 - Math.exp(-7.6 * dt));
-    const yaw = angle.current;
-    const aim = .986 - wide*.154 - pull*.12;
-    camera.position.set(0, .947 + pull*.18, 0);
-    camera.lookAt(Math.sin(yaw)*1.41, aim, Math.cos(yaw)*1.41);
-    const fov = 2*Math.atan(Math.max(.222 + wide*.12 + pull*.102, .217*size.height/size.width)*zoom.current)*180/Math.PI;
+    // Interpolate on the shortest arc, retaining momentum across interruptions.
+    const track = flight.current;
+    if (track.target !== target) {
+      const delta = Math.atan2(Math.sin(target-angle.current),Math.cos(target-angle.current));
+      const span = Math.abs(delta);
+      track.from = angle.current;
+      track.arc = delta;
+      track.start = clock.elapsedTime;
+      track.duration = reduced || track.target===null || span<.001 ? 0 : .52 + .53*Math.sqrt(span/Math.PI);
+      track.velocity = Math.sign(delta)===Math.sign(track.speed)
+        ? Math.sign(delta)*Math.min(Math.abs(track.speed*track.duration),2*span) : 0;
+      track.target=target;
+      track.initialWidth=track.width;
+      track.initialSlide=track.slide;
+      entered.current=track.start+track.duration;
+    }
+    const t = track.duration ? Math.min(1,(clock.elapsedTime-track.start)/track.duration) : 1;
+    const ease=t*t*(3-2*t);
+    angle.current=track.from+track.arc*ease+track.velocity*t*(1-t)*(1-t);
+    track.speed=t<1?(6*track.arc*t*(1-t)+track.velocity*(1-4*t+3*t*t))/track.duration:0;
+    const age=Math.max(0,clock.elapsedTime-entered.current);
+    const wide=reduced||zoom.current!==1?0:THREE.MathUtils.smoothstep(-Math.cos(age*.42),.05,.96);
+    const sweep=Math.sin(Math.PI*t)**2;
+    const power=Math.min(1,Math.abs(track.arc)*1.15);
+    track.width=track.initialWidth*(1-ease)+sweep*(.48+.85*power)+wide;
+    track.slide=track.initialSlide*(1-ease)+Math.sign(track.arc)*sweep*(.068+.11*power)+wide*.045;
+    const yaw=angle.current, x=Math.sin(yaw), z=Math.cos(yaw);
+    const aim=.986-track.width*.147;
+    camera.position.set(-z*track.slide,.947+track.width*.066,x*track.slide);
+    camera.lookAt(x*1.41,aim,z*1.41);
+    const fov=2*Math.atan(Math.max(.222+track.width*.122,(.217+track.width*.038)*size.height/size.width)*zoom.current)*180/Math.PI;
     if (Math.abs(camera.fov - fov)>.001) { camera.fov=fov;camera.updateProjectionMatrix(); }
   }, -1);
   return null;
@@ -320,6 +362,9 @@ function App() {
   const [panel, setPanel] = useState("");
   const [closeUp, setCloseUp] = useState(true);
   const [watchId, setWatchId] = useState("");
+  const [voiceNow,tickVoice]=useState(Date.now);
+  const voiceQueue=useRef(Promise.resolve());
+
   useEffect(() => {
     const escape = e => { if (e.key === "Escape") setPanel(""); };
     window.addEventListener("keydown", escape);
@@ -329,6 +374,12 @@ function App() {
   const [people, setPeople] = useState([]), [votes, setVotes] = useState([]), [myVote, setMyVote] = useState(null);
   const [loading, setLoading] = useState(true), [error, setError] = useState(""), [message, setMessage] = useState(""), [busy, setBusy] = useState(false);
   const [presence, setPresence] = useState({}), [spritePack, setSpritePack] = useState({}), [profileDraft, setProfileDraft] = useState({}), [myCards, setMyCards] = useState([]), [selectedCardId, setSelectedCardId] = useState(""), [spriteBusy, setSpriteBusy] = useState(false), [spriteNote, setSpriteNote] = useState("");
+  useEffect(()=>{
+    if(!Object.values(presence).some(p=>p.speaking))return;
+    tickVoice(Date.now());
+    const timer=setInterval(()=>tickVoice(Date.now()),2000);
+    return ()=>clearInterval(timer);
+  },[presence]);
   const bottom = useRef(null);
   const feeds=useRef(new Map());
   useEffect(()=>()=>{feeds.current.forEach(off=>off());feeds.current.clear()},[user,!!session]);
@@ -491,7 +542,7 @@ function App() {
   };
   const persistPresence = async (changes = {}) => {
     if (!user || !selectedCard) return;
-    const value = { uid: user.uid, characterId: selectedCard.id, name: String(selectedCharacter.name || "").slice(0, 80), ultimate: String(selectedCharacter.ultimate?.name || "").slice(0, 128), color: displayProfile.color, expression: myExpression, speaking: !!myProfile.speaking, updatedAt: Date.now(), ...changes };
+    const value = { uid: user.uid, characterId: selectedCard.id, name: String(selectedCharacter.name || "").slice(0, 80), ultimate: String(selectedCharacter.ultimate?.name || "").slice(0, 128), color: displayProfile.color, expression: myExpression, ...(myProfile.characterId ? {} : {speaking:false}), updatedAt: Date.now(), ...changes };
     setPresence(old => ({ ...old, [selectedCard.id]: { ...(old[selectedCard.id] || {}), ...value } }));
     try { await setDoc(doc(db, "campaigns", campaignId, "tribunals", sessionId, "presence", selectedCard.id), value, { merge: true }); }
     catch (err) { setError(err.message || "Não foi possível atualizar seu personagem."); }
@@ -511,8 +562,18 @@ function App() {
     if (myProfile.characterId === selectedCardId && myProfile.name === displayProfile.name && myProfile.ultimate === displayProfile.ultimate) return;
     persistPresence();
   }, [user?.uid, selectedCardId, selectedCard, myProfile.characterId, myProfile.name, myProfile.ultimate]);
-  const changeExpression = async expression => { if (!EXPRESSIONS.includes(expression)) return; await persistPresence({ expression }); };
-  const setSpeaking = value => { if (user) persistPresence({ speaking: value }).catch(() => {}); };
+  const changeExpression = async expression => { if (!EXPRESSIONS.includes(expression)) return; await persistPresence(expression==="talking" && !myProfile.speaking ? {expression,speechAt:serverTimestamp()} : {expression}); };
+  const publishVoice = (speaking,heartbeat=false)=>{
+    if(!selectedCard || !user)return;
+    const id=selectedCard.id;
+    const ref=doc(db,"campaigns",campaignId,"tribunals",sessionId,"presence",id);
+    const patch={uid:user.uid,characterId:id,name:selectedCharacter.name||"",ultimate:selectedCharacter.ultimate?.name||"",speaking,updatedAt:Date.now()};
+    if(speaking){
+      patch.voicePulse=serverTimestamp();
+      if(!heartbeat)patch.speechAt=serverTimestamp();
+    } else patch.speechEndedAt=serverTimestamp();
+    voiceQueue.current=voiceQueue.current.then(()=>setDoc(ref,patch,{merge:true})).catch(()=>setError("Não foi possível sincronizar a fala."));
+  };
   const uploadSprites = async event => {
     const files = Array.from(event.target.files || []); event.target.value = "";
     const selected = files.map(file => ({ file, expression: expressionFromFile(file.name) })).filter(x => x.expression && fileLooksLikeImage(x.file));
@@ -543,7 +604,7 @@ function App() {
   const setCurrentSpeaker = async uid => {
     if (!isMaster || busy) return;
     setBusy(true); setError("");
-    try { await updateDoc(doc(db, "campaigns", campaignId, "tribunals", sessionId), { currentSpeakerId: uid, updatedAt: Date.now() }); }
+    try { await updateDoc(doc(db, "campaigns", campaignId, "tribunals", sessionId), { currentSpeakerId: uid, speakerSetAt:serverTimestamp(), updatedAt: Date.now() }); }
     catch (err) { setError(err.message || "Falha ao atualizar a fala em pauta."); } finally { setBusy(false); }
   };
   const castVote = async suspectId => {
@@ -569,7 +630,8 @@ function App() {
   const turn = session?.currentSpeakerId ?? session?.currentSpeakerUid;
   const hasSprite = p => !!(spritePack[p.id]?.idle || spritePack[p.id]?.[presence[p.id]?.expression]);
   const preferred = session.phase==="debate" ? seats[0] : seats.find(p => p.id === selectedCardId && hasSprite(p)) || seats.find(hasSprite);
-  const focus = [watchId, turn, seats.find(p => presence[p.id]?.speaking && Date.now()-presence[p.id].updatedAt<120000)?.id, last?.characterId, last?.uid, preferred?.id, selectedCardId]
+  const speaker=session.phase==="debate"?speakerFor(seats,presence,session,voiceNow):{};
+  const focus = [watchId, speaker.id, turn, last?.characterId, last?.uid, preferred?.id, selectedCardId]
     .filter(Boolean).map(id => {
       const exact = seats.findIndex(p => p.id === id);
       return exact >= 0 ? exact : seats.findIndex(p => p.ownerUid === id);
@@ -579,7 +641,7 @@ function App() {
       h("section", { className: "trial-arena" },
         h(SceneErrorBoundary, null,
           h(Arena, { opening, duel:duelView, people: (court.duel&&!duelView?[]:seats).map(p => { const ownerUid = p.ownerUid || p.id, trialProfile = presence[p.id]?.characterId === p.id ? presence[p.id] : {}; return { ...p, ownerUid, name: trialProfile.name || p.name || p.player || "Estudante", trialProfile, spritePack: spritePack[p.id] || {}, sprite: avatarSprite(p, trialProfile.color || colorFor(ownerUid)) }; }), turnUid, wireframe, autoRotate, resetSignal, focusIndex: court.duel?0:(opening||closeUp) && seats.length ? focus : -1 })),
-        h(TrialHUD, { opening, saveArt: async file=>{
+        h(TrialHUD, { publishVoice,activeVoice:speaker.active,opening, saveArt: async file=>{
             if(!isMaster)return;
             const preparationArt=file?await toOptimizedSprite(file,1920,1080):"";
             await updateDoc(doc(db,"campaigns",campaignId,"tribunals",sessionId),{preparationArt});
@@ -608,7 +670,6 @@ function App() {
           ),
           !myCards.length && h("p", { className: "trial-hint" }, "Esta conta ainda não tem uma ficha própria nesta campanha. Entre em uma ficha ou crie uma para aparecer como personagem no cenário."),
           h("p", { className: "trial-hint" }, cast?.[selectedCardId]?"Pacote de sprites definido pelo Mestre da campanha.":"Nomeie as imagens com a expressão correspondente, como parado.png ou feliz.png."),
-          h("button", { type: "button", disabled: !selectedCard, className: "trial-speaking-button" + (myProfile.speaking ? " speaking" : ""), onPointerDown: e => { e.currentTarget.setPointerCapture?.(e.pointerId); setSpeaking(true); }, onPointerUp: () => setSpeaking(false), onPointerCancel: () => setSpeaking(false), onPointerLeave: () => setSpeaking(false), onBlur: () => setSpeaking(false), onKeyDown: e => { if (e.key === " " || e.key === "Enter") { e.preventDefault(); setSpeaking(true); } }, onKeyUp: e => { if (e.key === " " || e.key === "Enter") setSpeaking(false); } }, myProfile.speaking ? "● FALANDO" : "Segure para indicar fala"),
           spriteNote && h("p", { className: "trial-hint trial-sprite-note" }, spriteNote),
           !cast?.[selectedCardId] && spritePack[selectedCardId]?.[myExpression] && h("button", { className: "trial-remove-sprite", type: "button", onClick: () => removeSprite(myExpression) }, "Remover sprite “" + EXPRESSION_LABELS[myExpression] + "”"),
         ),

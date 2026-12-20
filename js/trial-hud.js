@@ -1,3 +1,4 @@
+import { VoiceControls } from "./trial-voice.js";
 import {OpeningTitle} from "./trial-opening.js";
 import React, { useEffect, useState } from "react";
 
@@ -51,11 +52,12 @@ export function TrialHUD(props) {
   },[panel,session?.phase,props.court.duel,props.opening]);
   if(props.opening && !matchMedia("(prefers-reduced-motion: reduce)").matches)return h(OpeningTitle,{opening:props.opening,key:props.opening.start});
   return h(React.Fragment, null,
+    session?.phase==="debate" && !props.court.duel && selectedCard && h(VoiceControls,{key:selectedCard.id,publish:props.publishVoice,locked:!!panel}),
     !props.court.duel && session?.phase!=="preparacao" && panel!=="vote" && !archive && h(React.Fragment,null,
-    h("div", { className:"hud-name" },
+    h("div", { className:"hud-name","data-focus":person?.id },
       h("a", { href:backUrl }, "‹ Campanha  /  " + phase),
       h("strong", null, profile?.name || person?.name || person?.player || "Tribunal"),
-      h("small", null, [profile?.speaking && "● Falando", profile?.ultimate || person?.talent].filter(Boolean).join(" · ")),
+      h("small", null, [props.activeVoice && props.activeVoice===person?.id && "● Falando", profile?.ultimate || person?.talent].filter(Boolean).join(" · ")),
       h("div", { className:"hud-seats" }, ...seats.map((p,i) => h("button", { key:p.id, title:p.name || p.player, "aria-label":p.name || p.player || "Lugar " + (i+1), "aria-pressed":i === focus, onClick:() => choose(i) }))),
       watchId && button("Seguir fala", () => setWatchId(""))),
     h("div", { className:"hud-status" },

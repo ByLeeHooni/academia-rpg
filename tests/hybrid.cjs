@@ -386,6 +386,42 @@ async function main() {
         .waitFor();
     }
     console.log("Synchronized court opening and speaker focus OK");
+    const focused = async (page, id) =>
+      page.locator('.hud-name[data-focus="' + id + '"]').waitFor();
+    const hold = p.locator(".hold-voice");
+    await hold.hover();
+    await p.mouse.down();
+    await focused(second, "target");
+    await second.keyboard.down("Space");
+    await focused(p, "hero");
+    await second.keyboard.up("Space");
+    await focused(p, "target");
+    await p.mouse.up();
+    // Synthetic, silent input. The test never requests access to a real microphone.
+    await p.evaluate(() => {
+      navigator.mediaDevices.getUserMedia = async () => {
+        const ctx = new AudioContext(),
+          tone = ctx.createOscillator(),
+          dest = ctx.createMediaStreamDestination();
+        tone.connect(dest);
+        tone.start();
+        await ctx.resume();
+        window.testMic = ctx;
+        return dest.stream;
+      };
+    });
+    await p.locator(".mic-toggle").click();
+    await p.locator(".court-voice[data-speaking=true]").waitFor();
+    await focused(second, "target");
+    await p.locator(".mic-toggle").click();
+    await p.evaluate(() => window.testMic.close());
+    await p.locator(".court-voice[data-speaking=false]").waitFor();
+    await second.keyboard.down("Space");
+    await focused(p, "hero");
+    await second.keyboard.up("Space");
+    console.log(
+      "Voice detection, manual indication and overlapping speakers OK",
+    );
     await p.goto(base + "#agentes");
     await second.locator(".hud-name").waitFor();
     await second.locator(".court-tabs").getByText("Argumento").click();

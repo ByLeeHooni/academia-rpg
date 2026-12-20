@@ -420,6 +420,8 @@ async fn import(app: &Service, file: String) -> Result<()> {
         "Importação exige uma base vazia."
     );
     let mut count = 0;
+    let mut frames = 0;
+    let mut seen = HashSet::new();
     for line in input.lines() {
         let row: V = serde_json::from_str(&line?)?;
         let path = row["path"].as_str().unwrap_or("");
@@ -427,12 +429,29 @@ async fn import(app: &Service, file: String) -> Result<()> {
             valid(path, false) && row["data"].is_object(),
             "Registro inválido"
         );
+        ensure!(
+            seen.insert(path.to_owned()),
+            "Documento repetido na importação"
+        );
         save(&tx, &app.store, path, row["data"].clone()).await?;
+        let persisted = tx
+            .query_one("SELECT data,sprite FROM documents WHERE path=$1", &[&path])
+            .await?;
+        let mut restored: V = persisted.get(0);
+        if let Some(key) = persisted.get::<_, Option<String>>(1) {
+            restored["dataUrl"] = json!(app.store.read(&key).await?);
+            frames += 1;
+        }
+        ensure!(
+            restored == row["data"],
+            "Falha na conferência do documento {}",
+            count + 1
+        );
         count += 1;
     }
     ensure!(count > 0, "Arquivo vazio");
     tx.commit().await?;
-    println!("{count} documentos importados");
+    println!("{count} documentos importados e verificados, {frames} sprites");
     Ok(())
 }
 #[tokio::main]
@@ -503,7 +522,14 @@ async fn main() -> Result<()> {
         .route(
             "/api/health",
             get(async |State(s): State<App>| {
-                if s.pool.get().await.is_ok() {
+                if s.pool.get().await.is_ok()
+                    && tokio::fs::try_exists("dist/index.html")
+                        .await
+                        .unwrap_or(false)
+                    && tokio::fs::try_exists("dist/js/transport.js")
+                        .await
+                        .unwrap_or(false)
+                {
                     StatusCode::OK
                 } else {
                     StatusCode::SERVICE_UNAVAILABLE

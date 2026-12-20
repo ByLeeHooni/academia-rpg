@@ -1,8 +1,9 @@
+import "./packs.js?v=1";
 import {dialog,loginProfile,editProfile,showProfile} from "./profile.js?v=3";
 /* Ponto de entrada: liga login → banco de dados → app (que está em js/*.js, scripts clássicos). */
 import { configured } from "./firebase.js?v=20261130-2";
 import { watchAuth, loginGoogle, logout, isGM } from "./auth.js?v=20261130-2";
-import { ensureUser, startSync, stopSync, persist, deleteCard, deleteCampaign, createCampaignInvite, disableCampaignInvite, joinCampaign, createTribunal, renameTribunal, deleteTribunal, openTribunal, setTribunalPhase, sendTribunalMessage, castTribunalVote } from "./database.js?v=profile3";
+import { ensureUser, startSync, stopSync, persist, deleteCard, deleteCampaign, createCampaignInvite, disableCampaignInvite, joinCampaign, createTribunal, renameTribunal, deleteTribunal, openTribunal, setTribunalPhase, sendTribunalMessage, castTribunalVote } from "./database.js?v=packs1";
 
 const AC = window.AC;
 AC.booted = true;
@@ -67,6 +68,13 @@ else watchAuth(async user => {
     await ensureUser(user);
     await startSync(user, gm);
     AC.status = "in"; AC.setHeader(); AC.render();
+    const trial=new URLSearchParams(location.search).get("trial");
+    if(trial){
+      const destination=new URL("./tribunal.html",location.href);
+      destination.search=trial;
+      location.replace(destination.href);
+      return;
+    }
     await openCampaignInvite();
     if (gm) persist().catch(() => {}); /* grava a Biblioteca inicial na primeira vez */
   } catch (e) { console.error(e); AC.status = "out"; AC.error(msg(e)); }

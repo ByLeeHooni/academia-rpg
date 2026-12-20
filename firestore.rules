@@ -103,7 +103,7 @@ service cloud.firestore {
         && data.ultimate is string && data.ultimate.size() <= 128
         && data.ultimate == get(cardPath).data.character.ultimate.name
         && data.color is string && data.color.matches('^#[0-9A-Fa-f]{6}$')
-        && data.expression in ['idle', 'talking', 'thinking', 'point', 'happy', 'angry', 'sad', 'shock', 'despair', 'hurt']
+        && data.expression in ['idle', 'talking', 'thinking', 'point', 'happy', 'angry', 'confused', 'sad', 'shock', 'despair', 'hurt']
         && data.speaking is bool && data.updatedAt is number;
     }
     function validTrialSprite(data, uid, spriteId, campaignId) {
@@ -113,7 +113,7 @@ service cloud.firestore {
         && data.uid == uid && uid == request.auth.uid
         && data.characterId is string && cardOwner(data.characterId) && exists(cardPath)
         && get(cardPath).data.character.camp == campaignId
-        && data.expression in ['idle', 'talking', 'thinking', 'point', 'happy', 'angry', 'sad', 'shock', 'despair', 'hurt']
+        && data.expression in ['idle', 'talking', 'thinking', 'point', 'happy', 'angry', 'confused', 'sad', 'shock', 'despair', 'hurt']
         && spriteId == data.characterId + '--' + data.expression
         && data.dataUrl is string && data.dataUrl.size() >= 100 && data.dataUrl.size() <= 680000
         && data.dataUrl.matches('^data:image/webp;base64,[A-Za-z0-9+/]+=*$')
@@ -160,7 +160,36 @@ service cloud.firestore {
       match /private/{doc} { allow read: if owner(uid) || isGM(); allow write: if isGM(); }
     }
 
-    // The campaign owner may consult its cards. Private subdocuments remain owner-only.
+    function managesCard(id) {
+      let camp = get(/databases/$(database)/documents/cards/$(id)).data.character.camp;
+      return camp is string && camp != '' && campaignOwner(camp);
+    }
+    function spriteImage(url,limitBytes) {
+      return url is string && url.size() <= limitBytes && url.matches('^data:image/webp;base64,[A-Za-z0-9+/]+=*$');
+    }
+    match /spritePacks/{pack} {
+      allow read: if isGM();
+      allow create, update: if isGM() && request.resource.data.keys().hasOnly(['name','thumbnail','slots','version'])
+        && request.resource.data.name is string && request.resource.data.name.size() > 0 && request.resource.data.name.size() <= 60
+        && request.resource.data.slots is list && request.resource.data.slots.size() <= 8
+        && request.resource.data.version is int
+        && (request.resource.data.thumbnail == '' || spriteImage(request.resource.data.thumbnail,60000));
+      match /frames/{pose} {
+        allow get: if signedIn();
+        allow list, delete: if isGM();
+        allow create, update: if isGM() && pose in ['idle','talking','despair','happy','confused','angry','thinking','shock']
+          && request.resource.data.keys().hasOnly(['dataUrl']) && spriteImage(request.resource.data.dataUrl,680000);
+      }
+    }
+    match /campaigns/{campaignId}/cast/{cardId} {
+      allow read: if canReadTribunal(campaignId);
+      allow delete: if campaignOwner(campaignId);
+      allow create, update: if campaignOwner(campaignId)
+        && get(/databases/$(database)/documents/cards/$(cardId)).data.character.camp == campaignId
+        && request.resource.data.keys().hasOnly(['pack'])
+        && request.resource.data.pack is string
+        && exists(/databases/$(database)/documents/spritePacks/$(request.resource.data.pack));
+    }
     match /cards/{cardId} {
       allow read: if signedIn() && (resource.data.ownerUid == request.auth.uid
         || request.auth.uid in resource.data.get('sharedWith', [])
@@ -174,7 +203,12 @@ service cloud.firestore {
           || request.resource.data.character.camp == ''
           || canJoinCampaign(request.resource.data.character.camp));
       allow delete: if signedIn() && resource.data.ownerUid == request.auth.uid;
-      match /private/{doc} { allow read, write: if signedIn() && cardOwner(cardId); }
+      allow update: if signedIn() && managesCard(cardId)
+        && request.resource.data.character.camp == resource.data.character.camp
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['character','skills','inventory','extra']);
+      match /private/{doc} {
+        allow read, write: if signedIn() && (cardOwner(cardId) || (doc == 'secrets' && managesCard(cardId)));
+      }
     }
 
     /* Only the campaign creator can read, change, invite to, or delete it.
@@ -348,6 +382,10 @@ service cloud.firestore {
 
     /* Public card summaries contain only name, avatar, and campaign, never ficha fields. */
     match /pub/{cardId} {
+      allow update: if signedIn() && managesCard(cardId)
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['name','avatar'])
+        && request.resource.data.name == getAfter(/databases/$(database)/documents/cards/$(cardId)).data.character.name
+        && request.resource.data.avatar == getAfter(/databases/$(database)/documents/cards/$(cardId)).data.character.avatar;
       allow read: if signedIn();
       allow create: if signedIn() && request.resource.data.ownerUid == request.auth.uid;
       allow update: if signedIn() && request.resource.data.ownerUid == request.auth.uid

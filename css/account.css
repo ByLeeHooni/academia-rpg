@@ -75,3 +75,33 @@ header .logo small{display:block;margin:3px 0 0;font:700 10px/1 monospace;letter
 .is-master .player-photo{box-shadow:0 0 0 2px #efc878}
 .master-badge{display:inline-flex;align-items:center;gap:6px;width:fit-content;padding:4px 9px;border:1px solid #d7aa56;border-radius:5px;color:#ffda8f;background:#1b150eef;font:700 12px/1.25 "Segoe UI",sans-serif}
 .master-badge::before{content:"";width:14px;height:12px;background:currentColor;clip-path:polygon(0 10%,27% 40%,50% 0,73% 40%,100% 10%,85% 80%,85% 100%,15% 100%,15% 80%)}
+
+/* Biblioteca de sprites */
+.pack-tools{display:flex;justify-content:flex-end;margin:14px 0}
+.pack-card .pic img{width:100%;height:120px;object-fit:contain}
+.pack-link,.ag .pack-pick{display:block;color:#bbb;font-size:11px;margin:6px 0 10px}
+.pack-pick .dd,.pack-pick .dd-b{max-width:100%;width:100%}
+.pack-pick .dd-b{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.acad-modal.pack-editor{width:min(94vw,760px);border-radius:6px;background:#121212}
+.pack-form{padding:18px;display:grid;gap:12px}
+.pack-form .row{justify-content:space-between}
+.pack-form h2{margin:0}
+.pack-form>label{font-weight:600}
+.pack-form input[name=title]{margin-top:6px;width:100%;padding:10px}
+.pack-form small,.pack-form output{color:#bbb;font-size:13px}
+.pack-form output:empty{display:none}
+.pack-form output{color:#ffb5b5}
+.pack-slots{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px}
+.pack-slots>div{position:relative}
+.pack-slots label{display:grid;text-align:center;border:1px solid #383838;border-radius:5px;overflow:hidden;background:#1b1b1b;cursor:pointer}
+.pack-slots label:is(:hover,:focus-within){border-color:white}
+.pack-slots input{position:absolute;opacity:0;width:1px;height:1px}
+.pack-slots strong,.pack-slots em{font:600 13px "Segoe UI",sans-serif;padding:7px}
+.pack-slots em{font-size:12px;color:#ccc}
+.pack-slots span{height:clamp(100px,19vh,190px);display:grid;place-items:center;background:repeating-conic-gradient(#151515 0 25%,#0d0d0d 0 50%) 0 0/20px 20px}
+.pack-slots img{width:100%;height:100%;min-height:0;object-fit:contain}
+.pack-slots b{font:300 26px "Segoe UI";color:#bbb}
+.pack-slots button{position:absolute;right:5px;top:36px;padding:2px 7px}
+.pack-form button.btn{background:#eee;color:#111}
+.pack-form button.btn:hover{background:white}
+@media(max-width:580px){.pack-slots{grid-template-columns:repeat(2,minmax(0,1fr))}.pack-form{padding:12px}}

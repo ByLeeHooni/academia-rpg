@@ -1,28 +1,20 @@
 import React, { useEffect, useState } from "react";
-import { db, doc, onSnapshot } from "./firebase/firebase.js?v=20261130-2";
+
 const h = React.createElement;
 
 import {Stage,Wheel,Clock,Archive,VoteScreen,Chat} from "./trial-scenes.js?v=21";
 function Expressions({ selectedCard, expressions, labels, campaignId, sessionId, myExpression, changeExpression, sprites, setPanel, favoritesOnly }) {
-  const [images, setImages] = useState({});
-  const id = selectedCard?.id;
-  useEffect(() => {
-    setImages({});
-    if (!id) return;
-    const stops = expressions.map(key => onSnapshot(doc(db, "campaigns", campaignId, "tribunals", sessionId, "sprites", id + "--" + key),
-      snap => setImages(old => ({ ...old, [key]: snap.data()?.dataUrl })), () => {}));
-    return () => stops.forEach(stop => stop());
-  }, [id, campaignId, sessionId, expressions]);
+  const id=selectedCard?.id;
   const storageKey="trial-favorites-"+id;
   const [stars,star]=useState(()=>JSON.parse(localStorage.getItem(storageKey)||"[]"));
   const toggle=k=>{
     const next=stars.includes(k)?stars.filter(x=>x!==k):[...stars,k];
     star(next);localStorage.setItem(storageKey,JSON.stringify(next));
   };
-  const keys = expressions.filter(k => (images[k] || sprites?.[k]) && (!favoritesOnly || !stars.length || stars.includes(k)));
+  const keys = expressions.filter(k => sprites?.[k] && (!favoritesOnly || !stars.length || stars.includes(k)));
   return h("div", { className: "hud-faces" },
     ...keys.map(k => h("div",{className:"face-slot",key:k}, h("button", { title:labels[k], "aria-pressed":myExpression === k, onClick:() => changeExpression(k) },
-      h("img", { src:images[k] || sprites[k], alt:labels[k] })),h("button",{className:"star",title:"Favoritar "+labels[k],"aria-pressed":stars.includes(k),onClick:()=>toggle(k)},stars.includes(k)?"★":"☆"))),
+      h("img", { src:sprites[k], alt:labels[k] })),h("button",{className:"star",title:"Favoritar "+labels[k],"aria-pressed":stars.includes(k),onClick:()=>toggle(k)},stars.includes(k)?"★":"☆"))),
     h("button", { className:"hud-add", title:"Configurar expressões", onClick:() => setPanel("profile") }, keys.length ? "+" : "Expressões"));
 }
 

@@ -49,8 +49,9 @@ function campaignCards(o,i,mine){
    <small>${c.talent?"Ultimate "+esc(c.talent):"Talento ???"}</small>
    ${!c._pub?`<small>${esc(c.st||"Vivo")}</small>`:""}
    <small>Jogador: ${esc(AC.profiles[c.uid]?.name||c.player||"Jogador")}</small>
+   ${campaignAccess(c)?AC.packPicker(c):""}
    ${!c._pub&&canView(c)?`<a class="btn" href="#ficha-${esc(c.id)}" style="text-decoration:none">Acessar Ficha</a>`:""}</div>
-   ${!c._pub&&can(c)?`<button class="gear" data-a="rmcamp" data-id="${esc(c.id)}" title="Remover da campanha">✕</button>`:""}
+   ${!c._pub&&ownsCard(c)?`<button class="gear" data-a="rmcamp" data-id="${esc(c.id)}" title="Remover da campanha">✕</button>`:""}
  </div>`).join("")}</div>`:'<p class="campaign-empty">Ainda não há ID Cards nesta campanha.</p>');
 }
 const ctab=(o,i,mine,M)=>{const B=`camps.${i}.`,E="<p style='text-align:center'><b>";

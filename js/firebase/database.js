@@ -48,13 +48,32 @@ const metaDoc = S => ({ lib: S.lib });
 const gmDoc = S => ({ threats: S.threats, notes: Object.fromEntries(S.camps.filter(o => o.shield && o.notes !== undefined).map(o => [o.id, o.notes])) });
 const campaignDoc = o => { const d = { ...o }; delete d.inviteToken; delete d.inviteEnabled; delete d.inviteLoaded; if (d.shield) delete d.notes; return clean(d); };
 const applyNotes = () => A().S.camps.forEach(o => { if (o.shield && o.id in NOTES) o.notes = NOTES[o.id]; });
+const snapshots=new Map(), privateFeeds=new Map();
+const mayManage=c=>A().gm && A().S.camps.some(o=>o.ownerUid===A().uid && o.id===c.camp);
+function syncPrivate(c){
+  const id=c.id;
+  if(!A().gm || !(c.uid===A().uid || mayManage(c))){
+    privateFeeds.get(id)?.();privateFeeds.delete(id);delete SECRETS[id];c.sec={};return;
+  }
+  if(privateFeeds.has(id))return;
+  privateFeeds.set(id,onSnapshot(doc(db,"cards",id,"private","secrets"),snap=>{
+    const card=A().S.chars.find(item=>item.id===id);
+    if(!card || !privateFeeds.has(id))return;
+    A().keepTyping(()=>{
+      SECRETS[id]=snap.data()?.sec||{};
+      card.sec=clean(SECRETS[id]);
+    });
+  },err=>{if(err.code!=="permission-denied")A().error(err.message)}));
+}
 const markCard = (id, d, removed = false) => {
   const S = A().S, i = S.chars.findIndex(c => c.id === id);
-  if (removed) { if (i >= 0) S.chars.splice(i, 1); return; }
+  if (removed) { snapshots.delete(id);privateFeeds.get(id)?.();privateFeeds.delete(id);delete SECRETS[id];if (i >= 0) S.chars.splice(i, 1); return; }
   const c = fromDoc(id, d); c.uid = d.ownerUid || id; c.sharedWith = d.sharedWith || [];
   c.player = A().profiles[c.uid]?.name || d.ownerName || c.player || "";
   c.sec = i >= 0 ? (S.chars[i].sec || {}) : (SECRETS[id] || {});
-  if (i >= 0) S.chars[i] = { ...S.chars[i], ...c }; else S.chars.push(c);
+  snapshots.set(id,cardDoc(c));
+  syncPrivate(c);
+  if (i >= 0) S.chars[i] = c; else S.chars.push(c);
   S.chars.sort((x, y) => (x.ts || 0) - (y.ts || 0)); A().markSeen(c);
 };
 // The same card may arrive from both the sharing and campaign queries.
@@ -114,6 +133,8 @@ const campaignSnapshot = snap => {
   });
   applyNotes();
   syncMasterFeeds();
+  S.chars.forEach(syncPrivate);
+  A().syncCast();
   syncTribunalCampaignListeners();
   syncMemberProfiles();
   if (snap.docChanges().length) A().render();
@@ -144,6 +165,8 @@ const on = (ref, name, fn) => new Promise(resolve => {
 
 export async function startSync(user, gm) {
   stopSync();
+  A().secretsReady=id=>Object.hasOwn(SECRETS,id);
+  A().watchPacks(gm);
   const a = A(), S = a.S, uid = user.uid, ps = [];
   syncMemberProfiles();
   ps.push(on(query(collection(db, "cards"), where("ownerUid", "==", uid)), "cards-own", snap=>snap.docChanges().forEach(ch=>markCard(ch.doc.id,ch.doc.data(),ch.type==="removed"))));
@@ -201,6 +224,8 @@ function syncMemberProfiles(){
   }
 }
 export function stopSync() {
+  A().stopPacks();
+  privateFeeds.forEach(off=>off());privateFeeds.clear();snapshots.clear();
   sharedIds.clear();for(const id of masterFeeds.keys())closeFeed(id);
   memberProfiles.forEach(off=>off());memberProfiles.clear();
   unsubs.forEach(u => u()); unsubs = [];
@@ -310,11 +335,37 @@ export async function castTribunalVote(campaignId,id,suspectId){
 export async function persist() {
   const a = A(), S = a.S, uid = a.uid, jobs = [];
   if (!uid) return;
-  for (const c of S.chars) if (c.uid === uid) {
-    const d = cardDoc(c), p = pubPlayer(c);
-    jobs.push(setDoc(doc(db, "cards", c.id), d));
-    jobs.push(setDoc(doc(db, "pub", c.id), { ...p, ownerUid: uid }));
-    if (a.gm) jobs.push(setDoc(doc(db, "cards", c.id, "private", "secrets"), { sec: clean(c.sec || {}) }));
+  for (const c of S.chars) {
+    const own=c.uid===uid;
+    if(!own && (a.asPlayer || !mayManage(c)))continue;
+    const before=snapshots.get(c.id), d=cardDoc(c), ref=doc(db,"cards",c.id);
+    if(!before && own){
+      const batch=writeBatch(db);
+      batch.set(ref,d);batch.set(doc(db,"pub",c.id),pubPlayer(c));
+      jobs.push(batch.commit());
+    } else if(before){
+      // Only write edited fields, keeping concurrent edits and ownership intact.
+      const patch={};
+      for(const key of ["inventory","skills",...(own?["sharedWith"]:[])])
+        if(cj(d[key])!==cj(before[key]))patch[key]=d[key];
+      for(const key of ["character","extra"]){
+        for(const field of Object.keys(d[key])){
+          if(cj(d[key][field])!==cj(before[key][field]))patch[key+"."+field]=d[key][field];
+        }
+      }
+      if(Object.keys(patch).length){
+        const batch=writeBatch(db);
+        batch.update(ref,patch);
+        if(["name","avatar","camp"].some(k=>"character."+k in patch)){
+          const pub=doc(db,"pub",c.id);
+          if(own)batch.set(pub,pubPlayer(c),{merge:true});
+          else batch.update(pub,{name:d.character.name,avatar:d.character.avatar});
+        }
+        jobs.push(batch.commit());
+      }
+    }
+    if(a.gm && Object.hasOwn(SECRETS,c.id) && cj(c.sec)!==cj(SECRETS[c.id]))
+      jobs.push(setDoc(doc(ref,"private","secrets"),{sec:clean(c.sec||{})}));
   }
   if (a.gm && LOADED.meta) jobs.push(setDoc(doc(db, "shared", "meta"), clean(metaDoc(S)), { merge: true }));
   if (a.gm && LOADED.gmd) jobs.push(setDoc(doc(db, "gm", "data"), clean(gmDoc(S))));

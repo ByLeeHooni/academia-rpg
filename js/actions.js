@@ -23,7 +23,7 @@ ct:e=>{tabanim=1;ct=e.k;render()},fmt:e=>document.execCommand(e.c),
 tribunaltoggle:e=>{const o=S.camps[+e.i];if(!o||!isM()||o.ownerUid!==AC.uid)return;o.tribunalEnabled=!o.tribunalEnabled;save();render()},
 shield:e=>{fsh=e.v==="1";$("#sh0").style.opacity=fsh?.4:1;$("#sh1").style.opacity=fsh?1:.4},
 savecamp:e=>{const n=$("#fn").value.trim();if(!n)return;const d=clean($("#fd").innerHTML),i=+e.i;if(i>=0&&S.camps[i]?.ownerUid!==AC.uid)return;if(i>=0)Object.assign(S.camps[i],{name:n,desc:d,shield:fsh});else S.camps.push({id:uid(),name:n,desc:d,shield:fsh,date:new Date().toLocaleDateString("pt-BR"),role:"Mestre",ownerUid:AC.uid,members:[],players:[],combats:[],notes:""});location.hash="campanhas"},
-delcamp:e=>{const o=S.camps[+e.i];if(!o||o.ownerUid!==AC.uid)return;if(confirm("Excluir esta campanha e remover o acesso dos convidados?")){AC.deleteCampaign(o.id).then(()=>{S.chars.filter(c=>can(c)&&c.camp===o.id).forEach(c=>c.camp="");S.camps=S.camps.filter(c=>c.id!==o.id);location.hash="campanhas";save();render()}).catch(err=>alert(err.message))}},
+delcamp:e=>{const o=S.camps[+e.i];if(!o||o.ownerUid!==AC.uid)return;if(confirm("Excluir esta campanha e remover o acesso dos convidados?")){AC.deleteCampaign(o.id).then(()=>{S.chars.filter(c=>ownsCard(c)&&c.camp===o.id).forEach(c=>c.camp="");S.camps=S.camps.filter(c=>c.id!==o.id);location.hash="campanhas";save();render()}).catch(err=>alert(err.message))}},
 cover:e=>{if(S.camps[e.i]?.ownerUid!==AC.uid)return;const f=document.createElement("input");f.type="file";f.accept="image/*";f.onchange=()=>{const r=new FileReader();r.onload=()=>{const im=new Image();im.onload=()=>{const c=document.createElement("canvas"),k=Math.min(1,600/im.width);c.width=im.width*k;c.height=im.height*k;c.getContext("2d").drawImage(im,0,0,c.width,c.height);S.camps[e.i].cover=c.toDataURL("image/jpeg",.8);save();render()};im.src=r.result};r.readAsDataURL(f.files[0])};f.click()},
 invite:async e=>{const o=S.camps[e.i];if(!o||o.ownerUid!==AC.uid)return;try{const token=await AC.createCampaignInvite(o.id),link=location.origin+location.pathname+"#campanha-"+token;try{await navigator.clipboard.writeText(link);toast("Link copiado","Envie este link para os jogadores entrarem na campanha.",null,0,null,"↗","")}catch(_){prompt("Copie e envie este link aos jogadores:",link)}render()}catch(err){alert(err.message)}},
 disableinvite:async e=>{const o=S.camps[e.i];if(!o||o.ownerUid!==AC.uid||!confirm("Desativar este link? Quem ainda não entrou perderá o acesso pelo convite."))return;try{await AC.disableCampaignInvite(o.id);render()}catch(err){alert(err.message)}},
@@ -36,10 +36,10 @@ tribunalvote:async e=>{try{await AC.castTribunalVote(e.campaignId,e.id,e.suspect
 addpart:e=>{const o=S.camps[e.i];if(o?.ownerUid!==AC.uid)return;o.combats[e.k].parts.push({n:"Novo",c:50,ini:0});save();render()},
 rmcmb:e=>{const o=S.camps[e.i];if(o?.ownerUid!==AC.uid)return;o.combats.splice(+e.k,1);save();render()},rmp:e=>{S.camps[e.i].players.splice(+e.j,1);render()},
 addcamp:e=>{const select=$("#addc"),o=S.camps[e.i],c=S.chars.find(x=>x.id===select?.value);
- if(!o||!c||!can(c)||select.dataset.campaign!==o.id||c.camp===o.id||!(o.ownerUid===AC.uid||(o.members||[]).includes(AC.uid)))return;
+ if(!o||!c||!ownsCard(c)||select.dataset.campaign!==o.id||c.camp===o.id||!(o.ownerUid===AC.uid||(o.members||[]).includes(AC.uid)))return;
  if(c.camp&&!confirm("Mover esta ficha da campanha anterior para "+o.name+"?"))return;
  cardChoice.delete(o.id);c.camp=o.id;save();render()},
-rmcamp:e=>{const c=S.chars.find(x=>x.id===e.id);if(c&&can(c)){c.camp="";save();render()}},
+rmcamp:e=>{const c=S.chars.find(x=>x.id===e.id);if(c&&ownsCard(c)){c.camp="";save();render()}},
 rt:e=>{tabanim=1;rt=e.k;render()},
 
 newcamp:()=>{const n=prompt("Nome da campanha:");if(n){S.camps.push({id:uid(),name:n,date:new Date().toLocaleDateString("pt-BR"),role:"Mestre",ownerUid:AC.uid,members:[]});save();render()}},
@@ -47,11 +47,11 @@ rmmember:e=>{const o=S.camps[e.i];if(!o||!isM()||o.ownerUid!==AC.uid||!e.uid||e.
  if(!confirm("Remover "+(AC.profiles[e.uid]?.name||"este jogador")+" da campanha?"))return;
  o.members=o.members.filter(uid=>uid!==e.uid);save();render()},
 newcard:()=>{const c=NC(AC.name+" · Novo ID Card");c.uid=AC.uid;c.player=AC.name;c.sharedWith=[];S.chars.push(c);location.hash="agentes";save();render()},
-sharecard:e=>{const c=S.chars[e.ci],target=$("#shareUid")?.value.trim();if(!can(c)||!target)return;if(target===AC.uid||c.sharedWith?.includes(target))return alert("Escolha um jogador válido que ainda não tenha acesso.");if(!confirm("Tem certeza que quer compartilhar a ficha com este jogador? Ele poderá ver o conteúdo completo da ficha."))return;c.sharedWith=c.sharedWith||[];c.sharedWith.push(target);$("#shareUid").value="";save();render()},
-unsharecard:e=>{const c=S.chars[e.ci];if(!can(c))return;const id=c.sharedWith?.[+e.j];if(id&&confirm("Revogar o acesso de "+id+" a esta ficha?")){c.sharedWith.splice(+e.j,1);save();render()}},
-unshareall:e=>{const c=S.chars[e.ci];if(!can(c)||!c.sharedWith?.length)return;if(confirm("Revogar o acesso de todos os jogadores a esta ficha?")){c.sharedWith=[];save();render()}},
+sharecard:e=>{const c=S.chars[e.ci],target=$("#shareUid")?.value.trim();if(!ownsCard(c)||!target)return;if(target===AC.uid||c.sharedWith?.includes(target))return alert("Escolha um jogador válido que ainda não tenha acesso.");if(!confirm("Tem certeza que quer compartilhar a ficha com este jogador? Ele poderá ver o conteúdo completo da ficha."))return;c.sharedWith=c.sharedWith||[];c.sharedWith.push(target);$("#shareUid").value="";save();render()},
+unsharecard:e=>{const c=S.chars[e.ci];if(!ownsCard(c))return;const id=c.sharedWith?.[+e.j];if(id&&confirm("Revogar o acesso de "+id+" a esta ficha?")){c.sharedWith.splice(+e.j,1);save();render()}},
+unshareall:e=>{const c=S.chars[e.ci];if(!ownsCard(c)||!c.sharedWith?.length)return;if(confirm("Revogar o acesso de todos os jogadores a esta ficha?")){c.sharedWith=[];save();render()}},
 openshare:e=>{const c=S.chars[+e.ci];if(!c||!canView(c))return;mod={k:"share",ci:+e.ci};render()},
-delcard:e=>{const c=e.id?S.chars.find(x=>x.id===e.id):S.chars[e.ci];if(!can(c)||!confirm("Excluir esta ficha permanentemente?"))return;AC.deleteCard(c.id).then(()=>{S.chars=S.chars.filter(x=>x.id!==c.id);location.hash="agentes";render()}).catch(err=>alert(err.message))},
+delcard:e=>{const c=e.id?S.chars.find(x=>x.id===e.id):S.chars[e.ci];if(!ownsCard(c)||!confirm("Excluir esta ficha permanentemente?"))return;AC.deleteCard(c.id).then(()=>{S.chars=S.chars.filter(x=>x.id!==c.id);location.hash="agentes";render()}).catch(err=>alert(err.message))},
 add:e=>{fresh=1;arr(e.ci,e.k).push(e.ci==="lib"?{id:uid()}:e.k==="rewards"?{id:uid(),hearts:1}:{});render()},del:e=>{(e.ci!==undefined?arr(e.ci,e.k):S[e.k]).splice(+e.i,1);render()},
 fav:e=>{const o=arr(e.ci,e.k)[e.i];o.fav=!o.fav;render()},
 addsk:e=>{if(!isM())return;S.chars[e.ci].skills.push({n:"Nova perícia",a:0,t:0,o:0});render()},

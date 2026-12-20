@@ -1,9 +1,9 @@
 /* The campaign owns the list. Each room opens in its own page. */
 (() => {
-  function sessionRows(campaignId, manage=false){
+  function sessionRows(campaignId, manage=false, cardId=""){
     const rooms=S.tribunals.filter(t=>t.campaignId===campaignId && (manage||!t.deleting)).sort((a,b)=>b.createdAt-a.createdAt);
     return rooms.map(room=>{
-      const url="./tribunal.html?campaign="+encodeURIComponent(campaignId)+"&session="+encodeURIComponent(room.id);
+      const url="./tribunal.html?campaign="+encodeURIComponent(campaignId)+"&session="+encodeURIComponent(room.id)+(cardId?"&card="+encodeURIComponent(cardId):"");
       const title=esc(room.title);
       return `<div class="room-row" data-room="${esc(room.id)}" data-camp="${esc(campaignId)}">
         <a class="tribunal-session-row tribunal-page-link" ${room.deleting?"":'href="'+url+'" target="_blank" rel="noopener"'}><b>${title}</b><span>${room.deleting?"Exclusão pendente":esc(TRIBUNAL_PHASE_LABEL[room.phase]||room.phase)+" ↗"}</span></a>
@@ -23,7 +23,7 @@
   window.tribunalPlayerRoom = function(character){
     const campaign=S.camps.find(c=>c.id===character.camp);
     if(!campaign?.tribunalEnabled)return '<section class="card pad tribunal-room">O Mestre ainda não liberou o Tribunal.</section>';
-    return `<section class="card pad tribunal-room"><small>${esc(campaign.name)}</small><h2>Tribunais</h2><div class="tribunal-sessions">${sessionRows(campaign.id)}</div></section>`;
+    return `<section class="card pad tribunal-room"><small>${esc(campaign.name)}</small><h2>Tribunais</h2><div class="tribunal-sessions">${sessionRows(campaign.id,false,character.uid===AC.uid?character.id:"")}</div></section>`;
   };
   window.manageTribunal=function(campaignId,action,id){
     if(!isM()||!S.camps.some(c=>c.id===campaignId&&c.ownerUid===AC.uid))return;

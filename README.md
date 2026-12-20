@@ -31,12 +31,12 @@ Defina as variáveis de ambiente no processo do servidor. Ele não lê um arquiv
 
 | Variável | Uso |
 | --- | --- |
-| DATABASE_URL | Conexão PostgreSQL. Use TLS no banco remoto. |
+| DATABASE_URL | Conexão PostgreSQL. Use TLS em redes públicas. No Railway a implantação usa postgres.railway.internal na [rede privada criptografada](https://docs.railway.com/networking/private-networking/how-it-works), sem TLS adicional no PostgreSQL. |
 | FIREBASE_API_KEY | Chave Web do mesmo projeto que `js/firebase/config.js`. |
 | LOCAL_SPRITES | Diretório privado para testes locais. Em produção, deixe ausente para ativar R2. |
-| R2_ENDPOINT | Endpoint HTTPS S3 da conta Cloudflare. |
-| R2_BUCKET | Nome do bucket privado. |
-| R2_ACCESS_KEY_ID e R2_SECRET_ACCESS_KEY | Credenciais de objetos com leitura, gravação e remoção, restritas ao bucket. |
+| STORAGE_WORKER | URL HTTPS do Worker em `worker/`. A implantação usa essa opção com o bucket privado vinculado a SPRITES. |
+| STORAGE_TOKEN | Segredo aleatório de 32 bytes em hexadecimal, igual no Railway e no segredo do Worker. Nunca enviar ao navegador. |
+| R2_ENDPOINT, R2_BUCKET, R2_ACCESS_KEY_ID e R2_SECRET_ACCESS_KEY | Alternativa S3 direta quando STORAGE_WORKER estiver ausente. Use o endpoint HTTPS e credenciais de objetos restritas ao bucket. |
 | BIND | Endereço do servidor. O padrão local é `127.0.0.1:8787`. Quando PORT é informado sem BIND, usa todas as interfaces. |
 
 ```sh
@@ -46,6 +46,8 @@ npm start
 Abra [localhost](http://localhost:8787). Fichas e Tribunal devem usar a mesma origem. Mantenha o domínio autorizado no Firebase Authentication. A interface depende de internet para o SDK de autenticação e os módulos 3D.
 
 ## Importação e publicação
+
+O site está em [Railway](https://reverie-production-64ada237.up.railway.app/). A branch `main` redireciona os links do GitHub Pages e mantém a consulta e o fragmento. Publique o servidor a partir de `feature/arquitetura-hibrida` com `railway up --service reverie` no projeto shattered-reverie. Confira `/api/health`. Alterações no Worker exigem `wrangler deploy --config worker/wrangler.toml`. Para instalar o segredo use `wrangler secret put STORAGE_TOKEN --config worker/wrangler.toml` e configure o mesmo valor no serviço reverie. A importação é única. Não há sincronização posterior com o Firestore.
 
 1. Faça uma cópia do banco original antes da troca. Use `FIRESTORE_ACCESS_TOKEN` com permissão de leitura e execute `node scripts/export.mjs /pasta/privada/snapshot` com um caminho novo fora do projeto. Remova o token do ambiente após a exportação. O script fixa o instante de leitura, percorre as subcoleções e salva documentos e manifesto. Os dados são privados. A autenticação permanece no Firebase.
 2. Execute `node scripts/convert.mjs /pasta/privada/snapshot` para criar `postgres.ndjson`. A conversão preserva caminhos, listas, campos e horários com precisão de milissegundos.

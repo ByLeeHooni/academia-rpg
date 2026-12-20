@@ -370,6 +370,7 @@ async function main() {
     const start = p.locator(".start-trial");
     const readyButton = page => page.locator(".lobby footer button");
     await start.waitFor();
+    assert.equal(await second.locator(".waiting-list").count(),0);
     assert.equal(await second.locator(".start-trial").count(),0);
     assert.equal(await p.locator(".waiting-list li").count(),2);
     assert.ok(await start.isDisabled());

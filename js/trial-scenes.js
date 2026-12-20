@@ -1,4 +1,4 @@
-import {Preparation,sections} from "./trial-preparation.js?v=wait1";
+import {Preparation,sections} from "./trial-preparation.js?v=wait2";
 import React, { useEffect, useState, useRef } from "react";
 const h = React.createElement;
 export function Archive({kind,clues,close,person,portrait,session,setPanel,message,setMessage}) {

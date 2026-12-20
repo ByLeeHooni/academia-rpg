@@ -112,7 +112,7 @@ export function Preparation({
         ),
       ),
     ),
-    h("section",{className:"waiting-list","aria-label":"Lista de espera"},
+    isMaster && h("section",{className:"waiting-list","aria-label":"Lista de espera"},
       h("h2",null,"Lista de espera",h("small",null,court.readyCount+" / "+total)),
       h("ul",null,...court.roster.map(p=>
         h("li",{key:p.ownerUid,"data-ready":p.ready},
@@ -121,9 +121,9 @@ export function Preparation({
             h("small",null,[p.player,p.master?"Mestre":"",p.ownerUid===uid?"Você":""].filter(Boolean).join(" · "))),
           h("span",null,p.ready?"✓ Pronto":"Aguardando")))),
       h("p",{role:"status"},!total?"Nenhum jogador na roda":court.canStart?
-        (isMaster?"Todos prontos. Inicie o debate.":"Aguardando o mestre iniciar") :
+        "Todos prontos. Inicie o debate." :
         (total-court.readyCount===1?"Falta 1 confirmação":"Faltam "+(total-court.readyCount)+" confirmações")),
-      isMaster && h("button",{className:"start-trial",disabled:busy||!court.canStart,onClick:()=>court.phase("debate")},"Iniciar debate")
+      h("button",{className:"start-trial",disabled:busy||!court.canStart,onClick:()=>court.phase("debate")},"Iniciar debate")
     ),
     h(
       "footer",

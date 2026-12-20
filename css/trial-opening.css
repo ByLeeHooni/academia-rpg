@@ -1,0 +1,35 @@
+.debate-opening {
+  --sync: var(--intro-length) linear var(--intro-delay) both;
+  pointer-events:none; position:absolute; inset:0; overflow:hidden; z-index:7;
+  display:grid; place-items:center; isolation:isolate; color:#fff;
+  background:radial-gradient(ellipse at center,transparent 45%,#11000250);
+  animation:opening-fade var(--sync);
+}
+.debate-opening::before,.debate-opening::after {
+  content:"";position:absolute;left:0;right:0;height:5.5%;background:#070204;
+  border-bottom:1px solid #d3924e55;top:0;animation:opening-matte var(--sync);
+}
+.debate-opening::after {top:auto;bottom:0;rotate:180deg}
+.opening-mark {
+  position:relative;isolation:isolate;display:grid;justify-items:center;
+  font:italic 1000 min(7.2vw,13vh)/.99 Arial,sans-serif;
+  text-transform:uppercase;letter-spacing:-.055em;
+  text-shadow:0 .045em 0 #3e0309,0 .08em .15em #200108;
+  animation:opening-title var(--sync);
+}
+.opening-mark span{font-size:.32em;color:#ffdf86;letter-spacing:.36em;margin:0 0 .32em .45em}
+.opening-mark::before {
+  content:""; position:absolute; inset:-22% -50%; z-index:-1;transform:skewY(-4deg);
+  background:linear-gradient(90deg,transparent,#65040bea 20%,#c30b19ed 50%,#680511e8 80%,transparent),url(../assets/lobby-grain.svg);
+  clip-path:polygon(0 10%,25% 16%,12% 5%,70% 10%,99% 0,86% 18%,100% 17%,98% 75%,78% 78%,100% 87%,15% 98%,28% 91%,0 96%);
+}
+@keyframes opening-title {
+  0%{translate:-100vw 0} 6%{translate:0 0} 18%{translate:0 0;opacity:1}
+  24%,100%{translate:100vw 0;opacity:0}
+}
+@keyframes opening-matte {0%,78%{translate:0 0}98%,100%{translate:0 -110%}}
+@keyframes opening-fade {0%,85%{opacity:1}100%{opacity:0}}
+.trial-arena:has(.debate-opening) .trial-sprite-label{display:none}
+@media(prefers-reduced-motion:reduce){
+ .debate-opening{display:none}
+}

@@ -346,33 +346,47 @@ async function main() {
       base + "tribunal.html?campaign=school&session=room&card=target",
     );
     await p.locator(".trial-gear").click();
-    await p
-      .locator(".backdrop-upload input")
-      .setInputFiles({
-        name: "backdrop.png",
-        mimeType: "image/png",
-        buffer: await p.locator(".lobby header").screenshot(),
-      });
+    await p.locator(".backdrop-upload input").setInputFiles({
+      name: "backdrop.png",
+      mimeType: "image/png",
+      buffer: await p.locator(".lobby header").screenshot(),
+    });
     await second.locator(".lobby-art img").waitFor();
     await p.getByText("Remover fundo").click();
     await second.locator(".lobby-art img").waitFor({ state: "detached" });
     await p.getByRole("button", { name: "Câmera", exact: true }).click();
     await p.locator(".hud-options").getByText("Restaurar zoom").click();
-    await p.goto(base + "#agentes");
     console.log("Master gear, background sync and preparation tabs OK");
     await second.locator(".preparation nav button").nth(1).click();
     await second.locator(".archive").waitFor();
     await second.keyboard.press("Escape");
     await second.locator(".archive").waitFor({ state: "detached" });
-    await mutate(master, [
-      update(room, { phase: "debate" }),
-      set(room + "/live/state", {
-        kind: "phase",
-        round: "screen-test",
-        start: { $now: true },
-        duration: 90,
+    await p.locator(".trial-gear").click();
+    await p.getByText("Controlar Tribunal").click();
+    const speaker = p.locator(".trial-turn-field select").first();
+    await speaker.selectOption("hero");
+    await p.waitForFunction(
+      () => document.querySelector(".trial-turn-field select").value === "hero",
+    );
+    await p.getByText("Abrir debate", { exact: true }).click();
+    const starts = await Promise.all(
+      [p, second].map(async (page) => {
+        const opening = page.locator(".debate-opening");
+        await opening.waitFor({ timeout: 4500 });
+        return opening.getAttribute("data-opening");
       }),
-    ]);
+    );
+    assert.ok(Number(starts[0]) > 0);
+    assert.equal(starts[0], starts[1]);
+    for (const page of [p, second]) {
+      await page.locator(".debate-opening").waitFor({ state: "detached" });
+      await page
+        .locator(".hud-name strong")
+        .filter({ hasText: "Ana" })
+        .waitFor();
+    }
+    console.log("Synchronized court opening and speaker focus OK");
+    await p.goto(base + "#agentes");
     await second.locator(".hud-name").waitFor();
     await second.locator(".court-tabs").getByText("Argumento").click();
     assert.equal(

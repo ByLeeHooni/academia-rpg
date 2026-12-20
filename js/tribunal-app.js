@@ -10,8 +10,9 @@ import { Bloom, EffectComposer } from "@react-three/postprocessing";
 import { configured, db, doc, collection, query, where, getDoc, getDocs, setDoc, updateDoc, deleteDoc, onSnapshot, arrayUnion } from "./firebase/firebase.js?v=session2";
 import { watchAuth, isGM } from "./firebase/auth.js?v=session2";
 
-import { TrialHUD } from "./trial-hud.js?v=lobby1";
-import { useCourt } from "./trial-live.js?v=session2";
+import { TrialHUD } from "./trial-hud.js?v=open1";
+import { useCourt } from "./trial-live.js?v=open1";
+import { useOpening, frameOpening, OPENING_MS } from "./trial-opening.js";
 const h = React.createElement;
 const params = new URLSearchParams(location.search);
 const campaignId = params.get("campaign") || "";
@@ -213,7 +214,7 @@ class SceneErrorBoundary extends React.Component {
   }
 }
 // The action is framed at eye level. Pull back before panning across the circle.
-function SpeakerCamera({ index, count }) {
+function SpeakerCamera({ index, count, opening }) {
   const { camera, size, gl } = useThree();
   const reduced = useMemo(() => window.matchMedia("(prefers-reduced-motion: reduce)").matches, []);
   const angle = useRef(null), entered = useRef(0), zoom = useRef(1);
@@ -229,6 +230,18 @@ function SpeakerCamera({ index, count }) {
   }, [gl]);
   useFrame(({clock}, dt) => {
     if (angle.current == null || reduced) angle.current = target;
+    if (opening && !reduced) {
+      const t=Math.max(0,(performance.now()-opening.origin)/OPENING_MS);
+      entered.current=clock.elapsedTime-3;
+      zoom.current=1;
+      if(t<1) {
+        // Follow an updated speaker even during the last part of the sweep.
+        frameOpening(camera,size.width/size.height,angle.current,t);
+        const change=target-angle.current;
+        angle.current+=Math.atan2(Math.sin(change),Math.cos(change))*(1-Math.exp(-10*dt));
+        return;
+      }
+    }
     const diff = target - angle.current;
     const delta = Math.atan2(Math.sin(diff), Math.cos(diff));
     if (Math.abs(delta) > .08) entered.current = clock.elapsedTime;
@@ -288,7 +301,7 @@ function useCourtResolution(){
   return ratio;
 }
 
-function Arena({ people, turnUid, wireframe, autoRotate, resetSignal, focusIndex, duel }) {
+function Arena({ people, turnUid, wireframe, autoRotate, resetSignal, focusIndex, duel, opening }) {
   const dpr=useCourtResolution();
   const reducedMotion = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
   const controlsRef = useRef(null);
@@ -296,7 +309,7 @@ function Arena({ people, turnUid, wireframe, autoRotate, resetSignal, focusIndex
   const [ready, setReady] = useState(false);
   return h(React.Fragment, null, !ready && h(TrialGroundsLoadingScreen), h(Canvas, { dpr, shadows: true, camera: { position: ringView, fov: 43, near: 0.005, far: 80 }, gl: { antialias: true, powerPreference: "high-performance", alpha: false }, frameloop: (focusIndex < 0 && reducedMotion && !autoRotate) ? "demand" : "always", onCreated: ({ gl }) => { gl.setClearColor("#070910", 1); } },
     h(React.Suspense, { fallback: null },
-      duel ? h(DuelCamera,{duel,count:people.length}) : focusIndex >= 0 ? h(SpeakerCamera, { key: resetSignal, index: focusIndex, count: Math.max(1,people.length) }) : h(CameraRig, { controlsRef, resetSignal }),
+      duel ? h(DuelCamera,{duel,count:people.length}) : focusIndex >= 0 ? h(SpeakerCamera, { key: resetSignal, opening, index: focusIndex, count: Math.max(1,people.length) }) : h(CameraRig, { controlsRef, resetSignal }),
       h(Room, { people, turnUid, wireframe, onReady: setReady }),
       focusIndex < 0 && h(OrbitControls, { ref: controlsRef, makeDefault: true, target: ringTarget, enablePan: false, minDistance: 0, maxDistance: Infinity, minPolarAngle: 0.25, maxPolarAngle: 1.48, dampingFactor: 0.08, enableDamping: true, autoRotate: !!autoRotate && !reducedMotion, autoRotateSpeed: 0.55 }),
       !duel && h(EffectComposer, { multisampling: 0 }, h(Bloom, { intensity: 0.31, luminanceThreshold: 0.79, luminanceSmoothing: 0.28, mipmapBlur: true })))));
@@ -447,6 +460,12 @@ function App() {
   const turnUid = session && "currentSpeakerId" in session ? session.currentSpeakerId : (session && "currentSpeakerUid" in session ? session.currentSpeakerUid : (session?.messages?.length ? session.messages[session.messages.length - 1].uid : ""));
   const selectedCard = myCards.find(card => card.id === selectedCardId);
   const court=useCourt({user,session,campaignId,sessionId,selectedCard,isMaster,setError,busy,setBusy});
+  const opening=useOpening(session,court.duel);
+  useEffect(()=>{
+    if(!opening)return;
+    setPanel("");setWatchId("");setCloseUp(true);setAutoRotate(false);
+    setResetSignal(n=>n+1);
+  },[opening]);
   useEffect(()=>{
     if (!user || !session)return;
     const owned=query(collection(db,"cards"),where("ownerUid","==",user.uid));
@@ -549,7 +568,7 @@ function App() {
   const last = latest && Date.now()-latest.createdAt<15000 && latest.createdAt>=(court.stage?.start?.toMillis()||0) ? latest : null;
   const turn = session?.currentSpeakerId ?? session?.currentSpeakerUid;
   const hasSprite = p => !!(spritePack[p.id]?.idle || spritePack[p.id]?.[presence[p.id]?.expression]);
-  const preferred = seats.find(p => p.id === selectedCardId && hasSprite(p)) || seats.find(hasSprite);
+  const preferred = session.phase==="debate" ? seats[0] : seats.find(p => p.id === selectedCardId && hasSprite(p)) || seats.find(hasSprite);
   const focus = [watchId, turn, seats.find(p => presence[p.id]?.speaking && Date.now()-presence[p.id].updatedAt<120000)?.id, last?.characterId, last?.uid, preferred?.id, selectedCardId]
     .filter(Boolean).map(id => {
       const exact = seats.findIndex(p => p.id === id);
@@ -559,8 +578,8 @@ function App() {
     h("div", { className: "trial-layout" },
       h("section", { className: "trial-arena" },
         h(SceneErrorBoundary, null,
-          h(Arena, { duel:duelView, people: (court.duel&&!duelView?[]:seats).map(p => { const ownerUid = p.ownerUid || p.id, trialProfile = presence[p.id]?.characterId === p.id ? presence[p.id] : {}; return { ...p, ownerUid, name: trialProfile.name || p.name || p.player || "Estudante", trialProfile, spritePack: spritePack[p.id] || {}, sprite: avatarSprite(p, trialProfile.color || colorFor(ownerUid)) }; }), turnUid, wireframe, autoRotate, resetSignal, focusIndex: court.duel?0:closeUp && seats.length ? focus : -1 })),
-        h(TrialHUD, { saveArt: async file=>{
+          h(Arena, { opening, duel:duelView, people: (court.duel&&!duelView?[]:seats).map(p => { const ownerUid = p.ownerUid || p.id, trialProfile = presence[p.id]?.characterId === p.id ? presence[p.id] : {}; return { ...p, ownerUid, name: trialProfile.name || p.name || p.player || "Estudante", trialProfile, spritePack: spritePack[p.id] || {}, sprite: avatarSprite(p, trialProfile.color || colorFor(ownerUid)) }; }), turnUid, wireframe, autoRotate, resetSignal, focusIndex: court.duel?0:(opening||closeUp) && seats.length ? focus : -1 })),
+        h(TrialHUD, { opening, saveArt: async file=>{
             if(!isMaster)return;
             const preparationArt=file?await toOptimizedSprite(file,1920,1080):"";
             await updateDoc(doc(db,"campaigns",campaignId,"tribunals",sessionId),{preparationArt});

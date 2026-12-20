@@ -1,8 +1,9 @@
+import {OpeningTitle} from "./trial-opening.js";
 import React, { useEffect, useState } from "react";
 
 const h = React.createElement;
 
-import {Stage,Wheel,Clock,Archive,VoteScreen,Chat} from "./trial-scenes.js?v=lobby1";
+import {Stage,Wheel,Clock,Archive,VoteScreen,Chat} from "./trial-scenes.js?v=open1";
 import {MasterMenu,SettingsButton,sections} from "./trial-preparation.js";
 function Expressions({ isMaster,selectedCard, expressions, labels, campaignId, sessionId, myExpression, changeExpression, sprites, setPanel, favoritesOnly }) {
   const id=selectedCard?.id;
@@ -41,13 +42,14 @@ export function TrialHUD(props) {
   const faces=h(Expressions,{...props,key:selectedCard?.id||"none"});
   useEffect(()=>{
     const key=e=>{
-      if(panel || e.target.matches("input,textarea,select,button") || e.ctrlKey || e.altKey || e.metaKey)return;
+      if(props.opening || panel || e.target.matches("input,textarea,select,button") || e.ctrlKey || e.altKey || e.metaKey)return;
       if(e.key==="Enter" && session?.phase==="debate"){e.preventDefault();setPanel("chat")}
       if(e.key.toLowerCase()==="e" && !props.court.duel)setPanel("clues");
     };
     window.addEventListener("keydown",key);
     return ()=>window.removeEventListener("keydown",key);
-  },[panel,session?.phase,props.court.duel]);
+  },[panel,session?.phase,props.court.duel,props.opening]);
+  if(props.opening && !matchMedia("(prefers-reduced-motion: reduce)").matches)return h(OpeningTitle,{opening:props.opening,key:props.opening.start});
   return h(React.Fragment, null,
     !props.court.duel && session?.phase!=="preparacao" && panel!=="vote" && !archive && h(React.Fragment,null,
     h("div", { className:"hud-name" },

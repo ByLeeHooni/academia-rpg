@@ -76,7 +76,7 @@ export function Clock({court,session}){
   },[]);
   const start=duel?stage.at.toMillis():stage?.start?.toMillis();
   const limit=duel?90:stage?.duration;
-  const ms=start?Math.max(0,start+limit*1000-now):Math.max(0,now-(session?.updatedAt||now));
+  const ms=start?Math.min(limit*1000,Math.max(0,start+limit*1000+(duel?0:stage.introMs||0)-now)):Math.max(0,now-(session?.updatedAt||now));
   const digits=[Math.floor(ms/60000),Math.floor(ms/1000)%60,Math.floor(ms/10)%100].map(n=>String(n).padStart(2,"0")).join(":");
   if(!start||!limit)return null;
   return h("time",{className:ms<=10000?"urgent":""},ms<=10000?"⚠ ":"",digits);
@@ -108,7 +108,7 @@ export function Stage({panel,duelView,court,session,seats,portrait,isMaster,uid,
         h("footer",null,...["left","right"].map((side,i)=>h("button",{key:side,disabled:done||busy,"aria-pressed":choice===side,onClick:()=>participate(side)},choice===side?"Apoiado ✓":"Apoiar "+([actor,target][i]?.name||"")))),
       recent && h("div",{className:"impact",key:at},"Objeção!"));
   }
-  if(!recent)return null;
+  if(!recent || (session.phase==="debate" && stage.kind==="phase" && session.debateOpenedAt))return null;
   return h("div",{className:"impact",key:at},stage.kind==="agree"?"Concordo!":stage.kind==="resume"?"Debate retomado":session.phase==="debate"?"Tribunal aberto!":session.phase==="votacao"?"Hora do voto":"Veredito",
     actor&&h("small",null,actor.name+"  ›  "+(target?.name||"")));
 }

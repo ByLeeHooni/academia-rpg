@@ -1,3 +1,4 @@
+import {OPENING_MS} from "./trial-opening.js";
 import {useEffect,useState} from "react";
 import {db,doc,collection,onSnapshot,setDoc} from "./firebase/firebase.js?v=session2";
 import {runTransaction,serverTimestamp,writeBatch} from "./transport.js";
@@ -30,8 +31,11 @@ export function useCourt({user,session,campaignId,sessionId,selectedCard,isMaste
     if(!isMaster)return;
     return perform(async()=>{
       const batch=writeBatch(db);
-      batch.update(room,{phase:next,updatedAt:Date.now(),currentSpeakerId:""});
-      batch.set(state,{voteStart:next==="votacao"?serverTimestamp():stage?.voteStart||null,round:crypto.randomUUID(),start:serverTimestamp(),duration:next==="debate"?seconds:next==="encerrado"?0:30,kind:"phase"});
+      const opening=next==="debate";
+      batch.update(room,{phase:next,updatedAt:Date.now(),
+        currentSpeakerId:opening?(session.currentSpeakerId??session.currentSpeakerUid??""):"",
+        debateOpenedAt:opening?serverTimestamp():null});
+      batch.set(state,{introMs:opening?OPENING_MS:0,voteStart:next==="votacao"?serverTimestamp():stage?.voteStart||null,round:crypto.randomUUID(),start:serverTimestamp(),duration:next==="debate"?seconds:next==="encerrado"?0:30,kind:"phase"});
       await batch.commit();
     });
   }
@@ -60,7 +64,7 @@ export function useCourt({user,session,campaignId,sessionId,selectedCard,isMaste
     return perform(()=>runTransaction(db,async tx=>{
       const s=(await tx.get(state)).data();
       if(s?.kind!=="duel" || !s.at.isEqual(stage.at))throw Error("Duelo já encerrado.");
-      const elapsed=s.start?Math.max(0,(s.at.toMillis()-s.start.toMillis())/1000):0;
+      const elapsed=s.start?Math.max(0,(s.at.toMillis()-s.start.toMillis()-(s.introMs||0))/1000):0;
       tx.set(state,{round:crypto.randomUUID(),kind:"resume",start:serverTimestamp(),duration:Math.max(0,Math.ceil((s.duration??seconds)-elapsed))});
     }));
   }

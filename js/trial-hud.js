@@ -4,7 +4,7 @@ import React, { useEffect, useState } from "react";
 
 const h = React.createElement;
 
-import {Stage,Wheel,Clock,Archive,VoteScreen,Chat} from "./trial-scenes.js?v=open1";
+import {Stage,Wheel,Clock,Archive,VoteScreen,Chat} from "./trial-scenes.js?v=ammo1";
 import {MasterMenu,SettingsButton,sections} from "./trial-preparation.js";
 function Expressions({ isMaster,selectedCard, expressions, labels, campaignId, sessionId, myExpression, changeExpression, sprites, setPanel, favoritesOnly }) {
   const id=selectedCard?.id;

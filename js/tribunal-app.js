@@ -13,7 +13,7 @@ import { Bloom, EffectComposer } from "@react-three/postprocessing";
 import { configured, db, doc, collection, query, where, getDoc, getDocs, setDoc, updateDoc, deleteDoc, onSnapshot, arrayUnion } from "./firebase/firebase.js?v=session2";
 import { watchAuth, isGM } from "./firebase/auth.js?v=session2";
 
-import { TrialHUD } from "./trial-hud.js?v=voice1";
+import { TrialHUD } from "./trial-hud.js?v=ammo1";
 import { useCourt } from "./trial-live.js?v=open1";
 import { useOpening, frameOpening, OPENING_MS } from "./trial-opening.js";
 const h = React.createElement;

@@ -118,13 +118,23 @@ export function Wheel({session,court,setPanel,person,propose,busy}){
   const debate=session?.phase==="debate";
   const items=debate?[["Debate",()=>setPanel("chat")],["Pedir votação",propose],["Concordar",()=>court.react("agree",person?.id),3],["Interromper",()=>court.react("duel",person?.id),6]]:
     [[session?.phase==="encerrado"?"Resultado":"Votar",()=>setPanel("vote")],["Munições",()=>setPanel("clues")],["Talentos",()=>setPanel("talents")]];
-  const shift=d=>pick(n=>(n+d+items.length)%items.length);
-  return h("nav",{className:"hud-actions",onWheel:e=>{e.stopPropagation();if(e.deltaY)shift(Math.sign(e.deltaY))}},
-    h("div",{className:"hud-dial",style:{"--turn":index*60+"deg"},"aria-hidden":true}, ...Array.from({length:6},(_,i)=>h("i",{key:i,style:{"--n":i}}))),
+  const shift=d=>pick(n=>n+d);
+  const lastScroll=useRef(-Infinity);
+  return h("nav",{className:"hud-actions","aria-label":"Ações do tribunal",
+    onKeyDown:e=>{
+      if(!["ArrowUp","ArrowDown"].includes(e.key))return;
+      e.preventDefault();shift(e.key==="ArrowUp"?-1:1);
+    },
+    onWheel:e=>{
+      e.stopPropagation();
+      if(!e.deltaY || e.timeStamp-lastScroll.current<130)return;
+      lastScroll.current=e.timeStamp;shift(Math.sign(e.deltaY));
+    }},
+    h("div",{className:"hud-dial",style:{"--turn":index*60+"deg"},"aria-hidden":true},h("i")),
     ...[-1,0,1].map(d=>{
-      const [name,act,cost]=items[(index+d+items.length)%items.length];
+      const [name,act,cost]=items[(index%items.length+d+items.length)%items.length];
       return h("button",{key:d,className:d?"":"hud-primary",disabled:!d&&busy,onClick:d?()=>shift(d):act,
         title:d?"Selecionar "+name:cost?"Gastar "+cost+" de Concentração em "+(person?.name||""):""},
-        name,!d&&cost&&h("small",null,"−"+cost+" Concentração"));
+        d?name:h("span",{key:index},name,cost&&h("small",null,"−"+cost+" Concentração")));
     }));
 }

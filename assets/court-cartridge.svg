@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 420 68" preserveAspectRatio="none">
+ <defs>
+  <linearGradient id="case" x2="0" y2="1">
+   <stop stop-color="#8f4a0b"/><stop offset=".09" stop-color="#ffda64"/><stop offset=".19" stop-color="#fff1aa"/><stop offset=".38" stop-color="#ffdc70"/><stop offset=".76" stop-color="#f9af25"/><stop offset=".92" stop-color="#b3580e"/><stop offset="1" stop-color="#ffe898"/>
+  </linearGradient>
+  <linearGradient id="tip" x2="0" y2="1">
+   <stop stop-color="#8c3117"/><stop offset=".23" stop-color="#ff9f5d"/><stop offset=".34" stop-color="#fff2c4"/><stop offset=".52" stop-color="#ed7c40"/><stop offset=".85" stop-color="#983617"/><stop offset="1" stop-color="#481616"/>
+  </linearGradient>
+ </defs>
+ <path d="M313 6Q375 6 417 34Q375 62 313 62Z" fill="url(#tip)" stroke="#230c0d" stroke-width="3"/>
+ <path d="M320 12Q372 11 405 31Q368 17 320 20Z" fill="#fff4b8" opacity=".6"/>
+ <path d="M1 2H322V66H1Z" fill="url(#case)" stroke="#28100c" stroke-width="3"/>
+ <path d="M46 4H55V64H46ZM61 4H64V64H61ZM309 4H313V64H309ZM316 4H319V64H316Z" fill="#542208"/>
+ <path d="M56 5V63M307 5V63" stroke="#fff3aa" stroke-width="2"/>
+ <path d="M283 25L292 34 283 43M291 25L300 34 291 43" stroke="#723713" stroke-width="3" fill="none"/>
+</svg>

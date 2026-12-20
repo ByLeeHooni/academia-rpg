@@ -10,7 +10,7 @@ import { Bloom, EffectComposer } from "@react-three/postprocessing";
 import { configured, db, doc, collection, query, where, getDoc, getDocs, setDoc, updateDoc, deleteDoc, onSnapshot, arrayUnion } from "./firebase/firebase.js?v=session2";
 import { watchAuth, isGM } from "./firebase/auth.js?v=session2";
 
-import { TrialHUD } from "./trial-hud.js?v=22";
+import { TrialHUD } from "./trial-hud.js?v=hd1";
 import { useCourt } from "./trial-live.js?v=session2";
 const h = React.createElement;
 const params = new URLSearchParams(location.search);
@@ -38,8 +38,8 @@ function AnimatedLights() {
   const group = useRef(null);
   useFrame(({ clock }) => { if (group.current) group.current.rotation.y = Math.sin(clock.elapsedTime * 0.16) * 0.5; });
   return h("group", { ref: group },
-    h("pointLight", { color: "#ff365b", intensity: 34, distance: 14, position: [6, 6, 0], castShadow: false }),
-    h("pointLight", { color: "#33cde2", intensity: 38, distance: 16, position: [-6, 5, 1], castShadow: false }),
+    h("pointLight", { color: "#ff3422", intensity: 34, distance: 14, position: [6, 6, 0], castShadow: false }),
+    h("pointLight", { color: "#ffac6b", intensity: 38, distance: 16, position: [-6, 5, 1], castShadow: false }),
     h("spotLight", { color: "#ffffff", intensity: 65, distance: 24, angle: 0.58, penumbra: 0.7, position: [0, 12, 5], castShadow: true }));
 }
 const TRIAL_GROUNDS_ASSETS = "assets/trial-grounds/";
@@ -92,6 +92,28 @@ function TrialGroundsModel({ wireframe }) {
   return h("primitive", { object: room, position: [0, 0, 0] });
 }
 
+// Fit the visible figure to its podium, ignoring the transparent border of a PNG.
+function spriteBounds(image) {
+  const full = {width:1,height:1,x:0,y:0};
+  if (!image?.width || !image?.height) return full;
+  const canvas=document.createElement("canvas");
+  const scale=Math.min(1,256/Math.max(image.width,image.height));
+  const w=canvas.width=Math.max(1,Math.round(image.width*scale));
+  const h=canvas.height=Math.max(1,Math.round(image.height*scale));
+  try {
+    const ctx=canvas.getContext("2d");
+    ctx.drawImage(image,0,0,w,h);
+    const rgba=ctx.getImageData(0,0,w,h).data;
+    let l=w,t=h,r=0,b=0;
+    for(let y=0;y<h;y++) for(let x=0;x<w;x++){
+      if(rgba[4*(y*w+x)+3]<35) continue;
+      l=Math.min(l,x);r=Math.max(r,x+1);t=Math.min(t,y);b=Math.max(b,y+1);
+    }
+    if (b-t<.25*h || r-l<.08*w) return full;
+    return {width:(r-l)/w,height:(b-t)/h,x:.5-(l+r)/(2*w),y:(b+t)/(2*h)-.5};
+  } catch {return full}
+}
+
 function SpriteCharacter({ person, index, count, turnUid }) {
   const color = palette[index % palette.length];
   const tint = person.trialProfile?.color || color;
@@ -101,15 +123,17 @@ function SpriteCharacter({ person, index, count, turnUid }) {
   const yaw = Math.atan2(-position[0], -position[2]);
   React.useLayoutEffect(() => {
     texture.colorSpace = THREE.SRGBColorSpace;
+    texture.anisotropy = 4;
     texture.needsUpdate = true;
   }, [texture]);
   const aspect = texture.image.width / texture.image.height || 0.72;
-  const height = Math.min(1.22, (count > 8 ? 0.57 : 0.82) / aspect);
+  const bounds = useMemo(()=>spriteBounds(texture.image),[texture]);
+  const height = Math.min(1.22, (count > 8 ? 0.61 : 0.82) * bounds.height / (aspect*bounds.width));
   const lift = Math.max(0, 1.1 - height);
   const [hover, setHover] = useState(false);
   const isTurn = person.id === turnUid || (person.ownerUid && person.ownerUid === turnUid);
-  const center = [0, lift + height / 2, 0];
-  const dimensions = [height * aspect, height];
+  const dimensions = [height * aspect / bounds.height, height / bounds.height];
+  const center = [bounds.x*dimensions[0], lift + height / 2 + bounds.y*dimensions[1], 0];
   const hoverEvents = { onPointerOver: () => setHover(true), onPointerOut: () => setHover(false) };
   return h("group", { position, rotation: [0, yaw, 0] },
     h("mesh", { position: center, ...hoverEvents },
@@ -128,9 +152,9 @@ function Room({ people, turnUid, wireframe, onReady }) {
   useEffect(() => { onReady(true); }, [onReady]);
   return h(React.Fragment, null,
     h("color", { attach: "background", args: ["#070910"] }),
-    h("ambientLight", { intensity: 0.72, color: "#a8b8d0" }),
-    h("hemisphereLight", { intensity: 0.55, color: "#ccd9ff", groundColor: "#11131b" }),
-    h("directionalLight", { position: [-4, 10, 7], intensity: 1.25, color: "#e8efff", castShadow: true }),
+    h("ambientLight", { intensity: 0.89, color: "#ffdcca" }),
+    h("hemisphereLight", { intensity: 0.6, color: "#ffe4d8", groundColor: "#301411" }),
+    h("directionalLight", { position: [-4, 10, 7], intensity: 1.25, color: "#ffe6c8", castShadow: true }),
     h(AnimatedLights),
     h(TrialGroundsModel, { wireframe }),
     ...people.slice(0, PLAYER_COUNT).map((person, i) => h(SpriteCharacter, { key: person.id || i, person, index: i, count: Math.min(people.length, PLAYER_COUNT), turnUid })));
@@ -182,18 +206,17 @@ class SceneErrorBoundary extends React.Component {
       return h("div", { className: "trial-loading", role: "alert" },
         h("div", { className: "trial-error-card" },
           h("b", null, "FALHA AO CARREGAR O MAPA 3D"),
-          h("p", null, "Nǜo foi poss��vel carregar o Trial Grounds. Recarregue a pǭgina."),
+          h("p", null, "Não foi possível carregar o mapa. Recarregue a página."),
           h("p", { style: { marginTop: 10, fontSize: 10, color: "#a7aab3" } }, String(this.state.error?.message || this.state.error || "Erro desconhecido"))));
     }
     return this.props.children;
   }
 }
+// The action is framed at eye level. Pull back before panning across the circle.
 function SpeakerCamera({ index, count }) {
   const { camera, size, gl } = useThree();
   const reduced = useMemo(() => window.matchMedia("(prefers-reduced-motion: reduce)").matches, []);
-  const angle = useRef(null);
-  const moved=useRef(-10);
-  const zoom = useRef(1);
+  const angle = useRef(null), entered = useRef(0), zoom = useRef(1);
   const [x, , z] = playerPosition(index, count);
   const target = Math.atan2(x, z);
   React.useLayoutEffect(() => {
@@ -207,29 +230,76 @@ function SpeakerCamera({ index, count }) {
   useFrame(({clock}, dt) => {
     if (angle.current == null || reduced) angle.current = target;
     const diff = target - angle.current;
-    const delta=Math.atan2(Math.sin(diff),Math.cos(diff));
-    if(Math.abs(delta)>0.12)moved.current=clock.elapsedTime;
-    const cut=reduced?0:Math.exp(-3*Math.max(0,clock.elapsedTime-moved.current));
-    angle.current += Math.atan2(Math.sin(diff), Math.cos(diff)) * (1 - Math.exp(-8 * dt));
-    camera.position.set(0, 0.93 + cut*0.22, 0);
-    camera.lookAt(Math.sin(angle.current) * 1.41, 0.86 - cut*0.21, Math.cos(angle.current) * 1.41);
-    const fov = 2 * Math.atan(Math.max((count>2?0.365:0.28) + cut*0.15, 0.25 * size.height / size.width) * zoom.current) * 180 / Math.PI;
-    if (camera.fov !== fov) { camera.fov = fov; camera.updateProjectionMatrix(); }
+    const delta = Math.atan2(Math.sin(diff), Math.cos(diff));
+    if (Math.abs(delta) > .08) entered.current = clock.elapsedTime;
+    const age = clock.elapsedTime - entered.current;
+    const pull = reduced ? 0 : Math.exp(-2.7*age);
+    const wide = reduced || zoom.current!==1 ? 0 : THREE.MathUtils.smoothstep(-Math.cos(age*.42),.05,.96);
+    angle.current += delta * (1 - Math.exp(-7.6 * dt));
+    const yaw = angle.current;
+    const aim = .986 - wide*.154 - pull*.12;
+    camera.position.set(0, .947 + pull*.18, 0);
+    camera.lookAt(Math.sin(yaw)*1.41, aim, Math.cos(yaw)*1.41);
+    const fov = 2*Math.atan(Math.max(.222 + wide*.12 + pull*.102, .217*size.height/size.width)*zoom.current)*180/Math.PI;
+    if (Math.abs(camera.fov - fov)>.001) { camera.fov=fov;camera.updateProjectionMatrix(); }
   }, -1);
   return null;
 }
 
-function Arena({ people, turnUid, wireframe, autoRotate, resetSignal, focusIndex }) {
+// Two views of the same world and renderer. Each half follows its own podium.
+function DuelCamera({duel,count}) {
+  const lens = useMemo(()=>new THREE.PerspectiveCamera(34,1,.005,80),[]);
+  const ratio = useRef(.5);
+  const reduced = useMemo(()=>matchMedia("(prefers-reduced-motion: reduce)").matches,[]);
+  useFrame(({scene,gl,size,clock},dt)=>{
+    const {width,height}=size;
+    ratio.current = reduced ? duel.split : THREE.MathUtils.damp(ratio.current,duel.split,13,dt);
+    const boundary=Math.round(width*ratio.current);
+    const ui=gl.domElement.closest(".trial-arena");
+    ui?.style.setProperty("--duel-x",boundary+"px");
+    gl.setScissorTest(true);
+    try{
+      duel.indices.forEach((index,i)=>{
+        const [x,,z]=playerPosition(index,count);
+        const w=i?width-boundary:boundary;
+        if(!w)return;
+        const shift=reduced?0:Math.sin(clock.elapsedTime*.65+i*Math.PI)*.04;
+        lens.aspect=w/height;
+        lens.fov=Math.atan(Math.max(.316+shift,.145/lens.aspect))*360/Math.PI;
+        lens.position.set(0,.93,0);
+        lens.lookAt(x,.883-shift,z);
+        lens.updateProjectionMatrix();
+        gl.setViewport(i?boundary:0,0,w,height);
+        gl.setScissor(i?boundary:0,0,w,height);
+        gl.render(scene,lens);
+      });
+    } finally {
+      gl.setScissorTest(false);
+      gl.setViewport(0,0,width,height);
+    }
+  },1);
+  return null;
+}
+
+function useCourtResolution(){
+  const measure=()=>Math.min(2,Math.max(1,Math.min(1920/window.innerWidth,1080/window.innerHeight)));
+  const [ratio,setRatio]=useState(measure);
+  useEffect(()=>{const resize=()=>setRatio(measure());window.addEventListener("resize",resize);return ()=>window.removeEventListener("resize",resize)},[]);
+  return ratio;
+}
+
+function Arena({ people, turnUid, wireframe, autoRotate, resetSignal, focusIndex, duel }) {
+  const dpr=useCourtResolution();
   const reducedMotion = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
   const controlsRef = useRef(null);
 
   const [ready, setReady] = useState(false);
-  return h(React.Fragment, null, !ready && h(TrialGroundsLoadingScreen), h(Canvas, { dpr: [0.8, 1.35], shadows: true, camera: { position: ringView, fov: 43, near: 0.005, far: 80 }, gl: { antialias: true, powerPreference: "high-performance", alpha: false }, frameloop: (focusIndex < 0 && reducedMotion && !autoRotate) ? "demand" : "always", onCreated: ({ gl }) => { gl.setClearColor("#070910", 1); } },
+  return h(React.Fragment, null, !ready && h(TrialGroundsLoadingScreen), h(Canvas, { dpr, shadows: true, camera: { position: ringView, fov: 43, near: 0.005, far: 80 }, gl: { antialias: true, powerPreference: "high-performance", alpha: false }, frameloop: (focusIndex < 0 && reducedMotion && !autoRotate) ? "demand" : "always", onCreated: ({ gl }) => { gl.setClearColor("#070910", 1); } },
     h(React.Suspense, { fallback: null },
-      focusIndex >= 0 ? h(SpeakerCamera, { key: resetSignal, index: focusIndex, count: Math.max(1,people.length) }) : h(CameraRig, { controlsRef, resetSignal }),
+      duel ? h(DuelCamera,{duel,count:people.length}) : focusIndex >= 0 ? h(SpeakerCamera, { key: resetSignal, index: focusIndex, count: Math.max(1,people.length) }) : h(CameraRig, { controlsRef, resetSignal }),
       h(Room, { people, turnUid, wireframe, onReady: setReady }),
       focusIndex < 0 && h(OrbitControls, { ref: controlsRef, makeDefault: true, target: ringTarget, enablePan: false, minDistance: 0, maxDistance: Infinity, minPolarAngle: 0.25, maxPolarAngle: 1.48, dampingFactor: 0.08, enableDamping: true, autoRotate: !!autoRotate && !reducedMotion, autoRotateSpeed: 0.55 }),
-      h(EffectComposer, { multisampling: 0 }, h(Bloom, { intensity: 0.62, luminanceThreshold: 0.66, luminanceSmoothing: 0.28, mipmapBlur: true })))));
+      !duel && h(EffectComposer, { multisampling: 0 }, h(Bloom, { intensity: 0.31, luminanceThreshold: 0.79, luminanceSmoothing: 0.28, mipmapBlur: true })))));
 }
 
 function App() {
@@ -472,6 +542,9 @@ function App() {
   if (!campaignId || !sessionId) return h("main", { className: "trial-gate" }, h("h1", null, "Sala não selecionada"), h("p", null, "Abra o Tribunal a partir da campanha ou da ficha do jogador."), h("a", { className: "trial-button bright", href: backUrl }, "Voltar ao sistema de fichas"));
   if (error && (!campaign || !session)) return h("main", { className: "trial-gate" }, h("h1", null, "Acesso ao Tribunal"), h("p", { className: "trial-error" }, error), h("a", { className: "trial-button", href: backUrl }, "Voltar à campanha"));
   const seats = people.slice(0, PLAYER_COUNT);
+  const pair = court.duel ? [court.stage.actor,court.stage.target].map(id=>seats.findIndex(p=>p.id===id)) : [];
+  const leftVotes=court.duel?court.count("left"):0, rightVotes=court.duel?court.count("right"):0;
+  const duelView = pair.length && pair.every(i=>i>=0) ? {indices:pair,split:.5+.25*(leftVotes-rightVotes)/Math.max(1,leftVotes+rightVotes)} : null;
   const latest = session?.messages?.at(-1);
   const last = latest && Date.now()-latest.createdAt<15000 && latest.createdAt>=(court.stage?.start?.toMillis()||0) ? latest : null;
   const turn = session?.currentSpeakerId ?? session?.currentSpeakerUid;
@@ -486,8 +559,8 @@ function App() {
     h("div", { className: "trial-layout" },
       h("section", { className: "trial-arena" },
         h(SceneErrorBoundary, null,
-          h(Arena, { people: (court.duel?[]:people).map(p => { const ownerUid = p.ownerUid || p.id, trialProfile = presence[p.id]?.characterId === p.id ? presence[p.id] : {}; return { ...p, ownerUid, name: trialProfile.name || p.name || p.player || "Estudante", trialProfile, spritePack: spritePack[p.id] || {}, sprite: avatarSprite(p, trialProfile.color || colorFor(ownerUid)) }; }), turnUid, wireframe, autoRotate, resetSignal, focusIndex: court.duel?0:closeUp && seats.length ? focus : -1 })),
-        h(TrialHUD, { court, uid:user.uid, counts, myVote:myVote?.createdAt>=voteStart?myVote:null, castVote, busy, send, propose:()=>{send(null,"Solicito a abertura da votação.");setPanel("chat")}, message, setMessage,
+          h(Arena, { duel:duelView, people: (court.duel&&!duelView?[]:seats).map(p => { const ownerUid = p.ownerUid || p.id, trialProfile = presence[p.id]?.characterId === p.id ? presence[p.id] : {}; return { ...p, ownerUid, name: trialProfile.name || p.name || p.player || "Estudante", trialProfile, spritePack: spritePack[p.id] || {}, sprite: avatarSprite(p, trialProfile.color || colorFor(ownerUid)) }; }), turnUid, wireframe, autoRotate, resetSignal, focusIndex: court.duel?0:closeUp && seats.length ? focus : -1 })),
+        h(TrialHUD, { duelView, court, uid:user.uid, counts, myVote:myVote?.createdAt>=voteStart?myVote:null, castVote, busy, send, propose:()=>{send(null,"Solicito a abertura da votação.");setPanel("chat")}, message, setMessage,
           portrait:p=>spritePack[p.id]?.[presence[p.id]?.expression] || spritePack[p.id]?.idle || avatarSprite(p,colorFor(p.ownerUid||p.id)), seats, focus, presence, session, phase: phaseName(session?.phase), backUrl, selectedCard, myExpression,
           expressions: EXPRESSIONS, labels: EXPRESSION_LABELS, changeExpression, panel, setPanel, isMaster, error,
           watchId, setWatchId, closeUp, setCloseUp, autoRotate, setAutoRotate, wireframe, setWireframe,

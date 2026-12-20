@@ -1,6 +1,6 @@
 import React, { useEffect, useState, useRef } from "react";
 const h = React.createElement;
-export function Archive({clues, close}) {
+export function Archive({clues,close,person,portrait}) {
   const [category,filter] = useState("");
   const [index,select] = useState(0);
   const list = clues.filter(c => !category || c.cat === category);
@@ -17,7 +17,7 @@ export function Archive({clues, close}) {
     return () => window.removeEventListener("keydown",key);
   },[list.length]);
   const active = useRef(null);
-  useEffect(()=>active.current?.scrollIntoView({block:"nearest"}),[index]);
+  useEffect(()=>{ active.current?.scrollIntoView({block:"nearest"}); },[index]);
   return h("section",{className:"court-screen archive"},
     h("header",null,h("button",{onClick:close,"aria-label":"Fechar arquivo"},"×"),"Evidências",h("span",null," / Arquivo")),
     h("div",{className:"archive-body"},
@@ -25,9 +25,9 @@ export function Archive({clues, close}) {
         h("option",{value:""},"Todas as categorias"),...[...new Set(clues.map(c=>c.cat).filter(Boolean))].map(c=>h("option",{key:c},c))),
         ...list.map((c,i)=>h("button",{key:i,ref:i===index?active:null,"aria-pressed":i===index,onClick:()=>select(i)},(i+1)+". "+c.name))),
       h("article",null,item ? h(React.Fragment,null,
-        h("div",{className:"case-art"},h("b",null,String(index+1).padStart(2,"0"))),
+        h("div",{className:"case-art"},h("b",null,String(index+1).padStart(2,"0")),h("svg",{viewBox:"0 0 100 100","aria-hidden":true},h("path",{fill:"#26171a",stroke:"#ffc564",strokeWidth:3,d:"M23 13H80V90H23Z"}),h("path",{fill:"#fff1ce",d:"M30 10H76L85 20V85H30Z"}),h("path",{stroke:"#30151c",strokeWidth:4,d:"M38 25H70M38 36H76M38 48H63M38 60H70"}),h("circle",{cx:69,cy:70,r:11,fill:"#a81520"}))),
         h("h2",null,item.name),h("small",null,[item.cat,item.loc,item.rel].filter(Boolean).join(" · ")),h("p",null,item.desc)):"Nenhuma evidência na ficha ativa."),
-      h("strong",null,"Evidências")),
+      h("div",{className:"case-witness"},person&&h("img",{src:portrait(person),alt:person.name}))),
     h("footer",null,"↑ ↓  Selecionar      Esc  Voltar"));
 }
 
@@ -53,7 +53,7 @@ export function VoteScreen({seats,portrait,counts,myVote,castVote,busy,session,c
 
 export function Chat({seats,session,send,message,setMessage,busy,close}){
   const end=useRef(null);
-  useEffect(()=>end.current?.scrollIntoView({block:"nearest"}),[session.messages.length]);
+  useEffect(()=>{ end.current?.scrollIntoView({block:"nearest"}); },[session.messages.length]);
   return h("div",{className:"court-chat"},
     h("button",{onClick:close,"aria-label":"Fechar conversa"},"×"),
     h("div",null,...session.messages.slice(-60).map((m,i)=>h("p",{key:i},
@@ -77,7 +77,7 @@ export function Clock({court,session}){
   return h("time",{className:ms<=10000?"urgent":""},ms<=10000?"⚠ ":"",digits);
 }
 
-export function Stage({court,session,seats,portrait,isMaster,uid,busy,setPanel,clock,selectedCard,faces,backUrl}){
+export function Stage({duelView,court,session,seats,portrait,isMaster,uid,busy,setPanel,clock,selectedCard,faces,backUrl}){
   const {stage,duel,count,choice,participate}=court;
   const actor=seats.find(p=>p.id===stage?.actor), target=seats.find(p=>p.id===stage?.target);
   const [all,showAll]=useState(false);
@@ -89,20 +89,20 @@ export function Stage({court,session,seats,portrait,isMaster,uid,busy,setPanel,c
     isMaster&&h("button",{onClick:()=>setPanel("master")},"Mestre"));
   const participants=new Set(seats.map(p=>p.ownerUid||p.id));
   if(session?.phase==="preparacao")return h("section",{className:"court-screen preparation"},
-    h("header",null,"Preparação",clock),controls,
+    h("header",null,"Preparação do Tribunal",clock),controls,
     h("p",null,session.title),
-    selectedCard && h("img",{src:portrait(seats.find(p=>p.id===selectedCard.id)||selectedCard),alt:""}),
+    h("div",{className:"ready-cast","aria-hidden":true}, ...[...seats.filter(p=>p.id!==selectedCard?.id).slice(0,4),seats.find(p=>p.id===selectedCard?.id)||selectedCard].filter(Boolean).map((p,i)=>h("img",{key:p.id,src:portrait(p),alt:""}))),
     h("nav",null,...[["profile","Ficha e expressões"],["clues","Evidências"],["camera","Câmera"]].map(([id,label])=>h("button",{key:id,onClick:()=>setPanel(id)},label))),
-    h("footer",null,h("strong",null,"Prontos  "+count("ready")+" / "+participants.size),
+    h("footer",null,h("strong",null,"Jogadores prontos",h("b",null,count("ready")+" / "+participants.size)),
       h("button",{disabled:busy||!selectedCard,onClick:()=>participate(choice==="ready"?"wait":"ready")},choice==="ready"?"Pronto ✓":"Estou pronto")));
   if(duel){
     const left=count("left"),right=count("right"),done=now-at>=90000;
     const playing=[actor,target].some(p=>p && (p.ownerUid||p.id)===uid);
     const split=50+25*(left-right)/Math.max(1,left+right);
-    return h("section",{className:"court-screen versus",style:{"--split":split+"%"}},
+    return h("section",{className:"court-screen versus"+(duelView?" live-split":""),style:{"--split":split+"%"}},
       ...[actor,target].map((p,i)=>h("article",{key:i,className:i?"blue":"red"},
         h("header",null,h("strong",null,i?right:left),p?.name||"Participante"),
-        p&&h("img",{src:portrait(p),alt:p.name}))),
+        p&&!duelView&&h("img",{src:portrait(p),alt:p.name}))),
       h("div",{className:"seam"}),h("div",{className:"duel-time"},clock,
         done&&h("b",null,left===right?"Empate":(left>right?actor:target)?.name),
         isMaster&&h("button",{disabled:busy,onClick:court.finish},"Finalizar")),

@@ -137,6 +137,7 @@ async function main() {
       updatedAt: 1,
     },
     "cards/hero": hero,
+    "pub/target": { ownerUid: master.uid, camp: "school", name: "Mestre" },
     "pub/hero": {
       ownerUid: player.uid,
       camp: "school",
@@ -320,7 +321,43 @@ async function main() {
       "hero",
     );
     if (!edge) assert.equal(objects.size, 1);
-    console.log("Trial and sprite upload/download OK");
+    await second.setViewportSize({ width: 1920, height: 1080 });
+    await second.waitForFunction(() => {
+      const canvas = document.querySelector(".trial-arena canvas");
+      return canvas?.width === 1920 && canvas.height === 1080;
+    });
+    await second.locator(".preparation nav button").nth(1).click();
+    await second.locator(".archive").waitFor();
+    await second.keyboard.press("Escape");
+    await second.locator(".archive").waitFor({ state: "detached" });
+    await mutate(master, [
+      update(room, { phase: "debate" }),
+      set(room + "/live/state", {
+        kind: "phase",
+        round: "screen-test",
+        start: { $now: true },
+        duration: 90,
+      }),
+    ]);
+    await second.locator(".hud-name").waitFor();
+    await mutate(player, reaction("duel", 15));
+    await second.locator(".live-split").waitFor();
+    await second.waitForFunction(
+      () =>
+        !!document
+          .querySelector(".trial-arena")
+          .style.getPropertyValue("--duel-x"),
+    );
+    await mutate(master, [
+      set(room + "/live/state", {
+        kind: "resume",
+        round: "return",
+        start: { $now: true },
+        duration: 90,
+      }),
+    ]);
+    await second.locator(".hud-name").waitFor();
+    console.log("Full HD, archive, live duel, debate and sprites OK");
     await p.goto(base + "#biblioteca");
     await p.locator('[data-k="sprites"]').first().click();
     await p.locator("[data-rename-pack]").first().click();

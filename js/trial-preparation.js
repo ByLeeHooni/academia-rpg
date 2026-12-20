@@ -29,8 +29,8 @@ function Countdown({ stage }) {
 export function Preparation({
   court,
   session,
-  seats,
-  selectedCard,
+  isMaster,
+  uid,
   busy,
   backUrl,
   setPanel,
@@ -40,9 +40,9 @@ export function Preparation({
   const menu = useRef(null);
   const ids = Object.keys(sections);
   const ready = court.choice === "ready";
-  const total = new Set(seats.map((p) => p.ownerUid || p.id)).size;
+  const total = court.roster.length;
   const toggle = () => {
-    if (selectedCard && !busy) court.participate(ready ? "wait" : "ready");
+    if (court.inRoster && !busy) court.participate(ready ? "wait" : "ready");
   };
   useEffect(() => {
     const key = (e) => {
@@ -112,10 +112,23 @@ export function Preparation({
         ),
       ),
     ),
+    h("section",{className:"waiting-list","aria-label":"Lista de espera"},
+      h("h2",null,"Lista de espera",h("small",null,court.readyCount+" / "+total)),
+      h("ul",null,...court.roster.map(p=>
+        h("li",{key:p.ownerUid,"data-ready":p.ready},
+          h("b",null,p.avatar?h("img",{src:p.avatar,alt:""}):(p.name||"?")[0]),
+          h("div",null,h("strong",null,p.name||p.player||"Sem nome"),
+            h("small",null,[p.player,p.master?"Mestre":"",p.ownerUid===uid?"Você":""].filter(Boolean).join(" · "))),
+          h("span",null,p.ready?"✓ Pronto":"Aguardando")))),
+      h("p",{role:"status"},!total?"Nenhum jogador na roda":court.canStart?
+        (isMaster?"Todos prontos. Inicie o debate.":"Aguardando o mestre iniciar") :
+        (total-court.readyCount===1?"Falta 1 confirmação":"Faltam "+(total-court.readyCount)+" confirmações")),
+      isMaster && h("button",{className:"start-trial",disabled:busy||!court.canStart,onClick:()=>court.phase("debate")},"Iniciar debate")
+    ),
     h(
       "footer",
       null,
-      h(
+      court.inRoster && h(
         "span",
         { className: "ready-key" },
         h("kbd", null, "Enter"),
@@ -124,20 +137,18 @@ export function Preparation({
       h("strong", null, "Jogadores", h("br"), "prontos"),
       h(
         "output",
-        { key: court.count("ready") },
-        h("b", null, court.count("ready")),
+        { key: court.readyCount },
+        h("b", null, court.readyCount),
         "/",
         total,
       ),
-      h(
+      court.inRoster && h(
         "button",
         {
-          disabled: busy || !selectedCard,
+          disabled: busy,
           onClick: toggle,
           "aria-pressed": ready,
-          title: !selectedCard
-            ? "Abra o Tribunal por uma ficha da campanha"
-            : undefined,
+          title: ready ? "Cancelar confirmação" : "Confirmar presença",
         },
         ready ? "Pronto ✓" : "Estou pronto",
       ),

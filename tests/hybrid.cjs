@@ -367,6 +367,22 @@ async function main() {
     await p.goto(
       base + "tribunal.html?campaign=school&session=room&card=target",
     );
+    const start = p.locator(".start-trial");
+    const readyButton = page => page.locator(".lobby footer button");
+    await start.waitFor();
+    assert.equal(await second.locator(".start-trial").count(),0);
+    assert.equal(await p.locator(".waiting-list li").count(),2);
+    assert.ok(await start.isDisabled());
+    await readyButton(second).click();
+    await p.locator('.waiting-list li[data-ready=true]').first().waitFor();
+    assert.ok(await start.isDisabled());
+    await readyButton(p).click();
+    await p.locator(".start-trial:enabled").waitFor();
+    await readyButton(second).click();
+    await p.locator(".start-trial:disabled").waitFor();
+    await readyButton(second).click();
+    await p.locator(".start-trial:enabled").waitFor();
+    console.log("Waiting list, cancellation and master-only start OK");
     await p.locator(".trial-gear").click();
     await p.locator(".backdrop-upload input").setInputFiles({
       name: "backdrop.png",
@@ -390,7 +406,9 @@ async function main() {
     await p.waitForFunction(
       () => document.querySelector(".trial-turn-field select").value === "hero",
     );
-    await p.getByText("Abrir debate", { exact: true }).click();
+    assert.ok(await p.getByText("Abrir debate", { exact: true }).isEnabled());
+    await p.keyboard.press("Escape");
+    await start.click();
     const starts = await Promise.all(
       [p, second].map(async (page) => {
         const opening = page.locator(".debate-opening");

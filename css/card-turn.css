@@ -1,5 +1,5 @@
 .tabs button[data-a="rt"][data-k="tribunal"]{
-  background:linear-gradient(90deg,#ff526e,#d476ff,#64cfff,#62ffbb,#ffdc71,#ff526e) bottom/200% 2px no-repeat;
+  background:linear-gradient(90deg,#ff526e,#d476ff,#64cfff,#62ffbb,#ffdc71,#ff526e) 0 100%/200% 2px repeat-x;
   animation:trial-spectrum 5s linear infinite;color:white;border-bottom:0;font-weight:800
 }
 .tabs button[data-k="tribunal"]::before{
@@ -7,7 +7,7 @@
   background:#ff5873;box-shadow:0 0 7px #ff5873;animation:trial-hue 5s linear infinite
 }
 .tabs button[data-a="rt"][data-k="tribunal"].on{background-color:#ffffff12}
-@keyframes trial-spectrum{to{background-position:200% bottom}}
+@keyframes trial-spectrum{to{background-position:200% 100%}}
 @keyframes trial-hue{to{filter:hue-rotate(360deg)}}
 @media(prefers-reduced-motion:reduce){.tabs button[data-a="rt"][data-k="tribunal"],.tabs button[data-k="tribunal"]::before{animation:none}}
 .card-removal{margin:auto;width:min(420px,92vw);box-sizing:border-box;background:#121214;color:#fff;border:1px solid #38373c;border-radius:7px;padding:24px;box-shadow:0 14px 70px #000b}

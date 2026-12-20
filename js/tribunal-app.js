@@ -13,8 +13,8 @@ import { Bloom, EffectComposer } from "@react-three/postprocessing";
 import { configured, db, doc, collection, query, where, getDoc, getDocs, setDoc, updateDoc, deleteDoc, onSnapshot, arrayUnion } from "./firebase/firebase.js?v=session2";
 import { watchAuth, isGM } from "./firebase/auth.js?v=session2";
 
-import { TrialHUD } from "./trial-hud.js?v=turn1";
-import { useCourt } from "./trial-live.js?v=open1";
+import { TrialHUD } from "./trial-hud.js?v=wait1";
+import { useCourt } from "./trial-live.js?v=wait1";
 import { useOpening, frameOpening, OPENING_MS } from "./trial-opening.js";
 const h = React.createElement;
 const params = new URLSearchParams(location.search);
@@ -503,7 +503,7 @@ function App() {
   const isMaster = !!user && !!campaign && campaign.ownerUid === user.uid && gm;
   const turnUid = session && "currentSpeakerId" in session ? session.currentSpeakerId : (session && "currentSpeakerUid" in session ? session.currentSpeakerUid : (session?.messages?.length ? session.messages[session.messages.length - 1].uid : ""));
   const selectedCard = myCards.find(card => card.id === selectedCardId);
-  const court=useCourt({user,session,campaignId,sessionId,selectedCard,isMaster,setError,busy,setBusy});
+  const court=useCourt({user,campaign,seats:people.slice(0,PLAYER_COUNT),session,campaignId,sessionId,selectedCard,isMaster,setError,busy,setBusy});
   const opening=useOpening(session,court.duel);
   useEffect(()=>{
     if(!opening)return;
@@ -700,7 +700,7 @@ function App() {
           h("div", { className: "trial-phase-actions" },
             h("button",{disabled:busy,onClick:()=>setPhase("preparacao")},"Preparação"),
             court.duel && h("button",{disabled:busy,onClick:court.finish},"Finalizar duelo"),
-            h("button", { disabled: busy, className: session?.phase === "debate" ? "selected" : "", onClick: () => setPhase("debate") }, "Abrir debate"),
+            h("button", { disabled: busy || !court.canStart, title:court.canStart?"Iniciar debate":"Todos devem confirmar na preparação", className: session?.phase === "debate" ? "selected" : "", onClick: () => setPhase("debate") }, "Abrir debate"),
             h("button", { disabled: busy, className: session?.phase === "votacao" ? "selected" : "", onClick: () => setPhase("votacao") }, "Abrir votação"),
             h("button", { disabled: busy, className: session?.phase === "encerrado" ? "selected" : "", onClick: () => setPhase("encerrado") }, "Encerrar"),
           )),

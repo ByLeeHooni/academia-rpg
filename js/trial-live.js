@@ -1,7 +1,7 @@
 import {OPENING_MS} from "./trial-opening.js";
 import {useEffect,useState} from "react";
 import {db,doc,collection,onSnapshot,setDoc} from "./firebase/firebase.js?v=session2";
-import {runTransaction,serverTimestamp,writeBatch} from "./transport.js";
+import {runTransaction,serverTimestamp} from "./transport.js";
 
 export function balance(value,kind){
   const cost={agree:3,duel:6}[kind];
@@ -9,7 +9,17 @@ export function balance(value,kind){
   return value-cost;
 }
 
-export function useCourt({user,session,campaignId,sessionId,selectedCard,isMaster,setError,busy,setBusy}){
+function participants(cards, campaign) {
+  const members = new Set([campaign?.ownerUid, ...(campaign?.members || [])]);
+  const unique = new Map();
+  for(const card of cards){
+    if(!card.ownerUid || !members.has(card.ownerUid) || unique.has(card.ownerUid))continue;
+    unique.set(card.ownerUid,card);
+  }
+  return [...unique.values()];
+}
+
+export function useCourt({user,seats,campaign,session,campaignId,sessionId,selectedCard,isMaster,setError,busy,setBusy}){
   const [stage,setStage]=useState(null), [players,setPlayers]=useState({});
   const [seconds,setSeconds]=useState(900);
   const room=db && doc(db,"campaigns",campaignId||"-","tribunals",sessionId||"-");
@@ -27,17 +37,34 @@ export function useCourt({user,session,campaignId,sessionId,selectedCard,isMaste
     setBusy(true);setError("");
     try{await fn()}catch(e){setError(e.message)}finally{setBusy(false)}
   };
+  const round=stage?.round || "initial";
+  const readyForRound=entry=>entry?.key===round && entry.choice==="ready";
+  const roster=participants(seats,campaign).map(card=>({
+    ...card,ready:readyForRound(players[card.ownerUid]),master:card.ownerUid===campaign.ownerUid
+  }));
+  const readyCount=roster.filter(p=>p.ready).length;
+  const allReady=roster.length>0 && readyCount===roster.length;
+  const inRoster=roster.some(p=>p.ownerUid===uid);
+  const canStart=session?.phase==="preparacao" && allReady;
   function phase(next){
-    if(!isMaster)return;
-    return perform(async()=>{
-      const batch=writeBatch(db);
+    if(!isMaster || (next==="debate" && !canStart))return;
+    return perform(()=>runTransaction(db,async batch=>{
       const opening=next==="debate";
+      if(opening){
+        // Recheck the round and every confirmation in the same versioned commit.
+        const [current,live,...votes]=await Promise.all([
+          batch.get(room),batch.get(state),
+          ...roster.map(p=>batch.get(doc(room,"participation",p.ownerUid)))
+        ]);
+        if(current.data()?.phase!=="preparacao" || (live.data()?.round||"initial")!==round ||
+           votes.some(v=>!readyForRound(v.data())))
+          throw Error("A lista de espera mudou. Confira as confirmações.");
+      }
       batch.update(room,{phase:next,updatedAt:Date.now(),
         currentSpeakerId:opening?(session.currentSpeakerId??session.currentSpeakerUid??""):"",
         debateOpenedAt:opening?serverTimestamp():null});
       batch.set(state,{introMs:opening?OPENING_MS:0,voteStart:next==="votacao"?serverTimestamp():stage?.voteStart||null,round:crypto.randomUUID(),start:serverTimestamp(),duration:next==="debate"?seconds:next==="encerrado"?0:30,kind:"phase"});
-      await batch.commit();
-    });
+    }));
   }
   const duel=session?.phase==="debate" && stage?.kind==="duel";
   function react(kind,target){
@@ -70,5 +97,5 @@ export function useCourt({user,session,campaignId,sessionId,selectedCard,isMaste
   }
   const key=duel?stage.at.toMillis():stage?.round||"initial";
   const entries=Object.values(players).filter(p=>(p.key?.toMillis?.()??p.key)===key);
-  return {stage,seconds,setSeconds,phase,duel,react,participate,finish,choice:(players[uid]?.key?.toMillis?.()??players[uid]?.key)===key?players[uid].choice:"",count:c=>entries.filter(p=>p.choice===c).length};
+  return {roster,readyCount,canStart,inRoster,stage,seconds,setSeconds,phase,duel,react,participate,finish,choice:(players[uid]?.key?.toMillis?.()??players[uid]?.key)===key?players[uid].choice:"",count:c=>entries.filter(p=>p.choice===c).length};
 }

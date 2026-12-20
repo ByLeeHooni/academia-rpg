@@ -50,7 +50,7 @@ disableinvite:async e=>{const o=S.camps[e.i];if(!o||o.ownerUid!==AC.uid||!confir
 newcmb:e=>{const o=S.camps[e.i];if(!o||o.ownerUid!==AC.uid)return;const n=prompt("Nome do combate:");if(n){o.combats=o.combats||[];o.combats.push({name:n,date:new Date().toLocaleDateString("pt-BR"),parts:[]});ct="cmb";save();render()}},
 newtribunal:e=>window.manageTribunal(S.camps[+e.i]?.id,"new"),
 openTribunal:e=>{AC.openTribunal(e.campaignId,e.id);render()},
-tribunalphase:async e=>{try{await AC.setTribunalPhase(e.campaignId,e.id,e.phase)}catch(err){alert(err.message)}},
+tribunalphase:async e=>{if(e.phase==="debate"){location.href="./tribunal.html?campaign="+encodeURIComponent(e.campaignId)+"&session="+encodeURIComponent(e.id);return}try{await AC.setTribunalPhase(e.campaignId,e.id,e.phase)}catch(err){alert(err.message)}},
 tribunalsend:async e=>{const input=$("#tribunalMessage"),text=input?.value.trim();if(!text)return;input.value="";try{await AC.sendTribunalMessage(e.campaignId,e.id,text)}catch(err){const current=$("#tribunalMessage");if(current)current.value=text;alert(err.message)}},
 tribunalvote:async e=>{try{await AC.castTribunalVote(e.campaignId,e.id,e.suspectId);render()}catch(err){alert(err.message)}},
 addpart:e=>{const o=S.camps[e.i];if(o?.ownerUid!==AC.uid)return;o.combats[e.k].parts.push({n:"Novo",c:50,ini:0});save();render()},

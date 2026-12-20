@@ -4,8 +4,8 @@ import React, { useEffect, useState } from "react";
 
 const h = React.createElement;
 
-import {Stage,Wheel,Clock,Archive,VoteScreen,Chat} from "./trial-scenes.js?v=turn1";
-import {MasterMenu,SettingsButton,sections} from "./trial-preparation.js";
+import {Stage,Wheel,Clock,Archive,VoteScreen,Chat} from "./trial-scenes.js?v=wait1";
+import {MasterMenu,SettingsButton,sections} from "./trial-preparation.js?v=wait1";
 function Expressions({ selectedCard, expressions, labels, myExpression, changeExpression, sprites, favoritesOnly }) {
   const id=selectedCard?.id;
   const storageKey="trial-favorites-"+id;

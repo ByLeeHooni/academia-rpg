@@ -1,4 +1,4 @@
-import {Preparation,sections} from "./trial-preparation.js";
+import {Preparation,sections} from "./trial-preparation.js?v=wait1";
 import React, { useEffect, useState, useRef } from "react";
 const h = React.createElement;
 export function Archive({kind,clues,close,person,portrait,session,setPanel,message,setMessage}) {
@@ -91,7 +91,7 @@ export function Stage({panel,duelView,court,session,seats,portrait,isMaster,uid,
   const at=stage?.at?.toMillis()||stage?.start?.toMillis();
   const recent=at && Math.abs(now-at)<2100;
   const controls=h("div",{className:"stage-tools"},h("button",{onClick:()=>setPanel("chat")},"Chat"),h("a",{href:backUrl},"‹ Campanha"));
-  if(session?.phase==="preparacao")return h(Preparation,{court,session,seats,selectedCard,busy,backUrl,setPanel,panel});
+  if(session?.phase==="preparacao")return h(Preparation,{isMaster,uid,court,session,seats,selectedCard,busy,backUrl,setPanel,panel});
   if(duel){
     const left=count("left"),right=count("right"),done=now-at>=90000;
     const playing=[actor,target].some(p=>p && (p.ownerUid||p.id)===uid);

@@ -1,5 +1,5 @@
 import { VoiceControls } from "./trial-voice.js?v=turn1";
-import {OpeningTitle} from "./trial-opening.js";
+import {OpeningTitle} from "./trial-opening.js?v=orbit1";
 import React, { useEffect, useState } from "react";
 
 const h = React.createElement;

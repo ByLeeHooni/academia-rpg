@@ -1,7 +1,7 @@
 .debate-opening {
   --sync: var(--intro-length) linear var(--intro-delay) both;
   pointer-events:none; position:absolute; inset:0; overflow:hidden; z-index:7;
-  display:grid; place-items:center; isolation:isolate; color:#fff;
+  display:grid; place-items:end start; isolation:isolate; color:#fff;
   background:radial-gradient(ellipse at center,transparent 45%,#11000250);
   animation:opening-fade var(--sync);
 }
@@ -11,8 +11,8 @@
 }
 .debate-opening::after {top:auto;bottom:0;rotate:180deg}
 .opening-mark {
-  position:relative;isolation:isolate;display:grid;justify-items:center;
-  font:italic 1000 min(7.2vw,13vh)/.99 Arial,sans-serif;
+  position:relative;isolation:isolate;display:grid;justify-items:start;margin:0 0 9vh 6vw;
+  font:italic 1000 min(4.2vw,7.4vh)/.99 Arial,sans-serif;
   text-transform:uppercase;letter-spacing:-.055em;
   text-shadow:0 .045em 0 #3e0309,0 .08em .15em #200108;
   animation:opening-title var(--sync);
@@ -25,7 +25,7 @@
 }
 @keyframes opening-title {
   0%{translate:-100vw 0} 6%{translate:0 0} 18%{translate:0 0;opacity:1}
-  24%,100%{translate:100vw 0;opacity:0}
+  24%,100%{translate:-100vw 0;opacity:0}
 }
 @keyframes opening-matte {0%,78%{translate:0 0}98%,100%{translate:0 -110%}}
 @keyframes opening-fade {0%,85%{opacity:1}100%{opacity:0}}

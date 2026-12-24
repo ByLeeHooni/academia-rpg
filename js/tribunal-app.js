@@ -12,9 +12,9 @@ import { Bloom, EffectComposer } from "@react-three/postprocessing";
 import { configured, db, doc, collection, query, where, getDoc, getDocs, setDoc, updateDoc, deleteDoc, onSnapshot, arrayUnion } from "./firebase/firebase.js?v=session2";
 import { watchAuth, isGM } from "./firebase/auth.js?v=session2";
 
-import { TrialHUD } from "./trial-hud.js?v=wait2";
-import { useCourt } from "./trial-live.js?v=wait1";
-import { useOpening, frameOpening, OPENING_MS } from "./trial-opening.js";
+import { TrialHUD } from "./trial-hud.js?v=orbit1";
+import { useCourt } from "./trial-live.js?v=orbit1";
+import { useOpening, frameOpening, throneOffset, SEAT_RADIUS, OPENING_MS } from "./trial-opening.js?v=orbit1";
 const h = React.createElement;
 const params = new URLSearchParams(location.search);
 const campaignId = params.get("campaign") || "";
@@ -43,11 +43,11 @@ const PLAYER_COUNT = 16;
 function playerPosition(index, count) {
   const seat = Math.round(index * PLAYER_COUNT / count);
   const angle = Math.PI + seat * 2 * Math.PI / PLAYER_COUNT;
-  return [Math.sin(angle) * 1.41, 0.002, Math.cos(angle) * 1.41];
+  return [Math.sin(angle) * SEAT_RADIUS, 0.002, Math.cos(angle) * SEAT_RADIUS];
 }
 
 function TrialGroundsModel({ wireframe, duel }) {
-  const { scene } = useLoader(GLTFLoader, "assets/court-reverie.glb");
+  const { scene } = useLoader(GLTFLoader, "assets/court-reverie.glb?v=judge1");
   const roofPanels = useMemo(()=>scene.children.filter(m=>m.name.startsWith("Canopy")),[scene]);
   useFrame(({camera})=>{
     for(const panel of roofPanels) panel.visible=camera.position.y<3.84;
@@ -95,23 +95,40 @@ function spriteBounds(image) {
   } catch {return full}
 }
 
-// A second, unlit copy of the alpha silhouette sits beyond the figure.
-// The local offset follows the view direction, including the sideways camera dolly.
+// Project a soft contact patch onto the carpet and keep the parallax
+// silhouette close to the sprite. Fade that silhouette on overhead shots.
 function ParallaxShade({texture,dimensions,center,yaw}) {
   const plane=useRef(null);
   const view=useMemo(()=>new THREE.Vector3(),[]);
   const reduced=useMemo(()=>matchMedia("(prefers-reduced-motion: reduce)").matches,[]);
+  const uniforms=useMemo(()=>({art:{value:texture},shade:{value:.5}}),[texture]);
   useFrame(({camera},dt)=>{
-    const mesh=plane.current;
-    if(!mesh)return;
     camera.getWorldDirection(view);
     const side=view.x*Math.cos(yaw)-view.z*Math.sin(yaw);
-    const offset=.029+(reduced?0:THREE.MathUtils.clamp(side*.089,-.067,.067));
-    mesh.position.x=THREE.MathUtils.damp(mesh.position.x,center[0]+offset,14,dt);
+    const offset=.026+(reduced?0:THREE.MathUtils.clamp(side*.06,-.045,.045));
+    plane.current.position.x=THREE.MathUtils.damp(plane.current.position.x,center[0]+offset,14,dt);
+    uniforms.shade.value=.62*(1-THREE.MathUtils.smoothstep(camera.position.y,1.18,2.05));
   });
-  return h("mesh",{ref:plane,position:[center[0]+.029,center[1]-.019,-.085],scale:[1.055,1.055,1],renderOrder:-1,raycast:()=>null},
-    h("planeGeometry",{args:dimensions}),
-    h("meshBasicMaterial",{map:texture,color:"#090109",transparent:true,opacity:.76,depthWrite:false,alphaTest:.022,toneMapped:false,side:THREE.FrontSide}));
+  const vertexShader="varying vec2 coord; void main(){coord=uv; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}";
+  return h(React.Fragment,null,
+    h("mesh",{rotation:[-Math.PI/2,0,0],position:[0,.001,-.075],renderOrder:-2,raycast:()=>null},
+      h("planeGeometry",{args:[.51,.48]}),
+      h("shaderMaterial",{vertexShader,transparent:true,depthWrite:false,fragmentShader:`
+        varying vec2 coord;
+        void main(){
+          float d=length(coord*2.-1.);
+          gl_FragColor=vec4(.008,.002,.006,.75*(1.-smoothstep(.04,1.,d)));
+        }`})),
+    h("mesh",{ref:plane,position:[center[0]+.026,center[1]-.013,-.049],renderOrder:-1,raycast:()=>null},
+      h("planeGeometry",{args:dimensions}),
+      h("shaderMaterial",{uniforms,vertexShader,transparent:true,depthWrite:false,fragmentShader:`
+        varying vec2 coord;
+        uniform sampler2D art;
+        uniform float shade;
+        void main(){
+          float mask=texture2D(art,coord,3.5).a;
+          gl_FragColor=vec4(.012,.002,.009,shade*mask);
+        }`})));
 }
 
 function SpriteCharacter({ person, index, count }) {
@@ -134,9 +151,9 @@ function SpriteCharacter({ person, index, count }) {
   const center = [bounds.x*dimensions[0], lift + height / 2 + bounds.y*dimensions[1], 0];
   return h("group", { position, rotation: [0, yaw, 0] },
     h(ParallaxShade,{texture,dimensions,center,yaw}),
-    h("mesh", { position: center },
+    h("mesh", { position: center, castShadow:true },
       h("planeGeometry", { args: dimensions }),
-      h("meshBasicMaterial", { map: texture, transparent: true, alphaTest: 0.08, side: THREE.FrontSide, toneMapped: false })),
+      h("meshBasicMaterial", { map: texture, transparent: true, alphaTest: 0.08, side: THREE.FrontSide, shadowSide: THREE.DoubleSide, toneMapped: false })),
     h("mesh", { position: center },
       h("planeGeometry", { args: dimensions }),
       h("meshBasicMaterial", { map: texture, color: "#000", transparent: true, alphaTest: 0.08, side: THREE.BackSide, toneMapped: false })));
@@ -209,6 +226,7 @@ function SpeakerCamera({ index, count, opening }) {
   const { camera, size, gl } = useThree();
   const reduced = useMemo(() => window.matchMedia("(prefers-reduced-motion: reduce)").matches, []);
   const angle = useRef(null), entered = useRef(0), zoom = useRef(1);
+  const openingStart=useRef(null);
   const flight=useRef({target:null,speed:0,width:0,slide:0});
   const [x, , z] = playerPosition(index, count);
   const target = Math.atan2(x, z);
@@ -224,6 +242,11 @@ function SpeakerCamera({ index, count, opening }) {
     if (angle.current == null || reduced) angle.current = target;
     if (opening && !reduced) {
       const t=Math.max(0,(performance.now()-opening.origin)/OPENING_MS);
+      if(openingStart.current!==opening.origin){
+        openingStart.current=opening.origin;
+        angle.current=target<0?target+Math.PI*2:target;
+        flight.current={target:null,speed:0,width:0,slide:0};
+      }
       entered.current=clock.elapsedTime-3;
       zoom.current=1;
       if(t<1) {
@@ -242,7 +265,7 @@ function SpeakerCamera({ index, count, opening }) {
       track.from = angle.current;
       track.arc = delta;
       track.start = clock.elapsedTime;
-      track.duration = reduced || track.target===null || span<.001 ? 0 : .52 + .53*Math.sqrt(span/Math.PI);
+      track.duration = reduced || (track.target===null && openingStart.current===null) || span<.001 ? 0 : .52 + .53*Math.sqrt(span/Math.PI);
       track.velocity = Math.sign(delta)===Math.sign(track.speed)
         ? Math.sign(delta)*Math.min(Math.abs(track.speed*track.duration),2*span) : 0;
       track.target=target;
@@ -262,9 +285,10 @@ function SpeakerCamera({ index, count, opening }) {
     track.slide=track.initialSlide*(1-ease)+Math.sign(track.arc)*sweep*(.068+.11*power)+wide*.045;
     const yaw=angle.current, x=Math.sin(yaw), z=Math.cos(yaw);
     const aim=.986-track.width*.147;
-    camera.position.set(-z*track.slide,.947+track.width*.066,x*track.slide);
-    camera.lookAt(x*1.41,aim,z*1.41);
-    const fov=2*Math.atan(Math.max(.222+track.width*.122,(.217+track.width*.038)*size.height/size.width)*zoom.current)*180/Math.PI;
+    const dolly=track.slide+throneOffset(yaw);
+    camera.position.set(-z*dolly,.947+track.width*.066,x*dolly);
+    camera.lookAt(x*SEAT_RADIUS,aim,z*SEAT_RADIUS);
+    const fov=2*Math.atan(Math.max(.222+track.width*.122,(.217+track.width*.038)*size.height/size.width)*zoom.current*1.41/SEAT_RADIUS)*180/Math.PI;
     if (Math.abs(camera.fov - fov)>.001) { camera.fov=fov;camera.updateProjectionMatrix(); }
   }, -1);
   return null;
@@ -289,8 +313,9 @@ function DuelCamera({duel,count}) {
         if(!w)return;
         const shift=reduced?0:Math.sin(clock.elapsedTime*.65+i*Math.PI)*.04;
         lens.aspect=w/height;
-        lens.fov=Math.atan(Math.max(.316+shift,.145/lens.aspect))*360/Math.PI;
-        lens.position.set(0,.93,0);
+        lens.fov=Math.atan(Math.max(.316+shift,.145/lens.aspect)*1.41/SEAT_RADIUS)*360/Math.PI;
+        const offset=throneOffset(Math.atan2(x,z))/SEAT_RADIUS;
+        lens.position.set(-z*offset,.93,x*offset);
         lens.lookAt(x,.883-shift,z);
         lens.updateProjectionMatrix();
         gl.setViewport(i?boundary:0,0,w,height);

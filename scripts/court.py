@@ -215,17 +215,87 @@ for i in range(3):
     box(bronze,a,3.93,i*.105+.023,1.65-i*.18,1.37-i*.155,.014)
 box(wood,a,4.22,1.269,.978,.18,2.06,b=.04)
 box(wine,a,4.09,1.353,.78,.138,1.75,b=.052)
-box(wood,a,3.89,.486,1,.655,.49,b=.035)
-box(wine,a,3.84,.762,.88,.668,.158,b=.038)
+box(wood,a,3.89,.486,1.14,.655,.49,b=.035)
+box(wine,a,3.84,.762,1.02,.668,.158,b=.038)
 for k in [-1,1]:
-    for x,r,z,h in [(.492,4.17,1.28,2.11),(.457,3.61,.643,.83)]:
+    for x,r,z,h in [(.534,4.17,1.28,2.11),(.641,3.61,.643,.83)]:
         lathe(gold,a,r,z,[(-h/2,.064),(h/2,.054),(h/2+.08,.079),(h/2+.245,.001)],12,x=x*k)
-    box(gold,a,3.89,1.023,.136,.71,.082,k*.45,.018)
+    box(gold,a,3.89,1.023,.136,.71,.082,k*.628,.018)
     tube(trim,[at(a,3.973,2.16+.253*(1-u/16),k*.435*u/16) for u in range(17)],.034)
     for i in range(4):
         for j in range(2):
             lathe(gold,a,4.012,.997+.281*i,[(0,.024),(.028,.021)],8,x=k*(.098+.182*j))
 gem(a,3.952,2.232,.155,.218)
+# Seated adaptation of the campaign artwork.
+layer="Judge"
+white=surface("Porcelain","f4f5fb",0,.75,.29)
+black=surface("Ink","05050b",0,.96)
+def ellipsoid(mat,center,radii,first=-pi,last=pi,n=24,rows=16,tilt=0):
+    def point(a,b):
+        x,y,z=radii
+        u,v,w=x*sin(a)*cos(b),-y*cos(a)*cos(b),z*sin(b)
+        return Vector(center)+Vector((u*cos(tilt)-w*sin(tilt),v,u*sin(tilt)+w*cos(tilt)))
+    grid(mat,[[point(first+(last-first)*j/n,pi*(k/rows-.5)) for j in range(n+1)] for k in range(rows+1)],smooth=True)
+
+head=(0,3.655,1.636)
+size=(.283,.268,.272)
+# Trace the supplied artwork in its native pixel coordinates. Project
+# features onto the head so they stay crisp on a full-screen close-up.
+art=bpy.data.images.load(str(root/"assets"/"monokuma.png"))
+assert tuple(art.size)==(180,180)
+art.use_fake_user=True
+art.pack()
+eye=surface("Signal","ff0e1a",0,.44,.92)
+def portrait(u,v,depth=.004):
+    x=(u-90.6)*.00825
+    z=(47.5-v)*.00825
+    return Vector((x,head[1]-size[1]*max(.001,1-(x/size[0])**2-(z/size[2])**2)**.5-depth,head[2]+z))
+
+ellipsoid(black,portrait(77.8,40),(.026,.014,.027),tilt=-.16)
+for top,bottom in [
+    ([(95,41),(101,37),(103,35),(105,38),(110,37),(116,33)],
+     [(95,41),(101,40),(103,41),(105,39),(110,42),(116,33)])]:
+    grid(eye,[[portrait(x,y,.012) for x,y in line] for line in [top,bottom]])
+# Tooth edges follow the grin, with dark grooves between the enamel pieces.
+def smile(t,v):
+    return portrait(90+27*t,58.2-10.2*t*t+7.8*v*(1-.76*t),.008)
+for i in range(7):
+    grid(white,[[smile((i+u)/7,v) for u in [.05,.51,.97]] for v in [0,1]],smooth=True)
+ellipsoid(black,(0,3.383,1.586),(.117,.067,.074))
+ellipsoid(white,(0,3.375,1.586),(.109,.07,.065))
+ellipsoid(black,(0,3.302,1.608),(.032,.018,.018))
+def muzzle(x,z):
+    return Vector((x,3.375-.07*max(0,1-(x/.109)**2-((z-1.586)/.065)**2)**.5-.004,z))
+tube(black,[muzzle(0,z) for z in [1.607,1.585,1.56]],.005)
+for k in [-1,1]:
+    tube(black,[muzzle(k*.105*j/16,1.56-.014*sin(pi*j/16)+.021*j/16) for j in range(17)],.006)
+
+# Low, splayed pose from the supplied seated reference.
+def arm(k,fur):
+    rings=[]
+    for j in range(21):
+        t=j/20
+        x=k*(.181+.211*t+.027*sin(t*pi))
+        z=1.506-.36*t
+        r=.061+.016*cos(pi*t)
+        rings.append([Vector((x+r*sin(i*tau/16),3.675+r*cos(i*tau/16)-.07*t,z)) for i in range(16)])
+    grid(fur,rings,True,True)
+    ellipsoid(fur,(k*.397,3.594,1.155),(.062,.063,.072),tilt=-k*.4)
+    ellipsoid(fur,(k*.354,3.556,1.143),(.029,.041,.05),tilt=k*.23)
+
+for k,fur in [(-1,white),(1,black)]:
+    ellipsoid(fur,head,size,0,k*pi,36,32)
+    ellipsoid(fur,(k*.197,3.675,1.855),(.095,.074,.095))
+    ellipsoid(fur,(0,3.701,1.189),(.304,.253,.369),0,k*pi)
+    arm(k,fur)
+    ellipsoid(fur,(k*.233,3.491,.923),(.206,.081,.058),tilt=-k*.035)
+    ellipsoid(fur,(k*.395,3.46,.945),(.079,.082,.119),tilt=-k*.67)
+
+ellipsoid(black,(0,3.465,1.1),(.168,.084,.207))
+ellipsoid(white,(0,3.451,1.1),(.16,.084,.199))
+tube(black,[Vector((.042*cos(tau*i/28),3.369,1.09+.049*sin(tau*i/28))) for i in range(5,24)],.006,5)
+for k in [-1,1]:
+    tube(black,[Vector((k*.017*j,3.362,1.097+.018*j)) for j in [-1,0,1]],.005,5)
 layer="Canopy"
 for i in range(32):
     a=i*pi/16

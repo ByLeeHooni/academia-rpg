@@ -1,4 +1,4 @@
-import {OPENING_MS} from "./trial-opening.js";
+import {OPENING_MS} from "./trial-opening.js?v=orbit1";
 import {useEffect,useState} from "react";
 import {db,doc,collection,onSnapshot,setDoc} from "./firebase/firebase.js?v=session2";
 import {runTransaction,serverTimestamp} from "./transport.js";

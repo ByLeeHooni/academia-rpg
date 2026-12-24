@@ -5,7 +5,7 @@ import {toOptimizedSprite} from "./sprite-image.js";
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import { createRoot } from "react-dom/client";
 import { Canvas, useFrame, useLoader, useThree } from "@react-three/fiber";
-import { Html, useTexture, OrbitControls } from "@react-three/drei";
+import { useTexture, OrbitControls } from "@react-three/drei";
 import * as THREE from "three";
 import { MTLLoader } from "three/addons/loaders/MTLLoader.js";
 import { OBJLoader } from "three/addons/loaders/OBJLoader.js";
@@ -130,7 +130,7 @@ function ParallaxShade({texture,dimensions,center,yaw}) {
     h("meshBasicMaterial",{map:texture,color:"#090109",transparent:true,opacity:.76,depthWrite:false,alphaTest:.022,toneMapped:false,side:THREE.FrontSide}));
 }
 
-function SpriteCharacter({ person, index, count, turnUid }) {
+function SpriteCharacter({ person, index, count }) {
   const color = palette[index % palette.length];
   const tint = person.trialProfile?.color || color;
   const imageUrl = person.spritePack?.[person.trialProfile?.expression] || person.spritePack?.idle || person.sprite;
@@ -146,26 +146,18 @@ function SpriteCharacter({ person, index, count, turnUid }) {
   const bounds = useMemo(()=>spriteBounds(texture.image),[texture]);
   const height = Math.min(1.22, (count > 8 ? 0.61 : 0.82) * bounds.height / (aspect*bounds.width));
   const lift = Math.max(0, 1.1 - height);
-  const [hover, setHover] = useState(false);
-  const isTurn = person.id === turnUid || (person.ownerUid && person.ownerUid === turnUid);
   const dimensions = [height * aspect / bounds.height, height / bounds.height];
   const center = [bounds.x*dimensions[0], lift + height / 2 + bounds.y*dimensions[1], 0];
-  const hoverEvents = { onPointerOver: () => setHover(true), onPointerOut: () => setHover(false) };
   return h("group", { position, rotation: [0, yaw, 0] },
     h(ParallaxShade,{texture,dimensions,center,yaw}),
-    h("mesh", { position: center, ...hoverEvents },
+    h("mesh", { position: center },
       h("planeGeometry", { args: dimensions }),
       h("meshBasicMaterial", { map: texture, transparent: true, alphaTest: 0.08, side: THREE.FrontSide, toneMapped: false })),
-    h("mesh", { position: center, ...hoverEvents },
+    h("mesh", { position: center },
       h("planeGeometry", { args: dimensions }),
-      h("meshBasicMaterial", { map: texture, color: "#000", transparent: true, alphaTest: 0.08, side: THREE.BackSide, toneMapped: false })),
-    hover && h(Html, { position: [0, lift + height + 0.12, 0], center: true, pointerEvents: "none", zIndexRange: [1, 0] },
-      h("div", { className: "trial-sprite-label", style: { "--sprite-accent": isTurn ? "#fff" : color } },
-        h("b", null, person.name || person.player || "Estudante"),
-        h("small", { style: { color: person.trialProfile?.speaking ? "#fb647e" : tint } }, person.trialProfile?.speaking ? "● FALANDO" : (person.trialProfile?.ultimate || (isTurn ? "EM PAUTA" : "ESTUDANTE"))),
-        person.player && person.player !== person.name && h("small", { className: "trial-player-name" }, person.player))));
+      h("meshBasicMaterial", { map: texture, color: "#000", transparent: true, alphaTest: 0.08, side: THREE.BackSide, toneMapped: false })));
 }
-function Room({ focusIndex, duel, reducedMotion, people, turnUid, wireframe, onReady }) {
+function Room({ focusIndex, duel, reducedMotion, people, wireframe, onReady }) {
   useEffect(() => { onReady(true); }, [onReady]);
   return h(React.Fragment, null,
     h("color", { attach: "background", args: ["#070910"] }),
@@ -173,7 +165,7 @@ function Room({ focusIndex, duel, reducedMotion, people, turnUid, wireframe, onR
       seats: (duel?.indices ?? [focusIndex]).filter(i => i >= 0 && i < people.length)
         .map(i => playerPosition(i, Math.min(people.length, PLAYER_COUNT))) }),
     h(TrialGroundsModel, { wireframe }),
-    ...people.slice(0, PLAYER_COUNT).map((person, i) => h(SpriteCharacter, { key: person.id || i, person, index: i, count: Math.min(people.length, PLAYER_COUNT), turnUid })));
+    ...people.slice(0, PLAYER_COUNT).map((person, i) => h(SpriteCharacter, { key: person.id || i, person, index: i, count: Math.min(people.length, PLAYER_COUNT) })));
 }
 const ringTarget = [0, 0.42, 0];
 const ringView = [0, 3.35, 2.85];
@@ -336,7 +328,7 @@ function useCourtResolution(){
   return ratio;
 }
 
-function Arena({ people, turnUid, wireframe, autoRotate, resetSignal, focusIndex, duel, opening }) {
+function Arena({ people, wireframe, autoRotate, resetSignal, focusIndex, duel, opening }) {
   const dpr=useCourtResolution();
   const reducedMotion = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
   const controlsRef = useRef(null);
@@ -345,7 +337,7 @@ function Arena({ people, turnUid, wireframe, autoRotate, resetSignal, focusIndex
   return h(React.Fragment, null, !ready && h(TrialGroundsLoadingScreen), h(Canvas, { dpr, shadows: true, camera: { position: ringView, fov: 43, near: 0.005, far: 80 }, gl: { antialias: true, powerPreference: "high-performance", alpha: false }, frameloop: (focusIndex < 0 && reducedMotion && !autoRotate) ? "demand" : "always", onCreated: ({ gl }) => { gl.setClearColor("#070910", 1); } },
     h(React.Suspense, { fallback: null },
       duel ? h(DuelCamera,{duel,count:people.length}) : focusIndex >= 0 ? h(SpeakerCamera, { key: resetSignal, opening, index: focusIndex, count: Math.max(1,people.length) }) : h(CameraRig, { controlsRef, resetSignal }),
-      h(Room, { focusIndex, duel, reducedMotion, people, turnUid, wireframe, onReady: setReady }),
+      h(Room, { focusIndex, duel, reducedMotion, people, wireframe, onReady: setReady }),
       focusIndex < 0 && h(OrbitControls, { ref: controlsRef, makeDefault: true, target: ringTarget, enablePan: false, minDistance: 0, maxDistance: Infinity, minPolarAngle: 0.25, maxPolarAngle: 1.48, dampingFactor: 0.08, enableDamping: true, autoRotate: !!autoRotate && !reducedMotion, autoRotateSpeed: 0.55 }),
       !duel && h(EffectComposer, { multisampling: 0 }, h(Bloom, { intensity: 0.31, luminanceThreshold: 0.79, luminanceSmoothing: 0.28, mipmapBlur: true })))));
 }
@@ -501,7 +493,6 @@ function App() {
   useEffect(() => { setSpritePack({}); }, [user?.uid]);
   const colorFor = uid => palette[Math.abs(String(uid || "").split("").reduce((n, c) => n + c.charCodeAt(0), 0)) % palette.length];
   const isMaster = !!user && !!campaign && campaign.ownerUid === user.uid && gm;
-  const turnUid = session && "currentSpeakerId" in session ? session.currentSpeakerId : (session && "currentSpeakerUid" in session ? session.currentSpeakerUid : (session?.messages?.length ? session.messages[session.messages.length - 1].uid : ""));
   const selectedCard = myCards.find(card => card.id === selectedCardId);
   const court=useCourt({user,campaign,seats:people.slice(0,PLAYER_COUNT),session,campaignId,sessionId,selectedCard,isMaster,setError,busy,setBusy});
   const opening=useOpening(session,court.duel);
@@ -659,7 +650,7 @@ function App() {
     h("div", { className: "trial-layout" },
       h("section", { className: "trial-arena" },
         h(SceneErrorBoundary, null,
-          h(Arena, { opening, duel:duelView, people: (court.duel&&!duelView?[]:seats).map(p => { const ownerUid = p.ownerUid || p.id, trialProfile = presence[p.id]?.characterId === p.id ? presence[p.id] : {}; return { ...p, ownerUid, name: trialProfile.name || p.name || p.player || "Estudante", trialProfile: {...trialProfile,speaking:speaker.active===p.id}, spritePack: spritePack[p.id] || {}, sprite: avatarSprite(p, trialProfile.color || colorFor(ownerUid)) }; }), turnUid, wireframe, autoRotate, resetSignal, focusIndex: court.duel?0:(opening||closeUp) && seats.length ? focus : -1 })),
+          h(Arena, { opening, duel:duelView, people: (court.duel&&!duelView?[]:seats).map(p => { const ownerUid = p.ownerUid || p.id, trialProfile = presence[p.id]?.characterId === p.id ? presence[p.id] : {}; return { ...p, ownerUid, name: trialProfile.name || p.name || p.player || "Estudante", trialProfile: {...trialProfile,speaking:speaker.active===p.id}, spritePack: spritePack[p.id] || {}, sprite: avatarSprite(p, trialProfile.color || colorFor(ownerUid)) }; }), wireframe, autoRotate, resetSignal, focusIndex: court.duel?0:(opening||closeUp) && seats.length ? focus : -1 })),
         h(TrialHUD, { publishVoice,interrupt:()=>requestTurn(true),
           line:{queued,toggle:queued?leaveLine:()=>requestTurn(),label:myTurn?"Encerrar fala":queued?"Sair da fila · "+(speech.waiting.indexOf(selectedCardId)+1)+"º":"Entrar na fila"},
           activeVoice:speaker.active,opening, saveArt: async file=>{

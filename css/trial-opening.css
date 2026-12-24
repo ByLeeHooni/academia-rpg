@@ -29,7 +29,6 @@
 }
 @keyframes opening-matte {0%,78%{translate:0 0}98%,100%{translate:0 -110%}}
 @keyframes opening-fade {0%,85%{opacity:1}100%{opacity:0}}
-.trial-arena:has(.debate-opening) .trial-sprite-label{display:none}
 @media(prefers-reduced-motion:reduce){
  .debate-opening{display:none}
 }

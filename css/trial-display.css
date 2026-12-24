@@ -1,0 +1,13 @@
+.trial-arena .display-button{display:inline-grid;place-items:center;color:#ffdc93;background:#12080bc9;border:1px solid #ffdf994f;padding:8px;min-width:34px;min-height:34px}
+.trial-arena .display-button:hover,.trial-arena .display-button:focus-visible{background:#781326;color:white}
+.trial-arena .display-lobby{position:absolute;left:4vw;bottom:18%;z-index:6}
+.display-panel .hud-options{display:grid;gap:10px;margin:24px 0}
+.display-panel .hud-options button{padding:16px;text-align:left;background:#ffffff09;border:1px solid #fff3}
+.display-panel .hud-options button[aria-pressed=true]{border-color:#ffda76;background:#ffca5815;color:#ffda76}
+.display-panel .hud-options small{font:400 14px/1.4 Arial;color:#ddd;letter-spacing:0;text-transform:none}
+.display-panel label{display:flex;align-items:center;gap:9px;font:bold 16px Arial}
+.display-panel input{accent-color:#ffcf69;width:18px;height:18px}
+.display-panel p{font:14px/1.5 Arial}
+.tribunal-app[data-still=true] :is(.lobby,.lobby *,.hud-actions,.hud-actions *,.hud-faces,.impact,.court-voice i),
+.tribunal-app[data-still=true] :is(.lobby *,.hud-actions *)::before,
+.tribunal-app[data-still=true] :is(.lobby *,.hud-actions *)::after{animation:none;transition:none}

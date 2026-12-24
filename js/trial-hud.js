@@ -20,6 +20,21 @@ function Expressions({ selectedCard, expressions, labels, myExpression, changeEx
       h("img", { src:sprites[k], alt:labels[k] })),h("button",{className:"star",title:"Favoritar "+labels[k],"aria-pressed":stars.includes(k),onClick:()=>toggle(k)},stars.includes(k)?"★":"☆"))));
 }
 
+function DisplayPanel({display,close}){
+  return h("aside",{className:"hud-sheet display-panel","aria-label":"Imagem e movimento"},
+    h("button",{className:"hud-close",onClick:close,"aria-label":"Fechar ajustes"},"×"),
+    h("h2",null,"Imagem e movimento"),
+    h("p",null,display.saved?"Preferências deste navegador":"Ajustes temporários desta sessão"),
+    h("div",{className:"hud-options"},
+      h("button",{"aria-pressed":!display.light,onClick:()=>display.change({light:false})},"Qualidade",
+        h("small",null,"Full HD · MSAA até 4× · reflexos no piso")),
+      h("button",{"aria-pressed":display.light,onClick:()=>display.change({light:true})},"Leve",
+        h("small",null,"Resolução reduzida · sem brilho ou reflexos dinâmicos"))),
+    h("label",null,h("input",{type:"checkbox",checked:display.reduced,disabled:display.system,
+      onChange:e=>display.change({reduced:e.target.checked})}),"Reduzir movimento"),
+    h("p",null,display.system?"Ativado pelo sistema do dispositivo.":"Pula o giro de abertura e reduz o movimento da câmera."));
+}
+
 export function TrialHUD(props) {
   const { seats, focus, presence, session, phase, backUrl, selectedCard, panel, setPanel, isMaster, error,
     watchId, setWatchId, closeUp, setCloseUp, autoRotate, setAutoRotate, wireframe, setWireframe, reset } = props;
@@ -39,6 +54,9 @@ export function TrialHUD(props) {
     return ()=>document.removeEventListener("fullscreenchange",sync);
   },[]);
   const toggleScreen=()=> (document.fullscreenElement?document.exitFullscreen():document.documentElement.requestFullscreen()).catch(()=>{});
+  const graphics=h("button",{className:"display-button"+(session?.phase==="preparacao"?" display-lobby":""),title:"Imagem e movimento","aria-label":"Imagem e movimento",onClick:()=>setPanel("display")},
+    h("svg",{viewBox:"0 0 24 24",width:18,height:18,fill:"none",stroke:"currentColor",strokeWidth:2,"aria-hidden":true},
+      h("rect",{x:2,y:3,width:20,height:14,rx:2}),h("path",{d:"M12 17v4M7 21h10"})));
   const faces=h(Expressions,{...props,key:selectedCard?.id||"none"});
   useEffect(()=>{
     const key=e=>{
@@ -49,7 +67,7 @@ export function TrialHUD(props) {
     window.addEventListener("keydown",key);
     return ()=>window.removeEventListener("keydown",key);
   },[panel,session?.phase,props.court.duel,props.opening]);
-  if(props.opening && !matchMedia("(prefers-reduced-motion: reduce)").matches)return h(OpeningTitle,{opening:props.opening,key:props.opening.start});
+  if(props.opening && !props.display?.reduced)return h(OpeningTitle,{opening:props.opening,key:props.opening.start});
   return h(React.Fragment, null,
     session?.phase==="debate" && !props.court.duel && selectedCard && h(VoiceControls,{key:selectedCard.id,line:props.line,publish:props.publishVoice,locked:!!panel}),
     !props.court.duel && session?.phase!=="preparacao" && panel!=="vote" && !archive && h(React.Fragment,null,
@@ -62,11 +80,13 @@ export function TrialHUD(props) {
     h("div", { className:"hud-status" },
       stat?.max > 0 && h(React.Fragment, null, h("b", null, (stat.name || "Concentração") + "  " + stat.value + "/" + stat.max),
         h("meter", { min:0, max:stat.max, value:stat.value, "aria-label":stat.name || "Concentração" })),
-      clock, h("div",{className:"court-tools"},document.fullscreenEnabled && h("button",{title:fullscreen?"Sair de tela cheia":"Tela cheia",onClick:toggleScreen,"aria-label":"Tela cheia","aria-pressed":fullscreen},fullscreen?"↙":"⛶"))),
+      clock, h("div",{className:"court-tools"},graphics,document.fullscreenEnabled && h("button",{title:fullscreen?"Sair de tela cheia":"Tela cheia",onClick:toggleScreen,"aria-label":"Tela cheia","aria-pressed":fullscreen},fullscreen?"↙":"⛶"))),
     h("div",{className:"court-tabs"},...Object.entries(sections).map(([id,label])=>h("button",{key:id,onClick:()=>setPanel(id)},label))),
     session && h(Wheel,{...props,person,key:session.phase}),
     faces),
     session && h(Stage,{...props,clock,faces}),
+    session?.phase==="preparacao" && !panel && graphics,
+    panel==="display" && h(DisplayPanel,{display:props.display,close}),
     isMaster && !panel && h(SettingsButton,{open:()=>setPanel("settings")}),
     panel==="chat" && h(Chat,{...props,close}),
     archive && h(Archive,{key:panel,kind:panel,clues,close,person,portrait:props.portrait,session,setPanel,message:props.message,setMessage:props.setMessage}),

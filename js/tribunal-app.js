@@ -12,7 +12,7 @@ import { Bloom, EffectComposer } from "@react-three/postprocessing";
 import { configured, db, doc, collection, query, where, getDoc, getDocs, setDoc, updateDoc, deleteDoc, onSnapshot, arrayUnion } from "./firebase/firebase.js?v=session2";
 import { watchAuth, isGM } from "./firebase/auth.js?v=session2";
 
-import { TrialHUD } from "./trial-hud.js?v=orbit1";
+import { TrialHUD } from "./trial-hud.js?v=display1";
 import { useCourt } from "./trial-live.js?v=orbit1";
 import { useOpening, frameOpening, throneOffset, SEAT_RADIUS, OPENING_MS } from "./trial-opening.js?v=orbit1";
 const h = React.createElement;
@@ -97,10 +97,9 @@ function spriteBounds(image) {
 
 // Project a soft contact patch onto the carpet and keep the parallax
 // silhouette close to the sprite. Fade that silhouette on overhead shots.
-function ParallaxShade({texture,dimensions,center,yaw}) {
+function ParallaxShade({reduced,texture,dimensions,center,yaw}) {
   const plane=useRef(null);
   const view=useMemo(()=>new THREE.Vector3(),[]);
-  const reduced=useMemo(()=>matchMedia("(prefers-reduced-motion: reduce)").matches,[]);
   const uniforms=useMemo(()=>({art:{value:texture},shade:{value:.5}}),[texture]);
   useFrame(({camera},dt)=>{
     camera.getWorldDirection(view);
@@ -131,7 +130,7 @@ function ParallaxShade({texture,dimensions,center,yaw}) {
         }`})));
 }
 
-function SpriteCharacter({ person, index, count }) {
+function SpriteCharacter({ reduced, person, index, count }) {
   const color = palette[index % palette.length];
   const tint = person.trialProfile?.color || color;
   const imageUrl = person.spritePack?.[person.trialProfile?.expression] || person.spritePack?.idle || person.sprite;
@@ -150,7 +149,7 @@ function SpriteCharacter({ person, index, count }) {
   const dimensions = [height * aspect / bounds.height, height / bounds.height];
   const center = [bounds.x*dimensions[0], lift + height / 2 + bounds.y*dimensions[1], 0];
   return h("group", { position, rotation: [0, yaw, 0] },
-    h(ParallaxShade,{texture,dimensions,center,yaw}),
+    h(ParallaxShade,{reduced,texture,dimensions,center,yaw}),
     h("mesh", { position: center, castShadow:true },
       h("planeGeometry", { args: dimensions }),
       h("meshBasicMaterial", { map: texture, transparent: true, alphaTest: 0.08, side: THREE.FrontSide, shadowSide: THREE.DoubleSide, toneMapped: false })),
@@ -160,27 +159,31 @@ function SpriteCharacter({ person, index, count }) {
 }
 // A single flat illustration, fixed to the seat just like the player cutouts.
 function ThroneSprite() {
-  const art = useTexture("assets/monokuma-seated.svg");
+  const art = useTexture("assets/monokuma-seated.png");
   React.useLayoutEffect(() => {
     art.colorSpace = THREE.SRGBColorSpace;
     art.anisotropy = 4;
     art.needsUpdate = true;
   }, [art]);
-  return h("mesh", { position:[0,1.371,-3.67], raycast:()=>null },
-    h("planeGeometry", { args:[1.017,1.13] }),
+  const bounds = useMemo(() => spriteBounds(art.image), [art]);
+  const height = 1.07 / bounds.height;
+  const width = height * art.image.width / art.image.height;
+  const position = [bounds.x * width, 1.371 + bounds.y * height, -3.67];
+  return h("mesh", { position, raycast:()=>null },
+    h("planeGeometry", { args:[width,height] }),
     h("meshBasicMaterial", { map:art, transparent:true, alphaTest:.1, toneMapped:false, fog:false }));
 }
 
-function Room({ focusIndex, duel, reducedMotion, people, wireframe, onReady }) {
+function Room({ light, focusIndex, duel, reducedMotion, people, wireframe, onReady }) {
   useEffect(() => { onReady(true); }, [onReady]);
   return h(React.Fragment, null,
     h("color", { attach: "background", args: ["#070910"] }),
     h(CourtLights, { wireframe, still: reducedMotion,
       seats: (duel?.indices ?? [focusIndex]).filter(i => i >= 0 && i < people.length)
         .map(i => playerPosition(i, Math.min(people.length, PLAYER_COUNT))) }),
-    h(TrialGroundsModel, { wireframe, duel }),
+    h(TrialGroundsModel, { wireframe, duel:duel || light }),
     h(ThroneSprite),
-    ...people.slice(0, PLAYER_COUNT).map((person, i) => h(SpriteCharacter, { key: person.id || i, person, index: i, count: Math.min(people.length, PLAYER_COUNT) })));
+    ...people.slice(0, PLAYER_COUNT).map((person, i) => h(SpriteCharacter, { reduced:reducedMotion, key: person.id || i, person, index: i, count: Math.min(people.length, PLAYER_COUNT) })));
 }
 const ringTarget = [0, 0.42, 0];
 const ringView = [0, 3.35, 2.85];
@@ -236,9 +239,8 @@ class SceneErrorBoundary extends React.Component {
   }
 }
 // The action is framed at eye level. Pull back before panning across the circle.
-function SpeakerCamera({ index, count, opening }) {
+function SpeakerCamera({ reduced, index, count, opening }) {
   const { camera, size, gl } = useThree();
-  const reduced = useMemo(() => window.matchMedia("(prefers-reduced-motion: reduce)").matches, []);
   const angle = useRef(null), entered = useRef(0), zoom = useRef(1);
   const openingStart=useRef(null);
   const flight=useRef({target:null,speed:0,width:0,slide:0});
@@ -309,10 +311,9 @@ function SpeakerCamera({ index, count, opening }) {
 }
 
 // Two views of the same world and renderer. Each half follows its own podium.
-function DuelCamera({duel,count}) {
+function DuelCamera({reduced,duel,count}) {
   const lens = useMemo(()=>new THREE.PerspectiveCamera(34,1,.005,80),[]);
   const ratio = useRef(.5);
-  const reduced = useMemo(()=>matchMedia("(prefers-reduced-motion: reduce)").matches,[]);
   useFrame(({scene,gl,size,clock},dt)=>{
     const {width,height}=size;
     ratio.current = reduced ? duel.split : THREE.MathUtils.damp(ratio.current,duel.split,13,dt);
@@ -344,6 +345,41 @@ function DuelCamera({duel,count}) {
   return null;
 }
 
+function useDisplay() {
+  const [prefs,update] = useState(()=>{
+    try { return JSON.parse(localStorage.getItem("dsrf.display")) || {}; }
+    catch { return {}; }
+  });
+  const [system,setSystem] = useState(()=>matchMedia("(prefers-reduced-motion: reduce)").matches);
+  useEffect(()=>{
+    const media=matchMedia("(prefers-reduced-motion: reduce)");
+    const sync=()=>setSystem(media.matches);
+    media.addEventListener("change",sync);
+    return ()=>media.removeEventListener("change",sync);
+  },[]);
+  const [saved,setSaved]=useState(true);
+  function change(patch){
+    const next={...prefs,...patch};
+    update(next);
+    try { localStorage.setItem("dsrf.display",JSON.stringify(next));setSaved(true); }
+    catch { setSaved(false); }
+  }
+  return {light:!!prefs.light,reduced:system||!!prefs.reduced,system,change,saved};
+}
+
+// Fall back to native canvas AA if the HDR framebuffer cannot use MSAA.
+function CourtEffects() {
+  const gl=useThree(state=>state.gl);
+  const samples=useMemo(()=>{
+    const ctx=gl.getContext();
+    if (!gl.extensions.has("EXT_color_buffer_float")) return 0;
+    const supported=ctx.getInternalformatParameter(ctx.RENDERBUFFER,ctx.RGBA16F,ctx.SAMPLES);
+    return Math.max(0,...Array.from(supported||[]).filter(n=>n<=4));
+  },[gl]);
+  return samples ? h(EffectComposer,{multisampling:samples},
+    h(Bloom,{intensity:.31,luminanceThreshold:.79,luminanceSmoothing:.28,mipmapBlur:true})) : null;
+}
+
 function useCourtResolution(){
   const measure=()=>Math.min(2,Math.max(1,Math.min(1920/window.innerWidth,1080/window.innerHeight)));
   const [ratio,setRatio]=useState(measure);
@@ -351,21 +387,22 @@ function useCourtResolution(){
   return ratio;
 }
 
-function Arena({ people, wireframe, autoRotate, resetSignal, focusIndex, duel, opening }) {
-  const dpr=useCourtResolution();
-  const reducedMotion = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
+function Arena({ display={}, people, wireframe, autoRotate, resetSignal, focusIndex, duel, opening }) {
+  const dpr=useCourtResolution()*(display.light?2/3:1);
+  const reducedMotion=display.reduced;
   const controlsRef = useRef(null);
 
   const [ready, setReady] = useState(false);
   return h(React.Fragment, null, !ready && h(TrialGroundsLoadingScreen), h(Canvas, { dpr, shadows: true, camera: { position: ringView, fov: 43, near: 0.005, far: 80 }, gl: { antialias: true, powerPreference: "high-performance", alpha: false }, frameloop: (focusIndex < 0 && reducedMotion && !autoRotate) ? "demand" : "always", onCreated: ({ gl }) => { gl.setClearColor("#070910", 1); } },
     h(React.Suspense, { fallback: null },
-      duel ? h(DuelCamera,{duel,count:people.length}) : focusIndex >= 0 ? h(SpeakerCamera, { key: resetSignal, opening, index: focusIndex, count: Math.max(1,people.length) }) : h(CameraRig, { controlsRef, resetSignal }),
-      h(Room, { focusIndex, duel, reducedMotion, people, wireframe, onReady: setReady }),
+      duel ? h(DuelCamera,{reduced:reducedMotion,duel,count:people.length}) : focusIndex >= 0 ? h(SpeakerCamera, { reduced:reducedMotion, key: resetSignal, opening, index: focusIndex, count: Math.max(1,people.length) }) : h(CameraRig, { controlsRef, resetSignal }),
+      h(Room, { light:display.light, focusIndex, duel, reducedMotion, people, wireframe, onReady: setReady }),
       focusIndex < 0 && h(OrbitControls, { ref: controlsRef, makeDefault: true, target: ringTarget, enablePan: false, minDistance: 0, maxDistance: Infinity, minPolarAngle: 0.25, maxPolarAngle: 1.48, dampingFactor: 0.08, enableDamping: true, autoRotate: !!autoRotate && !reducedMotion, autoRotateSpeed: 0.55 }),
-      !duel && h(EffectComposer, { multisampling: 0 }, h(Bloom, { intensity: 0.31, luminanceThreshold: 0.79, luminanceSmoothing: 0.28, mipmapBlur: true })))));
+      !duel && !display.light && h(CourtEffects))));
 }
 
 function App() {
+  const display=useDisplay();
   const [user, setUser] = useState(null), [gm, setGm] = useState(false), [campaign, setCampaign] = useState(null), [session, setSession] = useState(null);
   const [panel, setPanel] = useState("");
   const [closeUp, setCloseUp] = useState(true);
@@ -669,12 +706,12 @@ function App() {
       const exact = seats.findIndex(p => p.id === id);
       return exact >= 0 ? exact : seats.findIndex(p => p.ownerUid === id);
     }).find(i => i >= 0) ?? 0;
-  return h("main", { className: "tribunal-app" },
+  return h("main", { className: "tribunal-app", "data-still":display.reduced },
     h("div", { className: "trial-layout" },
       h("section", { className: "trial-arena" },
         h(SceneErrorBoundary, null,
-          h(Arena, { opening, duel:duelView, people: (court.duel&&!duelView?[]:seats).map(p => { const ownerUid = p.ownerUid || p.id, trialProfile = presence[p.id]?.characterId === p.id ? presence[p.id] : {}; return { ...p, ownerUid, name: trialProfile.name || p.name || p.player || "Estudante", trialProfile: {...trialProfile,speaking:speaker.active===p.id}, spritePack: spritePack[p.id] || {}, sprite: avatarSprite(p, trialProfile.color || colorFor(ownerUid)) }; }), wireframe, autoRotate, resetSignal, focusIndex: court.duel?0:(opening||closeUp) && seats.length ? focus : -1 })),
-        h(TrialHUD, { publishVoice,interrupt:()=>requestTurn(true),
+          h(Arena, { display, opening, duel:duelView, people: (court.duel&&!duelView?[]:seats).map(p => { const ownerUid = p.ownerUid || p.id, trialProfile = presence[p.id]?.characterId === p.id ? presence[p.id] : {}; return { ...p, ownerUid, name: trialProfile.name || p.name || p.player || "Estudante", trialProfile: {...trialProfile,speaking:speaker.active===p.id}, spritePack: spritePack[p.id] || {}, sprite: avatarSprite(p, trialProfile.color || colorFor(ownerUid)) }; }), wireframe, autoRotate, resetSignal, focusIndex: court.duel?0:(opening||closeUp) && seats.length ? focus : -1 })),
+        h(TrialHUD, { display, publishVoice,interrupt:()=>requestTurn(true),
           line:{queued,toggle:queued?leaveLine:()=>requestTurn(),label:myTurn?"Encerrar fala":queued?"Sair da fila · "+(speech.waiting.indexOf(selectedCardId)+1)+"º":"Entrar na fila"},
           activeVoice:speaker.active,opening, saveArt: async file=>{
             if(!isMaster)return;

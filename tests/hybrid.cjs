@@ -349,8 +349,19 @@ async function main() {
       return canvas?.width === 1920 && canvas.height === 1080;
     });
     await second.waitForFunction(() => performance.getEntriesByType("resource").some(r => new URL(r.name).pathname.endsWith("/assets/court-reverie.glb") && r.decodedBodySize > 0));
-    await second.waitForFunction(() => performance.getEntriesByType("resource").some(r => new URL(r.name).pathname.endsWith("/assets/monokuma-seated.svg") && r.decodedBodySize > 0));
+    await second.waitForFunction(() => performance.getEntriesByType("resource").some(r => new URL(r.name).pathname.endsWith("/assets/monokuma-seated.png") && r.decodedBodySize > 0));
     await second.locator(".trial-loading").waitFor({ state: "detached" });
+    await second.locator(".display-button").click();
+    const graphics=second.locator(".display-panel");
+    await graphics.getByText("Leve",{exact:false}).first().click();
+    await second.waitForFunction(()=>document.querySelector(".trial-arena canvas")?.width===1280);
+    await graphics.getByRole("checkbox").check();
+    assert.ok(await second.evaluate(()=>JSON.parse(localStorage.getItem("dsrf.display")).reduced));
+    await graphics.getByRole("checkbox").uncheck();
+    await graphics.getByText("Qualidade",{exact:false}).first().click();
+    await second.waitForFunction(()=>document.querySelector(".trial-arena canvas")?.width===1920);
+    await second.keyboard.press("Escape");
+    console.log("Personal display settings, 720p and Full HD OK");
     assert.equal(await second.locator(".trial-gear").count(), 0);
     assert.deepEqual(
       await second.locator(".lobby nav button").allTextContents(),

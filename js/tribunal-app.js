@@ -1,4 +1,4 @@
-import { CourtLights, finishMaterial } from "./trial-lighting.js";
+import { CourtLights, marble, fabric, useMarbleReflection } from "./trial-lighting.js?v=royal1";
 import {speakerFor} from "./trial-voice.js?v=turn1";
 import {serverTimestamp} from "./transport.js";
 import {toOptimizedSprite} from "./sprite-image.js";
@@ -7,8 +7,7 @@ import { createRoot } from "react-dom/client";
 import { Canvas, useFrame, useLoader, useThree } from "@react-three/fiber";
 import { useTexture, OrbitControls } from "@react-three/drei";
 import * as THREE from "three";
-import { MTLLoader } from "three/addons/loaders/MTLLoader.js";
-import { OBJLoader } from "three/addons/loaders/OBJLoader.js";
+import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import { Bloom, EffectComposer } from "@react-three/postprocessing";
 import { configured, db, doc, collection, query, where, getDoc, getDocs, setDoc, updateDoc, deleteDoc, onSnapshot, arrayUnion } from "./firebase/firebase.js?v=session2";
 import { watchAuth, isGM } from "./firebase/auth.js?v=session2";
@@ -38,9 +37,8 @@ const avatarSprite = (person, color) => person.avatar || "data:image/svg+xml;cha
   '<path fill="#514651" d="M92 114L120 143 148 114 161 124 120 206 79 124Z"/><path fill="' + color + '" d="M112 143H128L123 151 128 183 120 199 112 183 117 151Z"/></svg>');
 
 
-const TRIAL_GROUNDS_ASSETS = "assets/trial-grounds/";
 const PLAYER_COUNT = 16;
-// Native OBJ coordinates: carpet at y=0, rail posts at 11.25° + n × 22.5°.
+// Blender scene coordinates: carpet at y=0, rail posts at 11.25° + n × 22.5°.
 // Start on the far side and spread smaller parties across actual bays.
 function playerPosition(index, count) {
   const seat = Math.round(index * PLAYER_COUNT / count);
@@ -48,45 +46,31 @@ function playerPosition(index, count) {
   return [Math.sin(angle) * 1.41, 0.002, Math.cos(angle) * 1.41];
 }
 
-function TrialGroundsModel({ wireframe }) {
-  const materials = useLoader(MTLLoader, TRIAL_GROUNDS_ASSETS + "trial-grounds.mtl", loader => loader.setResourcePath(TRIAL_GROUNDS_ASSETS));
-  materials.preload();
-  const object = useLoader(OBJLoader, TRIAL_GROUNDS_ASSETS + "trial-grounds.obj", loader => loader.setMaterials(materials));
-  const room = useMemo(() => {
-    const fitted = object.clone(true);
-    fitted.traverse(node => {
+function TrialGroundsModel({ wireframe, duel }) {
+  const { scene } = useLoader(GLTFLoader, "assets/court-reverie.glb");
+  const roofPanels = useMemo(()=>scene.children.filter(m=>m.name.startsWith("Canopy")),[scene]);
+  useFrame(({camera})=>{
+    for(const panel of roofPanels) panel.visible=camera.position.y<3.84;
+  });
+  const mirror = useMarbleReflection(scene, !duel && !wireframe);
+  React.useLayoutEffect(() => {
+    scene.traverse(node => {
       if (!node.isMesh) return;
-      node.castShadow = true;
-      node.receiveShadow = true;
-      const mats = Array.isArray(node.material) ? node.material : [node.material];
-      mats.forEach(mat => {
-        if (!mat) return;
+      const roof = node.name.startsWith("Canopy");
+      node.castShadow = !roof && !node.name.startsWith("Marble");
+      node.receiveShadow = !roof;
+      const mat = node.material;
+      mat.wireframe = !!wireframe;
+      if (mat.name === "Calacatta" || mat.name === "Obsidian") marble(mat,mirror);
+      if (mat.name === "Velvet" || mat.name === "Crimson") {
+        fabric(mat);
+        mat.roughness = .86;
         mat.side = THREE.DoubleSide;
-        finishMaterial(mat);
-        // The exported curtain and sconce PNGs carry their own alpha.
-        if (["Material__30", "Material__32"].includes(mat.name)) mat.alphaMap = null;
-        if (["Material__30", "Material__31", "Material__32"].includes(mat.name)) {
-          mat.color.setScalar(0.9);
-          mat.transparent = false;
-          mat.alphaTest = 0.08;
-        }
-        if (mat.map) { mat.map.colorSpace = THREE.SRGBColorSpace; mat.map.needsUpdate = true; }
-        if ((mat.alphaMap && mat.name !== "Material__31") || mat.transparent || (mat.opacity != null && mat.opacity < 1)) {
-          mat.transparent = true; mat.alphaTest = 0.18; mat.depthWrite = true;
-        }
-        mat.needsUpdate = true;
-      });
+      }
+      mat.needsUpdate = true;
     });
-    return fitted;
-  }, [object]);
-  useEffect(() => {
-    room.traverse(node => {
-      if (!node.isMesh) return;
-      const mats = Array.isArray(node.material) ? node.material : [node.material];
-      mats.forEach(mat => { if (mat) mat.wireframe = !!wireframe; });
-    });
-  }, [room, wireframe]);
-  return h("primitive", { object: room, position: [0, 0, 0] });
+  }, [scene, wireframe, mirror]);
+  return h("primitive", { object: scene });
 }
 
 // Fit the visible figure to its podium, ignoring the transparent border of a PNG.
@@ -164,7 +148,7 @@ function Room({ focusIndex, duel, reducedMotion, people, wireframe, onReady }) {
     h(CourtLights, { wireframe, still: reducedMotion,
       seats: (duel?.indices ?? [focusIndex]).filter(i => i >= 0 && i < people.length)
         .map(i => playerPosition(i, Math.min(people.length, PLAYER_COUNT))) }),
-    h(TrialGroundsModel, { wireframe }),
+    h(TrialGroundsModel, { wireframe, duel }),
     ...people.slice(0, PLAYER_COUNT).map((person, i) => h(SpriteCharacter, { key: person.id || i, person, index: i, count: Math.min(people.length, PLAYER_COUNT) })));
 }
 const ringTarget = [0, 0.42, 0];

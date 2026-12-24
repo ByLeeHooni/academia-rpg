@@ -47,7 +47,7 @@ function playerPosition(index, count) {
 }
 
 function TrialGroundsModel({ wireframe, duel }) {
-  const { scene } = useLoader(GLTFLoader, "assets/court-reverie.glb?v=judge1");
+  const { scene } = useLoader(GLTFLoader, "assets/court-reverie.glb?v=seat2");
   const roofPanels = useMemo(()=>scene.children.filter(m=>m.name.startsWith("Canopy")),[scene]);
   useFrame(({camera})=>{
     for(const panel of roofPanels) panel.visible=camera.position.y<3.84;
@@ -158,6 +158,19 @@ function SpriteCharacter({ person, index, count }) {
       h("planeGeometry", { args: dimensions }),
       h("meshBasicMaterial", { map: texture, color: "#000", transparent: true, alphaTest: 0.08, side: THREE.BackSide, toneMapped: false })));
 }
+// A single flat illustration, fixed to the seat just like the player cutouts.
+function ThroneSprite() {
+  const art = useTexture("assets/monokuma-seated.svg");
+  React.useLayoutEffect(() => {
+    art.colorSpace = THREE.SRGBColorSpace;
+    art.anisotropy = 4;
+    art.needsUpdate = true;
+  }, [art]);
+  return h("mesh", { position:[0,1.371,-3.67], raycast:()=>null },
+    h("planeGeometry", { args:[1.017,1.13] }),
+    h("meshBasicMaterial", { map:art, transparent:true, alphaTest:.1, toneMapped:false, fog:false }));
+}
+
 function Room({ focusIndex, duel, reducedMotion, people, wireframe, onReady }) {
   useEffect(() => { onReady(true); }, [onReady]);
   return h(React.Fragment, null,
@@ -166,6 +179,7 @@ function Room({ focusIndex, duel, reducedMotion, people, wireframe, onReady }) {
       seats: (duel?.indices ?? [focusIndex]).filter(i => i >= 0 && i < people.length)
         .map(i => playerPosition(i, Math.min(people.length, PLAYER_COUNT))) }),
     h(TrialGroundsModel, { wireframe, duel }),
+    h(ThroneSprite),
     ...people.slice(0, PLAYER_COUNT).map((person, i) => h(SpriteCharacter, { key: person.id || i, person, index: i, count: Math.min(people.length, PLAYER_COUNT) })));
 }
 const ringTarget = [0, 0.42, 0];

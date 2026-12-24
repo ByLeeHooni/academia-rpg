@@ -349,6 +349,7 @@ async function main() {
       return canvas?.width === 1920 && canvas.height === 1080;
     });
     await second.waitForFunction(() => performance.getEntriesByType("resource").some(r => new URL(r.name).pathname.endsWith("/assets/court-reverie.glb") && r.decodedBodySize > 0));
+    await second.waitForFunction(() => performance.getEntriesByType("resource").some(r => new URL(r.name).pathname.endsWith("/assets/monokuma-seated.svg") && r.decodedBodySize > 0));
     await second.locator(".trial-loading").waitFor({ state: "detached" });
     assert.equal(await second.locator(".trial-gear").count(), 0);
     assert.deepEqual(

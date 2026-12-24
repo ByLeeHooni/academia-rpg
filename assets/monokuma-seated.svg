@@ -1,0 +1,29 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1080" height="1200" viewBox="0 0 180 200">
+  <defs>
+    <linearGradient id="coat" x2="0" y2="1">
+      <stop stop-color="#fff"/><stop offset=".68" stop-color="#f8f8f7"/><stop offset="1" stop-color="#c6c5c5"/>
+    </linearGradient>
+    <linearGradient id="split">
+      <stop offset=".5" stop-color="#fafafa"/><stop offset=".5" stop-color="#07080a"/>
+    </linearGradient>
+  </defs>
+  <g stroke="#08080a" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round">
+    <!-- The body and head share one outline along the neck. -->
+    <path fill="url(#split)" d="M90 14 Q82 14 74 17 C67 -1 38 5 48 29 Q34 51 47 81 C33 94 31 113 20 128 C9 131 13 153 24 147 Q33 151 35 141 L39 133 Q38 150 44 167 L36 170 C11 133 -7 173 20 192 Q31 199 42 187 L90 194 L138 187 Q151 199 161 191 C185 170 168 135 144 170 L136 167 Q142 149 141 133 L145 141 Q147 151 156 147 C167 153 171 131 160 128 C149 113 147 94 133 81 Q146 51 132 29 C142 5 113 -1 106 17 Q98 14 90 14Z"/>
+    <g fill="#08080a" stroke="none">
+      <circle cx="73.5" cy="46" r="4.55"/>
+      <path d="M99 48 L106 38 L110 43 L126 32 L119 49 L114 44 L108 46 L105 44Z" fill="#eb151a"/>
+    </g>
+    <path fill="#fff" stroke-width="1.5" d="M89 68 Q106 72 128 52 C126 66 106 78 95 79 Q84 79 80 69Z"/>
+    <path fill="none" stroke-width="1.2" d="M90 70V78 M99 70L100 78 M108 67L110 74 M116 62L118 69 M123 57L125 62"/>
+    <ellipse cx="90" cy="61" rx="18.7" ry="10.7" fill="url(#coat)" stroke-width="1.5"/>
+    <path d="M85 56 Q90 53 95 56 Q95 59 90 60 Q85 59 85 56Z" fill="#050506" stroke-width="1"/>
+    <path d="M90 60V66 Q82 75 72 64 M90 66 Q99 75 108 64" fill="none" stroke-width="1.6"/>
+    <path d="M48 34Q53 22 71 18" fill="none" stroke="#c6c6c6" stroke-width="2"/>
+    <path d="M46 79Q39 58 45 42 Q42 62 51 82 C35 96 35 117 23 131 C17 134 16 143 23 147 C13 151 10 132 20 128 C31 110 32 98 46 79Z" fill="#d1d1d1" stroke="none"/>
+    <path d="M24 147L24 138 M34 142 Q41 117 50 101 Q38 127 46 166 L36 170" fill="none" stroke-width="1.6"/>
+    <path d="M90 193 L43 186 Q30 200 18 188 Q7 178 10 166 Q17 181 30 184 Q36 184 41 180 L90 187Z" fill="#bebec0" stroke="none"/>
+    <ellipse cx="90" cy="150" rx="29.3" ry="34.8" fill="url(#coat)"/>
+    <path fill="none" stroke-width="1.5" d="M95 146 C79 139 74 164 94 160 M87 149L92 155 M93 149L87 155"/>
+  </g>
+</svg>

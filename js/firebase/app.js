@@ -1,4 +1,4 @@
-import "./packs.js?v=memorial1";
+import "./packs.js?v=motion1";
 import {dialog,loginProfile,editProfile,showProfile} from "./profile.js?v=session2";
 /* Ponto de entrada: liga login → banco de dados → app (que está em js/*.js, scripts clássicos). */
 import { configured } from "./firebase.js?v=session2";

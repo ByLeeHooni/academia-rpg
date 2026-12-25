@@ -214,6 +214,9 @@ impl Access<'_> {
                                     | "talking"
                                     | "shock"
                                     | "confused"
+                                    | "point"
+                                    | "hurt"
+                                    | "sad"
                                     | "dead"
                             )
                             && d["dataUrl"].is_string())

@@ -3,7 +3,7 @@ import {runTransaction} from "../transport.js";
 import {dialog} from "./profile.js?v=session2";
 import {toOptimizedSprite} from "../sprite-image.js";
 
-const poses={idle:"Parado",talking:"Falando",despair:"Desespero",happy:"Feliz",confused:"Confuso",angry:"Bravo",thinking:"Pensando",shock:"Surpreso",dead:"Morto"};
+const poses={idle:"Parado",talking:"Falando",despair:"Desespero",happy:"Feliz",confused:"Confuso",angry:"Bravo",thinking:"Pensando",shock:"Surpreso",point:"Apontando",sad:"Triste",hurt:"Ferido",dead:"Morto"};
 const library=()=>collection(db,"spritePacks");
 const packs=new Map(), casts=new Map();
 let stop, editor, ready=false;

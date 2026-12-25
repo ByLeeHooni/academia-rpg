@@ -15,8 +15,8 @@ import { Bloom, EffectComposer } from "@react-three/postprocessing";
 import { configured, db, doc, collection, query, where, getDoc, getDocs, setDoc, updateDoc, deleteDoc, onSnapshot, arrayUnion } from "./firebase/firebase.js?v=session2";
 import { watchAuth, isGM } from "./firebase/auth.js?v=session2";
 
-import { TrialHUD } from "./trial-hud.js?v=npc1";
-import { useCourt } from "./trial-live.js?v=untimed1";
+import { TrialHUD } from "./trial-hud.js?v=extras1";
+import { useCourt } from "./trial-live.js?v=extras1";
 import { useOpening, frameOpening, throneOffset, SEAT_RADIUS, OPENING_MS } from "./trial-opening.js?v=orbit1";
 const h = React.createElement;
 const params = new URLSearchParams(location.search);
@@ -482,16 +482,29 @@ function App() {
   const isMaster = !!user && !!campaign && campaign.ownerUid === user.uid && gm;
   const [npcId,setNpcId]=useState("");
   const [presence, setPresence] = useState({}), [spritePack, setSpritePack] = useState({}), [profileDraft, setProfileDraft] = useState({}), [myCards, setMyCards] = useState([]), [baseCardId, setSelectedCardId] = useState(""), [spriteBusy, setSpriteBusy] = useState(false), [spriteNote, setSpriteNote] = useState("");
+  // Stand-ins occupy only visual slots. Keep ballots and readiness on real seats.
+  const seats=people.slice(0,PLAYER_COUNT);
+  const ring=Array(PLAYER_COUNT).fill(null);
+  seats.forEach((p,i)=>{ring[seatNumber(i,seats.length)]=p});
+  const extras=[];
+  ring.forEach((person,slot)=>{
+    if(person)return;
+    const pose=session?.["testPose"+slot];
+    ring[slot]={id:"test-seat-"+slot,slot,name:"Boneco teste "+String(slot+1).padStart(2,"0"),
+      trialProfile:{expression:EXPRESSIONS.includes(pose)?pose:"idle"}};
+    extras.push(ring[slot]);
+  });
+  const dummy=isMaster ? extras.find(p=>p.id===npcId) : null;
   const activeNpc=isMaster && npcId && myCards.some(c=>c.id===npcId)
     && people.slice(0,PLAYER_COUNT).some(p=>p.id===npcId && p.ownerUid===user.uid && !p.memorial) ? npcId : "";
   const selectedCardId=activeNpc || baseCardId;
-  useEffect(()=>{if(npcId && !activeNpc)setNpcId("")},[npcId,activeNpc]);
+  useEffect(()=>{if(npcId && !activeNpc && !dummy)setNpcId("")},[npcId,activeNpc,dummy?.id]);
   useEffect(()=>{
-    if(!session?.judgePulse && !Object.values(presence).some(p=>p.speaking || p.queueAt))return;
+    if(!session?.judgePulse && !session?.testPulse && !Object.values(presence).some(p=>p.speaking || p.queueAt))return;
     tickVoice(Date.now());
     const timer=setInterval(()=>tickVoice(Date.now()),2000);
     return ()=>clearInterval(timer);
-  },[presence,session?.judgePulse]);
+  },[presence,session?.judgePulse,session?.testPulse]);
   const bottom = useRef(null);
   const feeds=useRef(new Map());
   useEffect(()=>()=>{feeds.current.forEach(off=>off());feeds.current.clear()},[user,!!session]);
@@ -678,8 +691,23 @@ function App() {
     if (myProfile.characterId === selectedCardId && myProfile.name === displayProfile.name && myProfile.ultimate === displayProfile.ultimate) return;
     persistPresence();
   }, [spectator, user?.uid, selectedCardId, selectedCard, myProfile.characterId, myProfile.name, myProfile.ultimate]);
-  const changeExpression = async expression => {
-    if (EXPRESSIONS.includes(expression)) await persistPresence({expression});
+  const poseDeadline=useRef(0);
+  const [poseLocked,setPoseLocked]=useState(false);
+  useEffect(()=>{
+    if(!poseLocked)return;
+    const timer=setTimeout(()=>setPoseLocked(false),Math.ceil(poseDeadline.current-performance.now()));
+    return ()=>clearTimeout(timer);
+  },[poseLocked]);
+  function takePose(){
+    if(poseLocked || performance.now()<poseDeadline.current)return false;
+    poseDeadline.current=performance.now()+1000;
+    setPoseLocked(true);
+    return true;
+  }
+  const changeExpression = expression => {
+    if(!EXPRESSIONS.includes(expression) || expression===(dummy?.trialProfile.expression||myExpression) || !takePose())return;
+    if(dummy)return judgeUpdate({["testPose"+dummy.slot]:expression});
+    return persistPresence({expression});
   };
   function writeVoice(fields){
     if(spectator || !selectedCard || !user)return;
@@ -695,12 +723,16 @@ function App() {
   const judgePose=EXPRESSIONS.includes(session?.judgeExpression)?session.judgeExpression:"idle";
   const masterTalking=!!speech.active && !presence[speech.active]?.asNpc && people.some(p=>p.id===speech.active && p.ownerUid===campaign?.ownerUid);
   const pulse=session?.judgePulse?.toMillis?.() || 0;
-  const judgeActive=session?.phase==="debate" && !court.duel &&
+  const testPulse=session?.testPulse?.toMillis?.()||0;
+  const testVoice=session?.phase==="debate" && !court.duel && testPulse>0 &&
+    testPulse>=(session.debateOpenedAt?.toMillis?.()||0) && voiceNow-testPulse<24000 &&
+    extras.find(p=>p.id===session.testSpeaker);
+  const judgeActive=!testVoice && session?.phase==="debate" && !court.duel &&
     (masterTalking || (pulse>=(session.debateOpenedAt?.toMillis?.()||0) && voiceNow-pulse<24000 && pulse>0));
   const judgeUpdate=patch=>{
-    if(!isMaster)return;
+    if(!isMaster || (patch.judgeExpression && !takePose()))return;
     return updateDoc(doc(db,"campaigns",campaignId,"tribunals",sessionId),patch)
-      .catch(()=>setError("Não foi possível atualizar o Monokuma."));
+      .catch(()=>setError("Não foi possível atualizar o personagem."));
   };
   useEffect(()=>{
     if(isMaster)return onSnapshot(collection(db,"spritePacks"),rows=>
@@ -726,8 +758,8 @@ function App() {
   const myTurn=queued && speech.active===selectedCardId;
   const leaveLine=()=>writeVoice({queueAt:null,queuePulse:null,speaking:false});
   function controlNpc(id){
-    if(!isMaster || (id && !myCards.some(c=>c.id===id)))return;
-    if(id!==activeNpc){
+    if(!isMaster || (id && !extras.some(p=>p.id===id) && !myCards.some(c=>c.id===id)))return;
+    if(id!==npcId){
       if(queued || myProfile.speaking)leaveLine();
       setNpcId(id);
       setProfileDraft({});
@@ -753,6 +785,12 @@ function App() {
     return ()=>clearInterval(pulse);
   },[queued,selectedCardId,court.duel]);
   const publishVoice = (speaking,heartbeat=false)=>{
+    if(dummy){
+      voiceQueue.current=voiceQueue.current.then(()=>judgeUpdate({
+        testSpeaker:speaking?dummy.id:null,testPulse:speaking?serverTimestamp():null
+      }));
+      return;
+    }
     if(isMaster && !selectedCard){
       voiceQueue.current=voiceQueue.current.then(()=>judgeUpdate({judgePulse:speaking?serverTimestamp():null}));
       return;
@@ -786,7 +824,7 @@ function App() {
   useEffect(() => { if (panel === "activity") bottom.current?.scrollIntoView({ block: "end" }); }, [session?.messages?.length, panel]);
   const send = async (event,proposal) => {
     event?.preventDefault(); const body = proposal || message.trim();
-    if (spectator || !body || !session || session.phase !== "debate" || busy) return;
+    if (dummy || spectator || !body || !session || session.phase !== "debate" || busy) return;
     setBusy(true); setError("");
     try { const post = { uid: user.uid, text: body.slice(0, 500), createdAt: Date.now() }; if (selectedCard) post.characterId = selectedCard.id; await updateDoc(doc(db, "campaigns", campaignId, "tribunals", sessionId), { messages: arrayUnion(post) }); if(!proposal)setMessage(""); }
     catch (err) { setError(err.message || "Falha ao enviar argumento."); } finally { setBusy(false); }
@@ -812,13 +850,12 @@ function App() {
   if (!user) return h("main",{className:"trial-gate"},h("a",{href:backUrl},"Voltar às fichas"));
   if (!campaignId || !sessionId) return h("main", { className: "trial-gate" }, h("h1", null, "Sala não selecionada"), h("p", null, "Abra o Tribunal a partir da campanha ou da ficha do jogador."), h("a", { className: "trial-button bright", href: backUrl }, "Voltar ao sistema de fichas"));
   if (error && (!campaign || !session)) return h("main", { className: "trial-gate" }, h("h1", null, "Acesso ao Tribunal"), h("p", { className: "trial-error" }, error), h("a", { className: "trial-button", href: backUrl }, "Voltar à campanha"));
-  const seats = people.slice(0, PLAYER_COUNT);
   const voting=panel==="vote" && seats.length>0;
   const savedVote=myVote?.createdAt>=voteStart?myVote:null;
   const leader=session.phase==="encerrado" && seats.length
     ? seats.reduce((a,b)=>(counts[b.id]||0)>(counts[a.id]||0)?b:a):null;
   const candidate=seats.find(p=>p.id===choice) || leader || seats.find(p=>p.id===savedVote?.suspectId) || seats[0];
-  const pair = court.duel ? [court.stage.actor,court.stage.target].map(id=>seats.findIndex(p=>p.id===id)) : [];
+  const pair = court.duel ? [court.stage.actor,court.stage.target].map(id=>ring.findIndex(p=>p.id===id && seats.includes(p))) : [];
   const leftVotes=court.duel?court.count("left"):0, rightVotes=court.duel?court.count("right"):0;
   const duelView = pair.length && pair.every(i=>i>=0) ? {indices:pair,split:.5+.25*(leftVotes-rightVotes)/Math.max(1,leftVotes+rightVotes)} : null;
   const latest = session?.messages?.at(-1);
@@ -832,14 +869,17 @@ function App() {
       const exact = seats.findIndex(p => p.id === id && (!p.memorial || watchId===id));
       return exact >= 0 ? exact : seats.findIndex(p => !p.memorial && p.ownerUid === id);
     }).find(i => i >= 0) ?? 0;
+  const focusedDummy=session.phase==="debate" && !court.duel && !watchId &&
+    (testVoice || (!speaker.active && !judgeActive && dummy));
+  const cameraSeat=focusedDummy?focusedDummy.slot:Math.max(0,ring.indexOf(seats[focus]));
   return h("main", { className: "tribunal-app", "data-still":display.reduced },
     h("div", { className: "trial-layout" },
       h("section", { className: "trial-arena" },
         h(SceneErrorBoundary, null,
-          h(Arena, { expressive:session.phase==="debate", voting, judgeArt, judgeActive, display, opening, duel:duelView, people: (court.duel&&!duelView?[]:seats).map(p => { const ownerUid = p.ownerUid || p.id, trialProfile = presence[p.id]?.characterId === p.id ? presence[p.id] : {}; return { ...p, ownerUid, name: trialProfile.name || p.name || p.player || "Estudante", trialProfile: {...trialProfile,speaking:speaker.active===p.id}, spritePack: spritePack[p.id] || {} }; }), wireframe, autoRotate, resetSignal, focusIndex: court.duel?0:(voting||judgeActive)?focus:(opening||closeUp) && seats.length ? focus : -1 })),
-        h(TrialHUD, { npcId:activeNpc,controlNpc,candidate,setChoice,spectator, judgeActive, judgeArt, judgeFrames, judgeUpdate, packs, judgePose, display, publishVoice,interrupt:()=>requestTurn(true),
+          h(Arena, { expressive:session.phase==="debate", voting, judgeArt, judgeActive, display, opening, duel:duelView, people: (court.duel&&!duelView?[]:ring).map(p => { if(extras.includes(p))return p; const ownerUid = p.ownerUid || p.id, trialProfile = presence[p.id]?.characterId === p.id ? presence[p.id] : {}; return { ...p, ownerUid, name: trialProfile.name || p.name || p.player || "Estudante", trialProfile: {...trialProfile,speaking:speaker.active===p.id}, spritePack: spritePack[p.id] || {} }; }), wireframe, autoRotate, resetSignal, focusIndex: court.duel?0:(voting||judgeActive||opening||closeUp) ? cameraSeat : -1 })),
+        h(TrialHUD, { npcId:dummy?.id||activeNpc,extras,dummy,focusedDummy,poseLocked,controlNpc,candidate,setChoice,spectator, judgeActive, judgeArt, judgeFrames, judgeUpdate, packs, judgePose, display, publishVoice,interrupt:()=>requestTurn(true),
           line:{queued,toggle:queued?leaveLine:()=>requestTurn(),label:myTurn?"Encerrar fala":queued?"Sair da fila · "+(speech.waiting.indexOf(selectedCardId)+1)+"º":"Entrar na fila"},
-          activeVoice:speaker.active,opening, saveArt: async file=>{
+          activeVoice:testVoice?.id||speaker.active,opening, saveArt: async file=>{
             if(!isMaster)return;
             const preparationArt=file?await toOptimizedSprite(file,1920,1080):"";
             await updateDoc(doc(db,"campaigns",campaignId,"tribunals",sessionId),{preparationArt});
@@ -861,7 +901,7 @@ function App() {
             h("label", { className: "trial-player-field" }, "Jogador", h("input", { value: displayProfile.player, readOnly: true, title: "Nome da conta que criou a ficha" })),
             h("label", { className: "trial-color-field" }, "Cor", h("input", { type: "color", value: /^#[0-9a-f]{6}$/i.test(displayProfile.color) ? displayProfile.color : "#32d4d7", onChange: e => setProfileDraft(old => ({ ...old, color: e.target.value })) })),
           ),
-          h("div", { className: "trial-expression-grid", "aria-label": "Expressão do personagem" }, ...EXPRESSIONS.map(expression => h("button", { key: expression, type: "button", disabled: !selectedCard, className: "trial-expression" + (myExpression === expression ? " active" : "") + (spritePack[selectedCardId]?.[expression] ? " has-sprite" : ""), onClick: () => changeExpression(expression), title: spritePack[selectedCardId]?.[expression] ? "Sprite personalizado" : "Usar boneco de teste" }, h("span", null, EXPRESSION_LABELS[expression]), h("small", null, spritePack[selectedCardId]?.[expression] ? "●" : "○")))),
+          h("div", { className: "trial-expression-grid", "aria-label": "Expressão do personagem" }, ...EXPRESSIONS.map(expression => h("button", { key: expression, type: "button", disabled: poseLocked || !selectedCard, className: "trial-expression" + (myExpression === expression ? " active" : "") + (spritePack[selectedCardId]?.[expression] ? " has-sprite" : ""), onClick: () => changeExpression(expression), title: spritePack[selectedCardId]?.[expression] ? "Sprite personalizado" : "Usar boneco de teste" }, h("span", null, EXPRESSION_LABELS[expression]), h("small", null, spritePack[selectedCardId]?.[expression] ? "●" : "○")))),
           h("div", { className: "trial-sprite-actions" },
           !cast?.[selectedCardId] && h("label", { className: "trial-upload-button" }, spriteBusy ? "Otimizando sprites…" : "Enviar pasta de expressões", h("input", { type: "file", accept: "image/*", multiple: true, ref: input => { if (input) input.webkitdirectory = true; }, disabled: spriteBusy || !selectedCard, onChange: uploadSprites, "aria-label": "Selecionar pasta de expressões" })),
             h("button", { type: "button", className: "trial-save-profile", disabled: !selectedCard, onClick: () => persistPresence() }, "Salvar perfil"),

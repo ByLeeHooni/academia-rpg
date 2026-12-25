@@ -7,36 +7,41 @@ const h = React.createElement;
 
 import {Stage,Wheel,Clock,Archive,VoteScreen,Chat} from "./trial-scenes.js?v=untimed1";
 import {MasterMenu,SettingsButton,sections} from "./trial-preparation.js?v=npc1";
-function NpcPanel({close,seats,uid,portrait,judgeArt,npcId,controlNpc}){
+function NpcPanel({close,extras,seats,uid,portrait,judgeArt,npcId,controlNpc}){
   const mine=seats.filter(p=>p.ownerUid===uid);
   return h("aside",{className:"hud-sheet npc-panel","aria-label":"Controle de NPCs"},
     h("button",{className:"hud-close",onClick:close,"aria-label":"Fechar"},"×"),
     h("h2",null,"Controle de NPCs"),
-    h("p",null,"Escolha quem vai falar. Use as expressões e a fila normalmente. A câmera acompanha quem tiver a palavra."),
+    h("p",null,"Escolha quem vai falar. Use o botão de fala para levar a câmera até a bancada."),
     h("div",{className:"npc-list"},
       h("button",{"aria-pressed":!npcId,onClick:()=>controlNpc("")},
         h("img",{src:judgeArt,alt:""}),h("span",null,"Monokuma",h("small",null,"Voz do mestre · Trono"))),
       ...mine.map(p=>h("button",{key:p.id,"aria-pressed":p.id===npcId,disabled:p.memorial,onClick:()=>controlNpc(p.id)},
         h("img",{src:portrait(p),alt:""}),h("span",null,p.name||"Sem nome",
           h("small",null,p.memorial?"Falecido · Espectador":"Bancada "+(seats.indexOf(p)+1)+" · NPC"))))),
-    h("p",null,"Para adicionar um NPC, vincule uma ficha sua à campanha."));
+    extras.length>0 && h("section",null,
+      h("h3",null,"Bonecos de teste · "+extras.length),
+      h("p",null,"Escolha uma bancada livre. Os bonecos não entram na fila nem na votação."),
+      h("div",{className:"test-list"},...extras.map(p=>h("button",{key:p.id,title:p.name,
+        "aria-pressed":npcId===p.id,onClick:()=>controlNpc(p.id)},
+        h("img",{alt:"",src:playerSprite(null,p.trialProfile.expression)}),p.name.slice(-2))))));
 }
-function JudgePanel({packs,judgeArt,judgePose,judgeFrames,judgeUpdate,session,labels,close}){
+function JudgePanel({poseLocked,packs,judgeArt,judgePose,judgeFrames,judgeUpdate,session,labels,close}){
   return h("aside",{className:"hud-sheet judge-panel"},
     h("button",{className:"hud-close",onClick:close,"aria-label":"Fechar"},"×"),
     h("h2",null,"Monokuma"),
     h("label",null,"Pacote do trono",
-      h("select",{value:session.judgePack||"",onChange:e=>judgeUpdate({judgePack:e.target.value,judgeExpression:"idle"})},
+      h("select",{disabled:poseLocked,value:session.judgePack||"",onChange:e=>judgeUpdate({judgePack:e.target.value,judgeExpression:"idle"})},
         h("option",{value:""},"PNG original"),
         ...packs.map(p=>h("option",{key:p.id,value:p.id},p.name)))),
     h("img",{className:"judge-preview",src:judgeArt,alt:"No trono"}),
     h("p",null,session.judgePack?"Em Parado, a pose Falando é automática quando disponível.":"Adicione expressões na Biblioteca de sprites e selecione o pacote aqui."),
     h("div",{className:"judge-poses"},...Object.keys(labels).filter(k=>k==="idle"||judgeFrames[k]).map(k=>
-      h("button",{key:k,"aria-pressed":judgePose===k,onClick:()=>judgeUpdate({judgeExpression:k})},
+      h("button",{key:k,disabled:poseLocked,"aria-pressed":judgePose===k,onClick:()=>judgeUpdate({judgeExpression:k})},
         h("img",{src:judgeFrames[k]||"assets/monokuma-seated.png",alt:""}),labels[k]))),
     h("p",null,"Durante o debate, use o botão de fala ou o microfone para focar o trono."));
 }
-function Expressions({ selectedCard, expressions, labels, myExpression, changeExpression, sprites, favoritesOnly }) {
+function Expressions({ poseLocked,selectedCard, expressions, labels, myExpression, changeExpression, sprites, favoritesOnly }) {
   const id=selectedCard?.id;
   const storageKey="trial-favorites-"+id;
   const [stars,star]=useState(()=>JSON.parse(localStorage.getItem(storageKey)||"[]"));
@@ -46,7 +51,7 @@ function Expressions({ selectedCard, expressions, labels, myExpression, changeEx
   };
   const keys = expressions.filter(k => selectedCard && (!favoritesOnly || !stars.length || stars.includes(k)));
   return h("div", { className: "hud-faces" },
-    ...keys.map(k => h("div",{className:"face-slot",key:k}, h("button", { title:labels[k], "aria-pressed":myExpression === k, onClick:() => changeExpression(k) },
+    ...keys.map(k => h("div",{className:"face-slot",key:k}, h("button", { title:labels[k], disabled:poseLocked, "aria-pressed":myExpression === k, onClick:() => changeExpression(k) },
       h("img", { src:playerSprite(sprites,k), alt:labels[k], "data-test-sprite":!sprites?.[k] })),h("button",{className:"star",title:"Favoritar "+labels[k],"aria-pressed":stars.includes(k),onClick:()=>toggle(k)},stars.includes(k)?"★":"☆"))));
 }
 
@@ -68,7 +73,7 @@ function DisplayPanel({display,close}){
 export function TrialHUD(props) {
   const { seats, focus, presence, session, phase, backUrl, selectedCard, panel, setPanel, isMaster, error,
     watchId, setWatchId, closeUp, setCloseUp, autoRotate, setAutoRotate, wireframe, setWireframe, reset } = props;
-  const person = seats[focus], profile = presence[person?.id];
+  const person = props.focusedDummy || seats[focus], profile = props.focusedDummy?.trialProfile || presence[person?.id];
   const stat = selectedCard?.character?.stamina;
   const extra=selectedCard?.extra||{};
   const archive=Object.hasOwn(sections,panel);
@@ -87,34 +92,37 @@ export function TrialHUD(props) {
   const graphics=h("button",{className:"display-button"+(session?.phase==="preparacao"?" display-lobby":""),title:"Imagem e movimento","aria-label":"Imagem e movimento",onClick:()=>setPanel("display")},
     h("svg",{viewBox:"0 0 24 24",width:18,height:18,fill:"none",stroke:"currentColor",strokeWidth:2,"aria-hidden":true},
       h("rect",{x:2,y:3,width:20,height:14,rx:2}),h("path",{d:"M12 17v4M7 21h10"})));
-  const faces=!props.spectator && h(Expressions,{...props,key:selectedCard?.id||"none"});
+  const puppet=props.court.duel?null:props.dummy;
+  const faces=(!props.spectator || puppet) && h(Expressions,{...props,
+    ...(puppet?{selectedCard:puppet,sprites:{},myExpression:puppet.trialProfile.expression}:{}),
+    key:puppet?.id||selectedCard?.id||"none"});
   useEffect(()=>{
     const key=e=>{
       if(props.opening || panel || e.target.matches("input,textarea,select,button") || e.ctrlKey || e.altKey || e.metaKey)return;
-      if(e.key==="Enter" && session?.phase==="debate"){e.preventDefault();setPanel("chat")}
+      if(!puppet && e.key==="Enter" && session?.phase==="debate"){e.preventDefault();setPanel("chat")}
       if(e.key.toLowerCase()==="e" && !props.court.duel)setPanel("clues");
     };
     window.addEventListener("keydown",key);
     return ()=>window.removeEventListener("keydown",key);
-  },[panel,session?.phase,props.court.duel,props.opening]);
+  },[panel,session?.phase,props.court.duel,props.opening,puppet?.id]);
   if(props.opening && !props.display?.reduced)return h(OpeningTitle,{opening:props.opening,key:props.opening.start});
   return h(React.Fragment, null,
-    session?.phase==="debate" && !props.court.duel && !props.spectator && (selectedCard||isMaster) && h(VoiceControls,{key:(props.npcId?"npc-":"host-")+(selectedCard?.id||"judge"),line:selectedCard?props.line:null,publish:props.publishVoice,locked:!!panel}),
+    session?.phase==="debate" && !props.court.duel && (!props.spectator || puppet) && (selectedCard||isMaster) && h(VoiceControls,{key:puppet?.id||(props.npcId?"npc-":"host-")+(selectedCard?.id||"judge"),line:selectedCard&&!puppet?props.line:null,publish:props.publishVoice,locked:!!panel}),
     !props.court.duel && session?.phase!=="preparacao" && panel!=="vote" && !archive && h(React.Fragment,null,
-    h("div", { className:"hud-name","data-focus":person?.id,"data-judge":!!props.judgeActive,"data-pose":props.judgePose },
+    h("div", { className:"hud-name","data-focus":person?.id,"data-expression":profile?.expression,"data-judge":!!props.judgeActive,"data-pose":props.judgePose },
       h("a", { href:backUrl }, "‹ Campanha  /  " + phase),
       h("strong", null, props.judgeActive?"Monokuma":profile?.name || person?.name || person?.player || "Tribunal"),
       h("small", null, props.judgeActive?"Mestre · Falando":[props.activeVoice && props.activeVoice===person?.id && "● Falando", profile?.ultimate || person?.talent].filter(Boolean).join(" · ")),
-      h("div", { className:"hud-seats" }, ...seats.map((p,i) => h("button", { key:p.id, "data-memorial":!!p.memorial,title:p.name || p.player, "aria-label":p.name || p.player || "Lugar " + (i+1), "aria-pressed":i === focus, onClick:() => choose(i) }))),
+      h("div", { className:"hud-seats" }, ...seats.map((p,i) => h("button", { key:p.id, "data-memorial":!!p.memorial,title:p.name || p.player, "aria-label":p.name || p.player || "Lugar " + (i+1), "aria-pressed":!props.focusedDummy && i === focus, onClick:() => choose(i) }))),
       watchId && button("Seguir fala", () => setWatchId(""))),
     h("div", { className:"hud-status" },
       stat?.max > 0 && h(React.Fragment, null, h("b", null, (stat.name || "Concentração") + "  " + stat.value + "/" + stat.max),
         h("meter", { min:0, max:stat.max, value:stat.value, "aria-label":stat.name || "Concentração" })),
-      clock, h("div",{className:"court-tools"},isMaster && h("button",{className:"npc-switch",title:"Controle de NPCs",onClick:()=>setPanel("npcs")},props.npcId?"NPC · "+selectedCard.character.name:"NPCs"),graphics,document.fullscreenEnabled && h("button",{title:fullscreen?"Sair de tela cheia":"Tela cheia",onClick:toggleScreen,"aria-label":"Tela cheia","aria-pressed":fullscreen},fullscreen?"↙":"⛶"))),
+      clock, h("div",{className:"court-tools"},isMaster && h("button",{className:"npc-switch",title:"Controle de NPCs",onClick:()=>setPanel("npcs")},puppet?.name || (props.npcId?"NPC · "+selectedCard?.character.name:"NPCs")),graphics,document.fullscreenEnabled && h("button",{title:fullscreen?"Sair de tela cheia":"Tela cheia",onClick:toggleScreen,"aria-label":"Tela cheia","aria-pressed":fullscreen},fullscreen?"↙":"⛶"))),
     h("div",{className:"court-tabs"},...Object.entries(sections).map(([id,label])=>h("button",{key:id,onClick:()=>setPanel(id)},label))),
     props.spectator ? h("button",{className:"watch-trial",onClick:()=>setPanel(session.phase==="debate"?"chat":"vote")},
       "Espectador · "+(session.phase==="debate"?"Ver conversa":session.phase==="encerrado"?"Resultado":"Ver votação")) :
-      session && h(Wheel,{...props,person,key:session.phase}),
+      session && !(session.phase==="debate" && (puppet || props.focusedDummy)) && h(Wheel,{...props,person,key:session.phase}),
     faces),
     session && h(Stage,{...props,clock,faces}),
     session?.phase==="preparacao" && !panel && graphics,

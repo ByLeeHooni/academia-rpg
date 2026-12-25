@@ -45,7 +45,7 @@ export function useCourt({spectator,user,seats,campaign,session,campaignId,sessi
   const readyCount=roster.filter(p=>p.ready).length;
   const allReady=roster.length>0 && readyCount===roster.length;
   const inRoster=!spectator && roster.some(p=>p.ownerUid===uid);
-  const canStart=session?.phase==="preparacao" && allReady;
+  const canStart=session?.phase==="preparacao" && (allReady || (isMaster && seats.length===0));
   function phase(next){
     if(!isMaster || (next==="debate" && !canStart))return;
     return perform(()=>runTransaction(db,async batch=>{

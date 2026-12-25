@@ -25,3 +25,14 @@
 .npc-list span{overflow-wrap:anywhere}
 .npc-list small{display:block;margin-top:.35rem;color:#f2ca88}
 .hud-status .court-tools .npc-switch{width:auto;max-width:16vw;padding:0 .6em;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:#ffd578;font:bold clamp(11px,1vw,18px) Arial}
+
+.npc-panel{overflow-y:auto}
+.npc-panel h3{margin:1.5rem 0 .4rem;color:#ffd578;font:bold italic 1.15rem Arial;text-transform:uppercase}
+.test-list{display:grid;grid-template-columns:repeat(4,1fr);gap:.45rem}
+.test-list button{position:relative;border:1px solid #ffffff35;background:linear-gradient(145deg,#331722,#0b080b);color:#ffda83;text-align:left;padding:.35rem;cursor:pointer;font:bold italic .85rem Arial}
+.test-list img{display:block;width:100%;height:4.3rem;object-fit:contain}
+.test-list button:hover,.test-list button[aria-pressed=true]{background:#85162c;border-color:#ffce60}
+.face-slot>button:first-child:disabled,.judge-poses button:disabled,.trial-expression:disabled{cursor:wait;filter:grayscale(.7);opacity:.66}
+.face-slot>button:first-child:disabled{position:relative}
+.face-slot>button:first-child:disabled:after{content:"";position:absolute;bottom:0;left:0;width:100%;height:3px;background:#ffd578;transform-origin:left;animation:pose-wait 1s linear forwards}
+@keyframes pose-wait{to{transform:scaleX(0)}}

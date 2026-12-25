@@ -492,10 +492,10 @@ async function main() {
       await p.getByText("Abrir votação",{exact:true}).click();
       await second.locator(".verdict footer strong").waitFor();
       assert.equal(await second.locator(".verdict footer button").count(),0);
-      await p.locator(".verdict nav button").first().click();
-      await p.locator('.verdict article [data-dead=true]').waitFor();
+      assert.equal(await p.locator(".verdict img").count(),0);
+      await p.locator('.verdict article[data-dead=true]').waitFor();
       await p.keyboard.press("ArrowRight");
-      await p.locator('.verdict article [data-dead=false]').waitFor();
+      await p.locator('.verdict article[data-dead=false]').waitFor();
       await p.keyboard.press("ArrowLeft");
       await p.locator(".verdict footer button").click();
       await p.getByText("Voto registrado",{exact:false}).first().waitFor();

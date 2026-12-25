@@ -1,4 +1,3 @@
-import {framePhoto} from "./trial-portrait.js";
 import {Preparation,sections} from "./trial-preparation.js?v=gallery1";
 import React, { useEffect, useState, useRef } from "react";
 const h = React.createElement;
@@ -37,22 +36,13 @@ export function Archive({kind,clues,close,person,portrait,session,setPanel,messa
     h("footer",null,"↑ ↓  Selecionar      Esc  Voltar"));
 }
 
-function Candidate({p,portrait}){
-  return h("div",{className:"verdict-photo","data-dead":!!p.memorial},
-    h("img",{src:portrait(p),alt:"",onLoad:framePhoto}),
-    p.memorial && h("i",{"aria-hidden":true}));
-}
-
-export function VoteScreen({seats,portrait,counts,myVote,castVote,busy,session,close,clock,error,spectator,selectedCard}){
+export function VoteScreen({seats,candidate:person,setChoice,counts,myVote,castVote,busy,session,close,clock,error,spectator,selectedCard}){
   const result=session.phase==="encerrado";
   const top=Math.max(0,...seats.map(p=>counts[p.id]||0));
   const winners=seats.filter(p=>counts[p.id]===top);
-  const [choice,setChoice]=useState(null);
   const touch=useRef(null);
-  useEffect(()=>setChoice(null),[session.phase]);
-  const person=seats.find(p=>p.id===choice) || (result?winners[0]:seats.find(p=>p.id===myVote?.suspectId)) || seats[0];
   const index=seats.indexOf(person);
-  const at=delta=>seats[(index+delta+seats.length)%seats.length];
+  const at=delta=>seats[(index-delta+seats.length)%seats.length];
   const step=delta=>{if(seats.length>1)setChoice(at(delta).id)};
   useEffect(()=>{
     const key=e=>{
@@ -81,16 +71,12 @@ export function VoteScreen({seats,portrait,counts,myVote,castVote,busy,session,c
         }},
         seats.length>1 && [-1,1].map(d=>h("button",{key:d,className:"verdict-side",onClick:()=>step(d),
           "aria-label":d<0?"Suspeito anterior":"Próximo suspeito"},
-          h(Candidate,{p:at(d),portrait}),h("span",null,d<0?"‹":"›"))),
-        h("article",{key:person.id},
-          h(Candidate,{p:person,portrait}),
+          h("span",null,d<0?"‹":"›"))),
+        h("article",{key:person.id,"data-dead":!!person.memorial},
           h("div",{className:"verdict-target","aria-hidden":true},h("i"),h("i"),h("i"),h("i")),
           h("div",{className:"verdict-name","aria-live":"polite"},
             h("small",null,String(index+1).padStart(2,"0")+" / "+String(seats.length).padStart(2,"0")+(person.memorial?"  •  Falecido":"")),
             h("strong",null,person.name||person.player)))),
-      h("nav",{"aria-label":"Suspeitos"},...seats.map(p=>
-        h("button",{key:p.id,title:p.name,"aria-label":p.name,"aria-pressed":person===p,onClick:()=>setChoice(p.id)},
-          h(Candidate,{p,portrait}),result?h("b",null,counts[p.id]||0):myVote?.suspectId===p.id && h("b",null,"✓")))),
       h("footer",null,
         error && h("small",{role:"alert"},error),
         result?h("strong",null,summary+"  ·  "+(counts[person.id]||0)+(counts[person.id]===1?" voto":" votos")):

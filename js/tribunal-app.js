@@ -1,4 +1,4 @@
-import {spriteBounds,portraitCrop} from "./trial-portrait.js";
+import {spriteBounds,portraitCrop} from "./trial-portrait.js?v=focus2";
 import { CourtLights, marble, fabric, useMarbleReflection } from "./trial-lighting.js?v=royal1";
 import {speakerFor} from "./trial-voice.js?v=turn1";
 import {serverTimestamp} from "./transport.js";
@@ -13,7 +13,7 @@ import { Bloom, EffectComposer } from "@react-three/postprocessing";
 import { configured, db, doc, collection, query, where, getDoc, getDocs, setDoc, updateDoc, deleteDoc, onSnapshot, arrayUnion } from "./firebase/firebase.js?v=session2";
 import { watchAuth, isGM } from "./firebase/auth.js?v=session2";
 
-import { TrialHUD } from "./trial-hud.js?v=gallery1";
+import { TrialHUD } from "./trial-hud.js?v=focus2";
 import { useCourt } from "./trial-live.js?v=gallery1";
 import { useOpening, frameOpening, throneOffset, SEAT_RADIUS, OPENING_MS } from "./trial-opening.js?v=orbit1";
 const h = React.createElement;
@@ -74,7 +74,6 @@ function TrialGroundsModel({ wireframe, duel }) {
   return h("primitive", { object: scene });
 }
 
-// Fit the visible figure to its podium, ignoring the transparent border of a PNG.
 // Project a soft contact patch onto the carpet and keep the parallax
 // silhouette close to the sprite. Fade that silhouette on overhead shots.
 function ParallaxShade({reduced,texture,dimensions,center,yaw}) {
@@ -128,7 +127,8 @@ function SpriteCharacter({ reduced, person, index, count }) {
   const lift = Math.max(0, 1.1 - height);
   const dimensions = [height * aspect / bounds.height, height / bounds.height];
   const center = [bounds.x*dimensions[0], lift + height / 2 + bounds.y*dimensions[1], 0];
-  return h("group", { position, rotation: [0, yaw, 0] },
+  return h("group", { position, rotation: [0, yaw, 0],name:"stand-"+index,
+    userData:{centerY:lift+height*.88,span:Math.max(.29,height*.25)} },
     h(ParallaxShade,{reduced,texture,dimensions,center,yaw}),
     h("mesh", { position: center, castShadow:true },
       h("planeGeometry", { args: dimensions }),
@@ -160,7 +160,7 @@ function Memorial({person,index,count}) {
     return map;
   },[source]);
   useEffect(()=>()=>portrait.dispose(),[portrait]);
-  return h("group",{position,rotation:[0,Math.atan2(-position[0],-position[2]),0]},
+  return h("group",{position,name:"stand-"+index,userData:{centerY:.95,span:.455},rotation:[0,Math.atan2(-position[0],-position[2]),0]},
     h("primitive",{object:model}),
     h("mesh",{position:[0,.948,.025]},
       h("planeGeometry",{args:[.355,.355]}),
@@ -252,10 +252,11 @@ class SceneErrorBoundary extends React.Component {
   }
 }
 // The action is framed at eye level. Pull back before panning across the circle.
-function SpeakerCamera({ judgeActive, reduced, index, count, opening }) {
+function SpeakerCamera({ voting, judgeActive, reduced, index, count, opening }) {
+  const ballot=useRef({progress:0,eye:new THREE.Vector3(),aim:new THREE.Vector3(),target:new THREE.Vector3()});
   const throne=useRef(0);
   const seat=useMemo(()=>({eye:new THREE.Vector3(0,1.37,-1.52),rotation:new THREE.Quaternion()}),[]);
-  const { camera, size, gl } = useThree();
+  const { camera, size, gl, scene } = useThree();
   const angle = useRef(null), entered = useRef(0), zoom = useRef(1);
   const openingStart=useRef(null);
   const flight=useRef({target:null,speed:0,width:0,slide:0});
@@ -320,6 +321,27 @@ function SpeakerCamera({ judgeActive, reduced, index, count, opening }) {
     camera.position.set(-z*dolly,.947+track.width*.066,x*dolly);
     camera.lookAt(x*SEAT_RADIUS,aim,z*SEAT_RADIUS);
     let fov=2*Math.atan(Math.max(.222+track.width*.122,(.217+track.width*.038)*size.height/size.width)*zoom.current*1.41/SEAT_RADIUS)*180/Math.PI;
+    // Match the world-space height of the portrait to the HUD square.
+    // Keep the same camera and shortest-arc motion used in the debate.
+    const shot=ballot.current;
+    const stepTime=Math.min(.1,dt);
+    shot.progress=reduced?Number(!!voting):THREE.MathUtils.clamp(shot.progress+(voting?1:-1)*stepTime/.8,0,1);
+    if(shot.progress>0){
+      const framing=scene.getObjectByName("stand-"+index)?.userData;
+      const damp=(a,b)=>reduced||a==null?b:THREE.MathUtils.damp(a,b,8,stepTime);
+      shot.center=damp(shot.center,framing?.centerY??1.07);
+      shot.span=damp(shot.span,framing?.span??.31);
+      const frame=Math.min(.59,.69*size.width/size.height);
+      const height=shot.span/frame;
+      const mid=shot.center-height*.15;
+      const k=THREE.MathUtils.smootherstep(shot.progress,0,1)*(1-.86*sweep);
+      const advance=.26;
+      camera.position.lerp(shot.eye.set(x*advance,mid,z*advance),k);
+      shot.aim.set(x*SEAT_RADIUS,aim,z*SEAT_RADIUS).lerp(shot.target.set(x*SEAT_RADIUS,mid,z*SEAT_RADIUS),k);
+      camera.lookAt(shot.aim);
+      const lens=2*Math.atan(height/(2*(SEAT_RADIUS-advance)))*180/Math.PI;
+      fov=THREE.MathUtils.lerp(fov,lens,k);
+    }
     // Arc above the benches and ease in both directions, even on short voice pulses.
     const step=Math.min(dt,.1)/1.08;
     throne.current=reduced?Number(!!judgeActive):THREE.MathUtils.clamp(throne.current+(judgeActive?step:-step),0,1);
@@ -412,7 +434,7 @@ function useCourtResolution(){
   return ratio;
 }
 
-function Arena({ judgeArt, judgeActive, display={}, people, wireframe, autoRotate, resetSignal, focusIndex, duel, opening }) {
+function Arena({ voting, judgeArt, judgeActive, display={}, people, wireframe, autoRotate, resetSignal, focusIndex, duel, opening }) {
   const dpr=useCourtResolution()*(display.light?2/3:1);
   const reducedMotion=display.reduced;
   const controlsRef = useRef(null);
@@ -420,7 +442,7 @@ function Arena({ judgeArt, judgeActive, display={}, people, wireframe, autoRotat
   const [ready, setReady] = useState(false);
   return h(React.Fragment, null, !ready && h(TrialGroundsLoadingScreen), h(Canvas, { dpr, shadows: true, camera: { position: ringView, fov: 43, near: 0.005, far: 80 }, gl: { antialias: true, powerPreference: "high-performance", alpha: false }, frameloop: (focusIndex < 0 && reducedMotion && !autoRotate) ? "demand" : "always", onCreated: ({ gl }) => { gl.setClearColor("#070910", 1); } },
     h(React.Suspense, { fallback: null },
-      duel ? h(DuelCamera,{reduced:reducedMotion,duel,count:people.length}) : focusIndex >= 0 ? h(SpeakerCamera, { judgeActive, reduced:reducedMotion, key: resetSignal, opening, index: focusIndex, count: Math.max(1,people.length) }) : h(CameraRig, { controlsRef, resetSignal }),
+      duel ? h(DuelCamera,{reduced:reducedMotion,duel,count:people.length}) : focusIndex >= 0 ? h(SpeakerCamera, { voting, judgeActive, reduced:reducedMotion, key: resetSignal, opening, index: focusIndex, count: Math.max(1,people.length) }) : h(CameraRig, { controlsRef, resetSignal }),
       h(Room, { judgeArt, light:display.light, focusIndex, duel, reducedMotion, people, wireframe, onReady: setReady }),
       focusIndex < 0 && h(OrbitControls, { ref: controlsRef, makeDefault: true, target: ringTarget, enablePan: false, minDistance: 0, maxDistance: Infinity, minPolarAngle: 0.25, maxPolarAngle: 1.48, dampingFactor: 0.08, enableDamping: true, autoRotate: !!autoRotate && !reducedMotion, autoRotateSpeed: 0.55 }),
       !duel && !display.light && h(CourtEffects))));
@@ -429,6 +451,7 @@ function Arena({ judgeArt, judgeActive, display={}, people, wireframe, autoRotat
 function App() {
   const display=useDisplay();
   const [user, setUser] = useState(null), [gm, setGm] = useState(false), [campaign, setCampaign] = useState(null), [session, setSession] = useState(null);
+  const [choice,setChoice]=useState(null);
   const [panel, setPanel] = useState("");
   const [closeUp, setCloseUp] = useState(true);
   const [watchId, setWatchId] = useState("");
@@ -599,6 +622,7 @@ function App() {
     },err=>setError(err.message));
   },[user,!!session]);
   useEffect(()=>{
+    setChoice(null);
     setPanel(["votacao","encerrado"].includes(session?.phase)?"vote":"");
     setWatchId("");
   },[session?.phase,court.duel]);
@@ -758,6 +782,11 @@ function App() {
   if (!campaignId || !sessionId) return h("main", { className: "trial-gate" }, h("h1", null, "Sala não selecionada"), h("p", null, "Abra o Tribunal a partir da campanha ou da ficha do jogador."), h("a", { className: "trial-button bright", href: backUrl }, "Voltar ao sistema de fichas"));
   if (error && (!campaign || !session)) return h("main", { className: "trial-gate" }, h("h1", null, "Acesso ao Tribunal"), h("p", { className: "trial-error" }, error), h("a", { className: "trial-button", href: backUrl }, "Voltar à campanha"));
   const seats = people.slice(0, PLAYER_COUNT);
+  const voting=panel==="vote" && seats.length>0;
+  const savedVote=myVote?.createdAt>=voteStart?myVote:null;
+  const leader=session.phase==="encerrado" && seats.length
+    ? seats.reduce((a,b)=>(counts[b.id]||0)>(counts[a.id]||0)?b:a):null;
+  const candidate=seats.find(p=>p.id===choice) || leader || seats.find(p=>p.id===savedVote?.suspectId) || seats[0];
   const pair = court.duel ? [court.stage.actor,court.stage.target].map(id=>seats.findIndex(p=>p.id===id)) : [];
   const leftVotes=court.duel?court.count("left"):0, rightVotes=court.duel?court.count("right"):0;
   const duelView = pair.length && pair.every(i=>i>=0) ? {indices:pair,split:.5+.25*(leftVotes-rightVotes)/Math.max(1,leftVotes+rightVotes)} : null;
@@ -767,7 +796,7 @@ function App() {
   const hasSprite = p => !!(spritePack[p.id]?.idle || spritePack[p.id]?.[presence[p.id]?.expression]);
   const preferred = session.phase==="debate" ? seats.find(p=>!p.memorial) : seats.find(p => p.id === selectedCardId && hasSprite(p)) || seats.find(hasSprite);
   const speaker=speech;
-  const focus = [watchId, speaker.id, turn, last?.characterId, last?.uid, preferred?.id, selectedCardId]
+  const focus = voting ? seats.indexOf(candidate) : [watchId, speaker.id, turn, last?.characterId, last?.uid, preferred?.id, selectedCardId]
     .filter(Boolean).map(id => {
       const exact = seats.findIndex(p => p.id === id && (!p.memorial || watchId===id));
       return exact >= 0 ? exact : seats.findIndex(p => !p.memorial && p.ownerUid === id);
@@ -776,14 +805,14 @@ function App() {
     h("div", { className: "trial-layout" },
       h("section", { className: "trial-arena" },
         h(SceneErrorBoundary, null,
-          h(Arena, { judgeArt, judgeActive, display, opening, duel:duelView, people: (court.duel&&!duelView?[]:seats).map(p => { const ownerUid = p.ownerUid || p.id, trialProfile = presence[p.id]?.characterId === p.id ? presence[p.id] : {}; return { ...p, ownerUid, name: trialProfile.name || p.name || p.player || "Estudante", trialProfile: {...trialProfile,speaking:speaker.active===p.id}, spritePack: spritePack[p.id] || {}, sprite: avatarSprite(p, trialProfile.color || colorFor(ownerUid)) }; }), wireframe, autoRotate, resetSignal, focusIndex: court.duel?0:judgeActive?focus:(opening||closeUp) && seats.length ? focus : -1 })),
-        h(TrialHUD, { spectator, judgeActive, judgeArt, judgeFrames, judgeUpdate, packs, judgePose, display, publishVoice,interrupt:()=>requestTurn(true),
+          h(Arena, { voting, judgeArt, judgeActive, display, opening, duel:duelView, people: (court.duel&&!duelView?[]:seats).map(p => { const ownerUid = p.ownerUid || p.id, trialProfile = presence[p.id]?.characterId === p.id ? presence[p.id] : {}; return { ...p, ownerUid, name: trialProfile.name || p.name || p.player || "Estudante", trialProfile: {...trialProfile,speaking:speaker.active===p.id}, spritePack: spritePack[p.id] || {}, sprite: avatarSprite(p, trialProfile.color || colorFor(ownerUid)) }; }), wireframe, autoRotate, resetSignal, focusIndex: court.duel?0:(voting||judgeActive)?focus:(opening||closeUp) && seats.length ? focus : -1 })),
+        h(TrialHUD, { candidate,setChoice,spectator, judgeActive, judgeArt, judgeFrames, judgeUpdate, packs, judgePose, display, publishVoice,interrupt:()=>requestTurn(true),
           line:{queued,toggle:queued?leaveLine:()=>requestTurn(),label:myTurn?"Encerrar fala":queued?"Sair da fila · "+(speech.waiting.indexOf(selectedCardId)+1)+"º":"Entrar na fila"},
           activeVoice:speaker.active,opening, saveArt: async file=>{
             if(!isMaster)return;
             const preparationArt=file?await toOptimizedSprite(file,1920,1080):"";
             await updateDoc(doc(db,"campaigns",campaignId,"tribunals",sessionId),{preparationArt});
-          }, duelView, court, uid:user.uid, counts, myVote:myVote?.createdAt>=voteStart?myVote:null, castVote, busy, send, propose:()=>{send(null,"Solicito a abertura da votação.");setPanel("chat")}, message, setMessage,
+          }, duelView, court, uid:user.uid, counts, myVote:savedVote, castVote, busy, send, propose:()=>{send(null,"Solicito a abertura da votação.");setPanel("chat")}, message, setMessage,
           portrait:p=>(p.memorial && spritePack[p.id]?.dead) || spritePack[p.id]?.[presence[p.id]?.expression] || spritePack[p.id]?.idle || avatarSprite(p,colorFor(p.ownerUid||p.id)), seats, focus, presence, session, phase: phaseName(session?.phase), backUrl, selectedCard, myExpression,
           expressions: EXPRESSIONS, labels: EXPRESSION_LABELS, changeExpression, panel, setPanel, isMaster, error,
           watchId, setWatchId, closeUp, setCloseUp, autoRotate, setAutoRotate, wireframe, setWireframe,

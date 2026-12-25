@@ -4,7 +4,7 @@ import React, { useEffect, useState } from "react";
 
 const h = React.createElement;
 
-import {Stage,Wheel,Clock,Archive,VoteScreen,Chat} from "./trial-scenes.js?v=gallery1";
+import {Stage,Wheel,Clock,Archive,VoteScreen,Chat} from "./trial-scenes.js?v=focus2";
 import {MasterMenu,SettingsButton,sections} from "./trial-preparation.js?v=gallery1";
 function JudgePanel({packs,judgeArt,judgePose,judgeFrames,judgeUpdate,session,labels,close}){
   return h("aside",{className:"hud-sheet judge-panel"},

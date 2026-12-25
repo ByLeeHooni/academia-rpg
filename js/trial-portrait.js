@@ -1,5 +1,5 @@
 export function spriteBounds(image) {
-  if(image.naturalWidth)image={width:image.naturalWidth,height:image.naturalHeight,element:image};
+  if(image?.naturalWidth)image={width:image.naturalWidth,height:image.naturalHeight,element:image};
   const full = {width:1,height:1,x:0,y:0};
   if (!image?.width || !image?.height) return full;
   const canvas=document.createElement("canvas");
@@ -26,15 +26,9 @@ export function portraitCrop(image){
   const b=spriteBounds(image);
   const aspect=(image.naturalWidth||image.width)/(image.naturalHeight||image.height);
   const tall=aspect<.78 && b.height>1.35*b.width*aspect;
-  const h=Math.min(1,aspect,b.height*(tall?.38:1.05));
+  const h=Math.min(1,aspect,b.height*(tall ? .38 : 1.05));
   const w=h/aspect;
   const x=Math.max(0,Math.min(1-w,.5-b.x-w/2));
   const y=Math.max(0,Math.min(1-h,.5+b.y-(tall?b.height*.515:h/2)));
   return {x,y,w,h};
-}
-
-export function framePhoto({currentTarget:image}){
-  const {x,y,w,h}=portraitCrop(image);
-  Object.assign(image.style,{position:"absolute",objectFit:"fill",maxWidth:"none",maxHeight:"none",
-    left:-100*x/w+"%",top:-100*y/h+"%",width:100/w+"%",height:100/h+"%"});
 }

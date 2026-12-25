@@ -323,6 +323,11 @@ async function main() {
         buffer: await p.locator("header").screenshot(),
       });
     await p.waitForSelector(".pack-slots img:visible");
+    const frameSize=await p.locator(".pack-slots img:visible").first().evaluate(async image=>{
+      await image.decode();
+      return [image.naturalWidth,image.naturalHeight];
+    });
+    assert.deepEqual(frameSize,[1920,3840]);
     await p.locator('[aria-label="Importar Falando"]').setInputFiles({
       name:"talk.png",mimeType:"image/png",buffer:await p.locator("header").screenshot()
     });

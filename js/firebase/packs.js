@@ -1,7 +1,7 @@
 import {db,collection,doc,getDocs,onSnapshot,setDoc,deleteDoc} from "./firebase.js?v=session2";
 import {runTransaction} from "../transport.js";
 import {dialog} from "./profile.js?v=session2";
-import {toOptimizedSprite} from "../sprite-image.js";
+import {toOptimizedSprite,SPRITE_WIDTH,SPRITE_HEIGHT} from "../sprite-image.js?v=vertical1";
 
 const poses={idle:"Parado",talking:"Falando",despair:"Desespero",happy:"Feliz",confused:"Confuso",angry:"Bravo",thinking:"Pensando",shock:"Surpreso",point:"Apontando",sad:"Triste",hurt:"Ferido",dead:"Morto"};
 const library=()=>collection(db,"spritePacks");
@@ -78,7 +78,7 @@ async function openPack(id){
   const box=editor=dialog(`<form class="pack-form">
     <div class="row"><h2>${id?"Editar pacote":"Novo pacote"}</h2><button type="button" aria-label="Fechar" data-dismiss>×</button></div>
     <label>Nome do pacote<input required maxlength="60" placeholder="Nome do personagem" name="title" value="${esc(old?.name||"")}"></label>
-    <small>Escolha uma imagem por expressão. Parado será usado quando faltar uma pose.</small>
+    <small>Use PNG vertical de ${SPRITE_WIDTH} × ${SPRITE_HEIGHT} px (1:2), com fundo transparente. Parado será usado quando faltar uma pose.</small>
     <div class="pack-slots"></div><output role="status">Carregando…</output>
     <div class="row"><button type="button" data-dismiss>Cancelar</button><button class="btn" disabled>Salvar pacote</button></div>
   </form>`);

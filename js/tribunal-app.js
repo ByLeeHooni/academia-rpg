@@ -1,9 +1,9 @@
 import {reaction,seatAccent} from "./trial-motion.js";
-import {spriteBounds,portraitCrop} from "./trial-portrait.js?v=focus2";
+import {spriteBounds,portraitCrop,standLayout} from "./trial-portrait.js?v=aligned1";
 import { CourtLights, marble, fabric, useMarbleReflection } from "./trial-lighting.js?v=royal1";
 import {speakerFor} from "./trial-voice.js?v=turn1";
 import {serverTimestamp} from "./transport.js";
-import {toOptimizedSprite} from "./sprite-image.js";
+import {toOptimizedSprite} from "./sprite-image.js?v=vertical1";
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import { createRoot } from "react-dom/client";
 import { Canvas, useFrame, useLoader, useThree } from "@react-three/fiber";
@@ -129,14 +129,11 @@ function SpriteCharacter({ reduced, person, index, count }) {
     texture.anisotropy = 8;
     texture.needsUpdate = true;
   }, [texture]);
-  const aspect = texture.image.width / texture.image.height || 0.72;
-  const bounds = useMemo(()=>spriteBounds(texture.image),[texture]);
-  const height = Math.min(1.22, (count > 8 ? 0.61 : 0.82) * bounds.height / (aspect*bounds.width));
-  const lift = Math.max(0, 1.1 - height);
-  const dimensions = [height * aspect / bounds.height, height / bounds.height];
-  const center = [bounds.x*dimensions[0], lift + height / 2 + bounds.y*dimensions[1], 0];
+  const {dimensions,center,framing}=useMemo(()=>standLayout(
+    texture.image.width/texture.image.height,spriteBounds(texture.image,true)
+  ),[texture]);
   return h("group", { ref:stand, position, rotation: [0, yaw, 0],name:"stand-"+index,
-    userData:{centerY:lift+height*.88,span:Math.max(.29,height*.25)} },
+    userData:framing },
     h(ParallaxShade,{reduced,texture,dimensions,center,yaw}),
     h("mesh", { position: center, castShadow:true },
       h("planeGeometry", { args: dimensions }),

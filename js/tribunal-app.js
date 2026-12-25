@@ -1,5 +1,5 @@
 import {labels as EXPRESSION_LABELS,playerSprite} from "./test-sprites.js";
-import {reaction,seatAccent} from "./trial-motion.js";
+import {reaction,seatAccent} from "./trial-motion.js?v=cut1";
 import {spriteBounds,portraitCrop,standLayout} from "./trial-portrait.js?v=aligned1";
 import { CourtLights, marble, fabric, useMarbleReflection } from "./trial-lighting.js?v=royal1";
 import {speakerFor} from "./trial-voice.js?v=turn1";
@@ -287,7 +287,8 @@ function SpeakerCamera({ expressive, performer, voting, judgeActive, reduced, in
         return;
       }
     }
-    // Interpolate on the shortest arc, retaining momentum across interruptions.
+    // Cut straight to the next speaker. The ballot keeps its continuous orbit.
+    const cut=expressive && !opening && !voting;
     const track = flight.current;
     if (track.target !== target) {
       const delta = Math.atan2(Math.sin(target-angle.current),Math.cos(target-angle.current));
@@ -295,7 +296,7 @@ function SpeakerCamera({ expressive, performer, voting, judgeActive, reduced, in
       track.from = angle.current;
       track.arc = delta;
       track.start = clock.elapsedTime;
-      track.duration = reduced || (track.target===null && openingStart.current===null) || span<.001 ? 0 : (.52 + .53*Math.sqrt(span/Math.PI))*(expressive?style.tempo:1);
+      track.duration = cut || reduced || (track.target===null && openingStart.current===null) || span<.001 ? 0 : (.52 + .53*Math.sqrt(span/Math.PI));
       track.velocity = Math.sign(delta)===Math.sign(track.speed)
         ? Math.sign(delta)*Math.min(Math.abs(track.speed*track.duration),2*span) : 0;
       track.target=target;
@@ -307,8 +308,13 @@ function SpeakerCamera({ expressive, performer, voting, judgeActive, reduced, in
     const ease=t*t*(3-2*t);
     angle.current=track.from+track.arc*ease+track.velocity*t*(1-t)*(1-t);
     track.speed=t<1?(6*track.arc*t*(1-t)+track.velocity*(1-4*t+3*t*t))/track.duration:0;
+    const pose=performer?.trialProfile?.expression || "idle";
+    const cue=pose==="idle" && performer?.trialProfile?.speaking ? "talking" : pose;
+    if(cut && !judgeActive && reactions.current.pose!==cue)entered.current=clock.elapsedTime;
     const age=Math.max(0,clock.elapsedTime-entered.current);
-    const wide=reduced||zoom.current!==1?0:THREE.MathUtils.smoothstep(-Math.cos(age*.42),.05,.96);
+    const wide=reduced||zoom.current!==1?0:cut
+      ? Number((age/style.tempo)%6.4>=4.7)
+      : THREE.MathUtils.smoothstep(-Math.cos(age*.42),.05,.96);
     const sweep=Math.sin(Math.PI*t)**2;
     const power=Math.min(1,Math.abs(track.arc)*1.15);
     track.width=track.initialWidth*(1-ease)+sweep*(.48+.85*power)+wide;
@@ -346,9 +352,9 @@ function SpeakerCamera({ expressive, performer, voting, judgeActive, reduced, in
       const lens=2*Math.atan(height/(2*(SEAT_RADIUS-advance)))*180/Math.PI;
       fov=THREE.MathUtils.lerp(fov,lens,k);
     }
-    // Arc above the benches and ease in both directions, even on short voice pulses.
+    // Use the same direct cut for the host during debate.
     const step=Math.min(dt,.1)/1.08;
-    throne.current=reduced?Number(!!judgeActive):THREE.MathUtils.clamp(throne.current+(judgeActive?step:-step),0,1);
+    throne.current=cut||reduced?Number(!!judgeActive):THREE.MathUtils.clamp(throne.current+(judgeActive?step:-step),0,1);
     if(throne.current>0){
       const k=THREE.MathUtils.smootherstep(throne.current,0,1);
       camera.position.lerp(seat.eye,k);
@@ -358,21 +364,19 @@ function SpeakerCamera({ expressive, performer, voting, judgeActive, reduced, in
     }
     // Apply a bounded local move over the speaker path. The base pose is
     // rebuilt every frame, so a reaction cannot accumulate camera drift.
-    const pose=performer?.trialProfile?.expression || "idle";
-    const cue=pose==="idle" && performer?.trialProfile?.speaking ? "talking" : pose;
     const move=reaction(reactions.current,performer?.id,cue,seatNumber(index,count),
       clock.elapsedTime,expressive && !reduced && !opening && !performer?.memorial &&
-      !judgeActive && !voting && zoom.current===1,
-      Math.max(0,entered.current-clock.elapsedTime-.09));
+      !judgeActive && !voting && zoom.current===1);
     if(move){
       const gain=(1-throne.current)*(1-shot.progress);
+      const tight=Math.max(0,move.push)*gain;
       const arc=move.arc*gain, lift=move.lift*gain;
       camera.translateX(arc);
       camera.translateY(lift);
       camera.rotateY(Math.atan2(arc,SEAT_RADIUS));
       camera.rotateX(-Math.atan2(lift,SEAT_RADIUS));
       camera.translateX(move.pan*gain);
-      camera.translateY((move.tilt+Math.max(0,move.push)*.18)*gain);
+      camera.translateY(move.tilt*gain+tight*.215);
       camera.rotateZ(move.roll*gain);
       fov*=1-move.push*gain;
     }

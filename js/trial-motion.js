@@ -19,94 +19,84 @@ const smooth=t=>t*t*(3-2*t);
 const clamp=t=>Math.max(0,Math.min(1,t));
 const ramp=t=>smooth(clamp(t));
 const pulse=(t,peak,end)=>ramp(t/peak)*(1-ramp((t-peak)/(end-peak)));
-const durations={idle:1.2,talking:2.15,thinking:2.75,point:1.16,happy:1.58,
-  angry:1.34,confused:1.94,sad:2.64,shock:1.05,despair:1.72,hurt:1.48};
+const durations={idle:.72,talking:1.12,thinking:1.68,point:.74,happy:.97,
+  angry:.95,confused:1.18,sad:1.64,shock:.76,despair:1.16,hurt:.92};
+// Start on the impact frame. The second beat either hits again or recoils.
+const hit=(t,hold,end)=>1-ramp((t-hold)/(end-hold));
 export function sampleMotion(pose,seat,seconds) {
   if(!Object.hasOwn(durations,pose))return null;
   const [arc,lift,bank,tempo,curve]=seats[seat];
   const t=seconds/(durations[pose]*tempo);
   if(t<0||t>=1)return null;
-  const beat=pulse(t,.35,1);
+  const beat=pulse(t,.19,1);
   const path=[beat,beat*Math.cos(t*Math.PI),pulse(t,.63,1),beat*Math.sin(2*Math.PI*t)][curve];
   const dir=Math.sign(arc);
   let push=0,pan=0,tilt=0,roll=0,lean=0,energy=1;
   switch(pose){
     case "despair": {
       // Fast attack, fading, non-repeating vibration, then a quiet release.
-      const tremor=ramp(t/.065)*(1-ramp((t-.09)/.48));
-      const wave=seconds*(42+seat*.62);
-      pan=.015*tremor*(Math.sin(wave)+.46*Math.sin(wave*1.63));
-      tilt=.011*tremor*Math.sin(wave*.78);
-      roll=dir*(.069*beat+.019*tremor*Math.sin(wave*1.19));
-      push=.19*pulse(t,.16,.92)-.08*pulse(t-.36,.26,.64);
-      lean=dir*.016*beat;
+      const tremor=hit(t,.09,.49);
+      const wave=seconds*(55+seat*.68);
+      pan=.023*tremor*(Math.sin(wave)+.46*Math.sin(wave*1.63));
+      tilt=.016*tremor*Math.sin(wave*.78);
+      roll=dir*(.132*hit(t,.12,.73)+.038*tremor*Math.sin(wave*1.19));
+      push=.32*hit(t,.11,.53)-.15*pulse(t-.31,.19,.69);
+      lean=dir*.024*beat;
       break;
     }
     case "shock":
-      push=-.24*pulse(t,.18,.72)+.08*pulse(t-.28,.21,.72);
-      roll=-dir*.058*pulse(t,.16,.6);lean=-dir*.022*beat;
+      push=-.39*hit(t,.09,.48)+.18*pulse(t-.18,.19,.82);
+      roll=-dir*.12*hit(t,.07,.48);lean=-dir*.022*beat;
       break;
     case "angry":
-      push=.205*pulse(t,.17,.95)+.052*pulse(t-.28,.11,.39);
-      roll=dir*.046*beat;tilt=-.012*beat;lean=dir*.019*beat;
+      push=.31*hit(t,.04,.32)+.345*pulse(t-.15,.105,.79);
+      roll=dir*(.105*hit(t,.05,.3)-.085*pulse(t-.15,.105,.66));tilt=.006*beat;lean=dir*.019*beat;
       break;
     case "point":
-      push=.22*pulse(t,.23,1);pan=dir*.042*beat;
-      roll=-dir*.072*beat;lean=-dir*.028*beat;
+      push=.335*hit(t,.19,.94);pan=dir*.049*hit(t,.11,.84);
+      roll=-dir*.145*hit(t,.14,.84);lean=-dir*.028*beat;
       break;
     case "thinking":
-      push=.135*pulse(t,.62,1);pan=.022*dir*beat;
+      push=.09*hit(t,.48,.95)+.14*pulse(t,.46,1);pan=.022*dir*beat;
       roll=dir*.025*path;energy=1.32;lean=dir*.012*beat;
       break;
     case "confused":
-      roll=dir*.084*beat*Math.sin(2*Math.PI*t);
-      pan=-.32*roll;push=.07*beat;lean=-.22*roll;
+      roll=dir*.142*(hit(t,.05,.38)-pulse(t-.19,.15,.74));
+      pan=-.32*roll;push=.14*beat;lean=-.22*roll;
       break;
     case "happy":
-      tilt=.026*(pulse(t,.21,.52)+.54*pulse(t-.36,.17,.58));
-      push=.095*beat;roll=dir*.037*path;lean=-dir*.013*path;
+      tilt=.038*(pulse(t,.12,.35)+.68*pulse(t-.25,.12,.59));
+      push=.155*hit(t,.09,.83);roll=dir*.078*path;lean=-dir*.013*path;
       break;
     case "sad":
-      push=-.165*pulse(t,.57,1);tilt=-.033*beat;energy=.55;
+      push=-.13*hit(t,.28,.95)-.14*pulse(t,.4,1);tilt=-.033*beat;energy=.55;
       roll=bank*beat;lean=dir*.009*beat;
       break;
     case "hurt":
-      push=-.135*pulse(t,.13,.53)+.075*pulse(t-.24,.33,.76);
-      roll=dir*.072*pulse(t,.15,.66);tilt=-.024*beat;lean=-dir*.023*beat;
+      push=-.245*hit(t,.06,.34)+.17*pulse(t-.12,.18,.88);
+      roll=dir*.139*hit(t,.08,.6);tilt=-.024*beat;lean=-dir*.023*beat;
       break;
     case "talking":
-      push=.117*pulse(t,.46,1);pan=.015*dir*path;
+      push=(.17+bank)*hit(t,.09,.91);roll=bank*1.65*hit(t,.1,.58);pan=.015*dir*path;
       lean=dir*.009*beat;
       break;
     case "idle":
-      push=-.055*beat;energy=.42;lean=-dir*.006*path;
+      push=-.105*hit(t,.06,.81);roll=-bank*hit(t,.06,.62);energy=.42;lean=-dir*.006*path;
       break;
   }
-  return {arc:arc*path*energy,lift:lift*beat*energy,roll:roll+bank*path*energy,
+  return {arc:arc*path*energy,lift:lift*beat*energy,roll:roll+bank*path*energy*1.25,
     push,pan,tilt,lean};
 }
 
-// Smoothly release the previous pose when several expressions arrive in a burst.
-export function reaction(track, id, pose, seat, now, enabled, delay=0) {
+// No blending across cuts: the new pose owns the very first frame.
+export function reaction(track,id,pose,seat,now,enabled){
   const changed=track.id!==id || track.pose!==pose || track.seat!==seat;
-  if(!enabled || !id || !track.initialized){
-    Object.assign(track,{initialized:true,id,pose,seat,start:null,last:null,tail:null});
-    return null;
-  }
-  if(changed){
-    Object.assign(track,{id,pose,seat,start:now+delay,tail:track.last,cut:now});
+  if(!enabled || !id || !track.initialized || changed){
+    const start=enabled && id && track.initialized && changed ? now : null;
+    Object.assign(track,{initialized:true,id,pose,seat,start});
   }
   if(track.start==null)return null;
-  const sample=sampleMotion(pose,seat,now-track.start);
-  if(track.tail){
-    const weight=1-ramp((now-track.cut)/.21);
-    if(weight>0){
-      const mixed={};
-      for(const key in track.tail)mixed[key]=weight*track.tail[key]+(1-weight)*(sample?.[key]||0);
-      return track.last=mixed;
-    }
-    track.tail=null;
-  }
-  if(!sample && now>=track.start)track.start=null;
-  return track.last=sample;
+  const move=sampleMotion(pose,seat,now-track.start);
+  if(!move)track.start=null;
+  return move;
 }

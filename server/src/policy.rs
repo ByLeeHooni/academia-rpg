@@ -27,6 +27,23 @@ impl Access<'_> {
     fn card(&self, id: &str) -> &V {
         get(self.docs, &format!("cards/{id}"))
     }
+    fn vote_target(&self, suspect: &str, camp: &str, room: &V) -> bool {
+        if self.card(suspect)["character"]["camp"] == camp {
+            return true;
+        }
+        let Some(slot) = suspect.strip_prefix("test-seat-").and_then(|v| v.parse::<usize>().ok()) else {
+            return false;
+        };
+        if room["testsEnabled"] == false || slot >= 16 || suspect != format!("test-seat-{slot}") {
+            return false;
+        }
+        // Mirror seatNumber in the arena. Memorials also occupy a seat.
+        let count = self.docs.iter()
+            .filter(|(path, card)| path.starts_with("cards/") && card["character"]["camp"] == camp)
+            .take(16)
+            .count();
+        !(0..count).any(|i| (i * 16 + count / 2) / count == slot)
+    }
     fn master(&self, id: &str) -> bool {
         self.gm && self.camp(id)["ownerUid"] == self.uid
     }
@@ -330,7 +347,7 @@ impl Access<'_> {
                             && r["phase"] == "votacao"
                             && d["suspectId"]
                                 .as_str()
-                                .is_some_and(|s| self.card(s)["character"]["camp"] == *c)
+                                .is_some_and(|s| self.vote_target(s, c, r))
                     }
                     "participation" => {
                         *key == id

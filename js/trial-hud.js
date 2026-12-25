@@ -7,7 +7,7 @@ const h = React.createElement;
 
 import {Stage,Wheel,Clock,Archive,VoteScreen,Chat} from "./trial-scenes.js?v=untimed1";
 import {MasterMenu,SettingsButton,sections} from "./trial-preparation.js?v=npc1";
-function NpcPanel({close,testsEnabled,judgeUpdate,extras,seats,uid,portrait,judgeArt,npcId,controlNpc}){
+function NpcPanel({close,session,testsEnabled,judgeUpdate,extras,seats,uid,portrait,judgeArt,npcId,controlNpc}){
   const [saving,setSaving]=useState(false);
   async function toggleTests(){
     setSaving(true);
@@ -15,16 +15,18 @@ function NpcPanel({close,testsEnabled,judgeUpdate,extras,seats,uid,portrait,judg
       await judgeUpdate({testsEnabled:!testsEnabled,testSpeaker:null,testPulse:null});
     }finally{setSaving(false)}
   }
+  const ballot=["votacao","encerrado"].includes(session.phase);
   const mine=seats.filter(p=>p.ownerUid===uid);
   return h("aside",{className:"hud-sheet npc-panel","aria-label":"Controle de NPCs"},
     h("button",{className:"hud-close",onClick:close,"aria-label":"Fechar"},"×"),
     h("h2",null,"Controle de NPCs"),
     h("p",null,"Escolha quem vai falar. Use o botão de fala para levar a câmera até a bancada."),
     h("button",{type:"button",className:"test-switch",role:"switch","aria-checked":testsEnabled,
-      "aria-label":"Bonecos de teste",disabled:saving,onClick:toggleTests},
+      "aria-label":"Bonecos de teste",disabled:saving||ballot,onClick:toggleTests},
       h("span",null,"Bonecos de teste",h("small",null,testsEnabled
         ? extras.length ? extras.length+" na roda · visíveis para todos" : "Todas as bancadas estão ocupadas"
         : "Somente fichas da campanha")),h("i",{"aria-hidden":true})),
+    ballot && h("small",null,"As bancadas ficam fixas durante a votação e o resultado."),
     h("div",{className:"npc-list"},
       h("button",{"aria-pressed":!npcId,onClick:()=>controlNpc("")},
         h("img",{src:judgeArt,alt:""}),h("span",null,"Monokuma",h("small",null,"Voz do mestre · Trono"))),
@@ -33,7 +35,7 @@ function NpcPanel({close,testsEnabled,judgeUpdate,extras,seats,uid,portrait,judg
           h("small",null,p.memorial?"Falecido · Espectador":"Bancada "+(seats.indexOf(p)+1)+" · NPC"))))),
     extras.length>0 && h("section",null,
       h("h3",null,"Bancadas de teste"),
-      h("p",null,"Escolha uma bancada livre. Os bonecos não entram na fila nem na votação."),
+      h("p",null,"Escolha uma bancada livre. Os bonecos podem receber votos. Eles não votam nem entram na fila."),
       h("div",{className:"test-list"},...extras.map(p=>h("button",{key:p.id,title:p.name,
         "aria-pressed":npcId===p.id,onClick:()=>controlNpc(p.id)},
         h("img",{alt:"",src:playerSprite(null,p.trialProfile.expression)}),p.name.slice(-2))))));
@@ -142,7 +144,7 @@ export function TrialHUD(props) {
     isMaster && !panel && h(SettingsButton,{open:()=>setPanel("settings")}),
     panel==="chat" && h(Chat,{...props,close}),
     archive && h(Archive,{key:panel,kind:panel,clues,close,person,portrait:props.portrait,session,setPanel,message:props.message,setMessage:props.setMessage}),
-    panel==="vote" && h(VoteScreen,{...props,close}),
+    panel==="vote" && h(VoteScreen,{...props,seats:props.ring,close}),
     error && !["profile","master","activity","vote"].includes(panel) && h("div",{className:"hud-alert",role:"alert"},error),
     panel && !archive && !["vote","chat"].includes(panel) && button("", () => setPanel(""), "hud-shade"),
     isMaster && panel==="settings" && h(MasterMenu,{session,saveArt:props.saveArt,close,setPanel}),

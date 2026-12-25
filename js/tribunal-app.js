@@ -15,7 +15,7 @@ import { Bloom, EffectComposer } from "@react-three/postprocessing";
 import { configured, db, doc, collection, query, where, getDoc, getDocs, setDoc, updateDoc, deleteDoc, onSnapshot, arrayUnion } from "./firebase/firebase.js?v=session2";
 import { watchAuth, isGM } from "./firebase/auth.js?v=session2";
 
-import { TrialHUD } from "./trial-hud.js?v=seats2";
+import { TrialHUD } from "./trial-hud.js?v=ballot3";
 import { useCourt } from "./trial-live.js?v=extras1";
 import { useOpening, frameOpening, throneOffset, SEAT_RADIUS, OPENING_MS } from "./trial-opening.js?v=orbit1";
 const h = React.createElement;
@@ -482,7 +482,7 @@ function App() {
   const isMaster = !!user && !!campaign && campaign.ownerUid === user.uid && gm;
   const [npcId,setNpcId]=useState("");
   const [presence, setPresence] = useState({}), [spritePack, setSpritePack] = useState({}), [profileDraft, setProfileDraft] = useState({}), [myCards, setMyCards] = useState([]), [baseCardId, setSelectedCardId] = useState(""), [spriteBusy, setSpriteBusy] = useState(false), [spriteNote, setSpriteNote] = useState("");
-  // Stand-ins occupy only visual slots. Keep ballots and readiness on real seats.
+  // Stand-ins occupy only visual slots. Only real accounts participate in readiness and cast votes.
   const seats=people.slice(0,PLAYER_COUNT);
   const testsEnabled=session?.testsEnabled!==false;
   const ring=testsEnabled ? Array(PLAYER_COUNT).fill(null) : seats;
@@ -855,11 +855,11 @@ function App() {
   if (!user) return h("main",{className:"trial-gate"},h("a",{href:backUrl},"Voltar às fichas"));
   if (!campaignId || !sessionId) return h("main", { className: "trial-gate" }, h("h1", null, "Sala não selecionada"), h("p", null, "Abra o Tribunal a partir da campanha ou da ficha do jogador."), h("a", { className: "trial-button bright", href: backUrl }, "Voltar ao sistema de fichas"));
   if (error && (!campaign || !session)) return h("main", { className: "trial-gate" }, h("h1", null, "Acesso ao Tribunal"), h("p", { className: "trial-error" }, error), h("a", { className: "trial-button", href: backUrl }, "Voltar à campanha"));
-  const voting=panel==="vote" && seats.length>0;
+  const voting=panel==="vote" && ring.length>0;
   const savedVote=myVote?.createdAt>=voteStart?myVote:null;
-  const leader=session.phase==="encerrado" && seats.length
-    ? seats.reduce((a,b)=>(counts[b.id]||0)>(counts[a.id]||0)?b:a):null;
-  const candidate=seats.find(p=>p.id===choice) || leader || seats.find(p=>p.id===savedVote?.suspectId) || seats[0];
+  const leader=session.phase==="encerrado" && ring.length
+    ? ring.reduce((a,b)=>(counts[b.id]||0)>(counts[a.id]||0)?b:a):null;
+  const candidate=ring.find(p=>p.id===choice) || leader || ring.find(p=>p.id===savedVote?.suspectId) || ring[0];
   const pair = court.duel ? [court.stage.actor,court.stage.target].map(id=>ring.findIndex(p=>p.id===id && seats.includes(p))) : [];
   const leftVotes=court.duel?court.count("left"):0, rightVotes=court.duel?court.count("right"):0;
   const duelView = pair.length && pair.every(i=>i>=0) ? {indices:pair,split:.5+.25*(leftVotes-rightVotes)/Math.max(1,leftVotes+rightVotes)} : null;
@@ -877,7 +877,7 @@ function App() {
   const focusedDummy=!voting && !court.duel && (watched
     ? extras.find(p=>p===watched)
     : session.phase==="debate" && (testVoice || (!speaker.active && !judgeActive && dummy)));
-  const cameraSeat=focusedDummy?focusedDummy.slot:Math.max(0,ring.indexOf(seats[focus]));
+  const cameraSeat=voting?ring.indexOf(candidate):focusedDummy?focusedDummy.slot:Math.max(0,ring.indexOf(seats[focus]));
   return h("main", { className: "tribunal-app", "data-still":display.reduced },
     h("div", { className: "trial-layout" },
       h("section", { className: "trial-arena" },
@@ -936,11 +936,11 @@ function App() {
               h("time", null, new Date(item.createdAt || Date.now()).toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" })));
           }), h("div", { ref: bottom })),
           !spectator && session?.phase === "debate" && h("form", { className: "trial-compose", onSubmit: send }, h("textarea", { maxLength: 500, value: message, onChange: e => setMessage(e.target.value), placeholder: "Escreva seu argumento…", "aria-label": "Argumento do debate" }), h("button", { disabled: busy || !message.trim() }, busy ? "Enviando…" : "Enviar")),
-          !spectator && session?.phase === "votacao" && h("div", { className: "trial-ballot" }, h("h3", null, "Quem você considera culpado?"), ...people.map(p => {
+          !spectator && session?.phase === "votacao" && h("div", { className: "trial-ballot" }, h("h3", null, "Quem você considera culpado?"), ...ring.map(p => {
             const id = p.id, voted = myVote?.suspectId === id;
             return h("button", { key: id, className: "trial-candidate" + (voted ? " voted" : ""), disabled: busy, onClick: () => castVote(id) }, h("span", null, h("b", null, p.name || p.player), h("small", null, p.player || "Estudante")), h("strong", null, voted ? "SEU VOTO" : "VOTAR"));
           })),
-          (session?.phase === "encerrado" || isMaster) && h("div", { className: "trial-results" }, h("h3", null, session?.phase === "encerrado" ? "Votação encerrada" : "Votos recebidos"), ...(people.map(p => ({ p, n: counts[p.id] || 0 })).filter(x => x.n > 0).sort((a, b) => b.n - a.n).map(({ p, n }) => h("div", { key: p.id }, h("span", null, p.name || p.player), h("b", null, n + " voto(s)")))), votes.length === 0 && h("p", null, session?.phase === "encerrado" ? "Nenhum voto registrado." : "Os votos dos jogadores ficam ocultos durante a votação.")),
+          (session?.phase === "encerrado" || isMaster) && h("div", { className: "trial-results" }, h("h3", null, session?.phase === "encerrado" ? "Votação encerrada" : "Votos recebidos"), ...(ring.map(p => ({ p, n: counts[p.id] || 0 })).filter(x => x.n > 0).sort((a, b) => b.n - a.n).map(({ p, n }) => h("div", { key: p.id }, h("span", null, p.name || p.player), h("b", null, n + " voto(s)")))), votes.length === 0 && h("p", null, session?.phase === "encerrado" ? "Nenhum voto registrado." : "Os votos dos jogadores ficam ocultos durante a votação.")),
         error && h("p", { className: "trial-error" }, error),
         h("footer", { className: "trial-foot" }, h("span", null, "SALA PROTEGIDA PELA CAMPANHA"), h("a",{href:backUrl},"Voltar à campanha")),
       ),

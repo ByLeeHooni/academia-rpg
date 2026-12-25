@@ -221,6 +221,12 @@ async function main() {
   await mutate(player, reaction("duel", 15), 403);
   await mutate(master, [update(room, { phase: "votacao" })]);
   const vote = room + "/votes/" + player.uid;
+  const dummyVote=slot=>[set(vote,{uid:player.uid,characterId:"hero",suspectId:"test-seat-"+slot,createdAt:122})];
+  await mutate(player,dummyVote(1));
+  for(const slot of [0,8,16,"01"])await mutate(player,dummyVote(slot),403);
+  await mutate(master,[update(room,{testsEnabled:false})]);
+  await mutate(player,dummyVote(1),403);
+  await mutate(master,[update(room,{testsEnabled:true})]);
   await mutate(player, [
     set(vote, { uid: player.uid, suspectId: "hero", createdAt: 123 }),
   ]);
@@ -501,9 +507,19 @@ async function main() {
       await p.locator('.verdict article[data-dead=true]').waitFor();
       await p.keyboard.press("ArrowRight");
       await p.locator('.verdict article[data-dead=false]').waitFor();
+      await p.locator(".verdict-name strong").filter({hasText:"Boneco teste"}).waitFor();
+      await p.locator(".verdict footer button").click();
+      await p.getByText("Voto registrado",{exact:false}).first().waitFor();
       await p.keyboard.press("ArrowLeft");
       await p.locator(".verdict footer button").click();
       await p.getByText("Voto registrado",{exact:false}).first().waitFor();
+      await p.keyboard.press("ArrowRight");
+      await p.locator(".verdict footer button").click();
+      await p.getByText("Voto registrado",{exact:false}).first().waitFor();
+      await mutate(master,[update(room,{phase:"encerrado"})]);
+      await second.locator(".verdict-name strong").filter({hasText:"Boneco teste"}).waitFor();
+      await second.locator(".verdict footer strong").filter({hasText:"Mais votado  ·  1 voto"}).waitFor();
+      console.log("Dummy vote, change and final verdict OK");
       await mutate(master,[update("cards/hero",{"extra.st":"Vivo"}),update(room,{phase:"debate"})]);
       await second.locator(".speech-line").waitFor();
       console.log("Read-only spectator, readiness and voting for deceased characters OK");

@@ -199,6 +199,7 @@ impl Access<'_> {
                                     | "talking"
                                     | "shock"
                                     | "confused"
+                                    | "dead"
                             )
                             && d["dataUrl"].is_string())
             }

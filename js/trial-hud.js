@@ -5,7 +5,22 @@ import React, { useEffect, useState } from "react";
 const h = React.createElement;
 
 import {Stage,Wheel,Clock,Archive,VoteScreen,Chat} from "./trial-scenes.js?v=wait2";
-import {MasterMenu,SettingsButton,sections} from "./trial-preparation.js?v=wait2";
+import {MasterMenu,SettingsButton,sections} from "./trial-preparation.js?v=memorial1";
+function JudgePanel({packs,judgeArt,judgePose,judgeFrames,judgeUpdate,session,labels,close}){
+  return h("aside",{className:"hud-sheet judge-panel"},
+    h("button",{className:"hud-close",onClick:close,"aria-label":"Fechar"},"×"),
+    h("h2",null,"Monokuma"),
+    h("label",null,"Pacote do trono",
+      h("select",{value:session.judgePack||"",onChange:e=>judgeUpdate({judgePack:e.target.value,judgeExpression:"idle"})},
+        h("option",{value:""},"PNG original"),
+        ...packs.map(p=>h("option",{key:p.id,value:p.id},p.name)))),
+    h("img",{className:"judge-preview",src:judgeArt,alt:"No trono"}),
+    h("p",null,session.judgePack?"Em Parado, a pose Falando é automática quando disponível.":"Adicione expressões na Biblioteca de sprites e selecione o pacote aqui."),
+    h("div",{className:"judge-poses"},...Object.keys(labels).filter(k=>k==="idle"||judgeFrames[k]).map(k=>
+      h("button",{key:k,"aria-pressed":judgePose===k,onClick:()=>judgeUpdate({judgeExpression:k})},
+        h("img",{src:judgeFrames[k]||"assets/monokuma-seated.png",alt:""}),labels[k]))),
+    h("p",null,"Durante o debate, use o botão de fala ou o microfone para focar o trono."));
+}
 function Expressions({ selectedCard, expressions, labels, myExpression, changeExpression, sprites, favoritesOnly }) {
   const id=selectedCard?.id;
   const storageKey="trial-favorites-"+id;
@@ -69,13 +84,13 @@ export function TrialHUD(props) {
   },[panel,session?.phase,props.court.duel,props.opening]);
   if(props.opening && !props.display?.reduced)return h(OpeningTitle,{opening:props.opening,key:props.opening.start});
   return h(React.Fragment, null,
-    session?.phase==="debate" && !props.court.duel && selectedCard && h(VoiceControls,{key:selectedCard.id,line:props.line,publish:props.publishVoice,locked:!!panel}),
+    session?.phase==="debate" && !props.court.duel && (selectedCard||isMaster) && h(VoiceControls,{key:selectedCard?.id||"judge",line:selectedCard?props.line:null,publish:props.publishVoice,locked:!!panel}),
     !props.court.duel && session?.phase!=="preparacao" && panel!=="vote" && !archive && h(React.Fragment,null,
-    h("div", { className:"hud-name","data-focus":person?.id },
+    h("div", { className:"hud-name","data-focus":person?.id,"data-judge":!!props.judgeActive,"data-pose":props.judgePose },
       h("a", { href:backUrl }, "‹ Campanha  /  " + phase),
-      h("strong", null, profile?.name || person?.name || person?.player || "Tribunal"),
-      h("small", null, [props.activeVoice && props.activeVoice===person?.id && "● Falando", profile?.ultimate || person?.talent].filter(Boolean).join(" · ")),
-      h("div", { className:"hud-seats" }, ...seats.map((p,i) => h("button", { key:p.id, title:p.name || p.player, "aria-label":p.name || p.player || "Lugar " + (i+1), "aria-pressed":i === focus, onClick:() => choose(i) }))),
+      h("strong", null, props.judgeActive?"Monokuma":profile?.name || person?.name || person?.player || "Tribunal"),
+      h("small", null, props.judgeActive?"Mestre · Falando":[props.activeVoice && props.activeVoice===person?.id && "● Falando", profile?.ultimate || person?.talent].filter(Boolean).join(" · ")),
+      h("div", { className:"hud-seats" }, ...seats.map((p,i) => h("button", { key:p.id, "data-memorial":!!p.memorial,title:p.name || p.player, "aria-label":p.name || p.player || "Lugar " + (i+1), "aria-pressed":i === focus, onClick:() => choose(i) }))),
       watchId && button("Seguir fala", () => setWatchId(""))),
     h("div", { className:"hud-status" },
       stat?.max > 0 && h(React.Fragment, null, h("b", null, (stat.name || "Concentração") + "  " + stat.value + "/" + stat.max),
@@ -94,6 +109,7 @@ export function TrialHUD(props) {
     error && !["profile","master","activity","vote"].includes(panel) && h("div",{className:"hud-alert",role:"alert"},error),
     panel && !archive && !["vote","chat"].includes(panel) && button("", () => setPanel(""), "hud-shade"),
     isMaster && panel==="settings" && h(MasterMenu,{session,saveArt:props.saveArt,close,setPanel}),
+    isMaster && panel==="judge" && h(JudgePanel,{...props,close}),
     isMaster && panel==="camera" && h("aside", {className:"hud-sheet"},
       button("×", close, "hud-close"),h("h2",null,"Câmera"),
       h("div", {className:"hud-options"},

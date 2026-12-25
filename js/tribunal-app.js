@@ -12,7 +12,7 @@ import { Bloom, EffectComposer } from "@react-three/postprocessing";
 import { configured, db, doc, collection, query, where, getDoc, getDocs, setDoc, updateDoc, deleteDoc, onSnapshot, arrayUnion } from "./firebase/firebase.js?v=session2";
 import { watchAuth, isGM } from "./firebase/auth.js?v=session2";
 
-import { TrialHUD } from "./trial-hud.js?v=display1";
+import { TrialHUD } from "./trial-hud.js?v=memorial1";
 import { useCourt } from "./trial-live.js?v=orbit1";
 import { useOpening, frameOpening, throneOffset, SEAT_RADIUS, OPENING_MS } from "./trial-opening.js?v=orbit1";
 const h = React.createElement;
@@ -158,8 +158,33 @@ function SpriteCharacter({ reduced, person, index, count }) {
       h("meshBasicMaterial", { map: texture, color: "#000", transparent: true, alphaTest: 0.08, side: THREE.BackSide, toneMapped: false })));
 }
 // A single flat illustration, fixed to the seat just like the player cutouts.
-function ThroneSprite() {
-  const art = useTexture("assets/monokuma-seated.png");
+function Memorial({person,index,count}) {
+  const {scene}=useLoader(GLTFLoader,"assets/memorial.glb");
+  const model=useMemo(()=>{
+    const copy=scene.clone(true);
+    copy.traverse(o=>{if(o.isMesh)o.castShadow=true});
+    return copy;
+  },[scene]);
+  const position=playerPosition(index,count);
+  const portrait=useTexture(person.spritePack?.dead || person.spritePack?.idle || person.sprite);
+  const bounds=useMemo(()=>spriteBounds(portrait.image),[portrait]);
+  React.useLayoutEffect(()=>{
+    portrait.colorSpace=THREE.SRGBColorSpace;
+    portrait.anisotropy=8;
+    portrait.needsUpdate=true;
+  },[portrait]);
+  const ratio=portrait.image.width/portrait.image.height;
+  const height=.355/Math.max(bounds.height,ratio*bounds.width);
+  const width=height*ratio;
+  return h("group",{position,rotation:[0,Math.atan2(-position[0],-position[2]),0]},
+    h("primitive",{object:model}),
+    h("mesh",{position:[bounds.x*width,.948+bounds.y*height,.025]},
+      h("planeGeometry",{args:[width,height]}),
+      h("meshBasicMaterial",{map:portrait,transparent:true,alphaTest:.08,toneMapped:false})));
+}
+
+function ThroneSprite({src}) {
+  const art = useTexture(src || "assets/monokuma-seated.png");
   React.useLayoutEffect(() => {
     art.colorSpace = THREE.SRGBColorSpace;
     art.anisotropy = 4;
@@ -174,7 +199,7 @@ function ThroneSprite() {
     h("meshBasicMaterial", { map:art, transparent:true, alphaTest:.1, toneMapped:false, fog:false }));
 }
 
-function Room({ light, focusIndex, duel, reducedMotion, people, wireframe, onReady }) {
+function Room({ judgeArt, light, focusIndex, duel, reducedMotion, people, wireframe, onReady }) {
   useEffect(() => { onReady(true); }, [onReady]);
   return h(React.Fragment, null,
     h("color", { attach: "background", args: ["#070910"] }),
@@ -182,8 +207,12 @@ function Room({ light, focusIndex, duel, reducedMotion, people, wireframe, onRea
       seats: (duel?.indices ?? [focusIndex]).filter(i => i >= 0 && i < people.length)
         .map(i => playerPosition(i, Math.min(people.length, PLAYER_COUNT))) }),
     h(TrialGroundsModel, { wireframe, duel:duel || light }),
-    h(ThroneSprite),
-    ...people.slice(0, PLAYER_COUNT).map((person, i) => h(SpriteCharacter, { reduced:reducedMotion, key: person.id || i, person, index: i, count: Math.min(people.length, PLAYER_COUNT) })));
+    h(React.Suspense,{fallback:null},h(ThroneSprite,{src:judgeArt})),
+    ...people.slice(0, PLAYER_COUNT).map((person, i) =>
+      h(React.Suspense,{key:person.id || i,fallback:null},
+        h(person.memorial ? Memorial : SpriteCharacter, {
+          reduced:reducedMotion, person, index:i, count:Math.min(people.length,PLAYER_COUNT)
+        }))));
 }
 const ringTarget = [0, 0.42, 0];
 const ringView = [0, 3.35, 2.85];
@@ -239,7 +268,9 @@ class SceneErrorBoundary extends React.Component {
   }
 }
 // The action is framed at eye level. Pull back before panning across the circle.
-function SpeakerCamera({ reduced, index, count, opening }) {
+function SpeakerCamera({ judgeActive, reduced, index, count, opening }) {
+  const throne=useRef(0);
+  const seat=useMemo(()=>({eye:new THREE.Vector3(0,1.37,-1.52),rotation:new THREE.Quaternion()}),[]);
   const { camera, size, gl } = useThree();
   const angle = useRef(null), entered = useRef(0), zoom = useRef(1);
   const openingStart=useRef(null);
@@ -304,7 +335,17 @@ function SpeakerCamera({ reduced, index, count, opening }) {
     const dolly=track.slide+throneOffset(yaw);
     camera.position.set(-z*dolly,.947+track.width*.066,x*dolly);
     camera.lookAt(x*SEAT_RADIUS,aim,z*SEAT_RADIUS);
-    const fov=2*Math.atan(Math.max(.222+track.width*.122,(.217+track.width*.038)*size.height/size.width)*zoom.current*1.41/SEAT_RADIUS)*180/Math.PI;
+    let fov=2*Math.atan(Math.max(.222+track.width*.122,(.217+track.width*.038)*size.height/size.width)*zoom.current*1.41/SEAT_RADIUS)*180/Math.PI;
+    // Arc above the benches and ease in both directions, even on short voice pulses.
+    const step=Math.min(dt,.1)/1.08;
+    throne.current=reduced?Number(!!judgeActive):THREE.MathUtils.clamp(throne.current+(judgeActive?step:-step),0,1);
+    if(throne.current>0){
+      const k=THREE.MathUtils.smootherstep(throne.current,0,1);
+      camera.position.lerp(seat.eye,k);
+      camera.position.y+=.86*Math.sin(Math.PI*k);
+      camera.quaternion.slerp(seat.rotation,k);
+      fov=THREE.MathUtils.lerp(fov,Math.max(39,2*Math.atan(.31*size.height/size.width)*180/Math.PI),k);
+    }
     if (Math.abs(camera.fov - fov)>.001) { camera.fov=fov;camera.updateProjectionMatrix(); }
   }, -1);
   return null;
@@ -387,7 +428,7 @@ function useCourtResolution(){
   return ratio;
 }
 
-function Arena({ display={}, people, wireframe, autoRotate, resetSignal, focusIndex, duel, opening }) {
+function Arena({ judgeArt, judgeActive, display={}, people, wireframe, autoRotate, resetSignal, focusIndex, duel, opening }) {
   const dpr=useCourtResolution()*(display.light?2/3:1);
   const reducedMotion=display.reduced;
   const controlsRef = useRef(null);
@@ -395,8 +436,8 @@ function Arena({ display={}, people, wireframe, autoRotate, resetSignal, focusIn
   const [ready, setReady] = useState(false);
   return h(React.Fragment, null, !ready && h(TrialGroundsLoadingScreen), h(Canvas, { dpr, shadows: true, camera: { position: ringView, fov: 43, near: 0.005, far: 80 }, gl: { antialias: true, powerPreference: "high-performance", alpha: false }, frameloop: (focusIndex < 0 && reducedMotion && !autoRotate) ? "demand" : "always", onCreated: ({ gl }) => { gl.setClearColor("#070910", 1); } },
     h(React.Suspense, { fallback: null },
-      duel ? h(DuelCamera,{reduced:reducedMotion,duel,count:people.length}) : focusIndex >= 0 ? h(SpeakerCamera, { reduced:reducedMotion, key: resetSignal, opening, index: focusIndex, count: Math.max(1,people.length) }) : h(CameraRig, { controlsRef, resetSignal }),
-      h(Room, { light:display.light, focusIndex, duel, reducedMotion, people, wireframe, onReady: setReady }),
+      duel ? h(DuelCamera,{reduced:reducedMotion,duel,count:people.length}) : focusIndex >= 0 ? h(SpeakerCamera, { judgeActive, reduced:reducedMotion, key: resetSignal, opening, index: focusIndex, count: Math.max(1,people.length) }) : h(CameraRig, { controlsRef, resetSignal }),
+      h(Room, { judgeArt, light:display.light, focusIndex, duel, reducedMotion, people, wireframe, onReady: setReady }),
       focusIndex < 0 && h(OrbitControls, { ref: controlsRef, makeDefault: true, target: ringTarget, enablePan: false, minDistance: 0, maxDistance: Infinity, minPolarAngle: 0.25, maxPolarAngle: 1.48, dampingFactor: 0.08, enableDamping: true, autoRotate: !!autoRotate && !reducedMotion, autoRotateSpeed: 0.55 }),
       !duel && !display.light && h(CourtEffects))));
 }
@@ -420,11 +461,11 @@ function App() {
   const [loading, setLoading] = useState(true), [error, setError] = useState(""), [message, setMessage] = useState(""), [busy, setBusy] = useState(false);
   const [presence, setPresence] = useState({}), [spritePack, setSpritePack] = useState({}), [profileDraft, setProfileDraft] = useState({}), [myCards, setMyCards] = useState([]), [selectedCardId, setSelectedCardId] = useState(""), [spriteBusy, setSpriteBusy] = useState(false), [spriteNote, setSpriteNote] = useState("");
   useEffect(()=>{
-    if(!Object.values(presence).some(p=>p.speaking || p.queueAt))return;
+    if(!session?.judgePulse && !Object.values(presence).some(p=>p.speaking || p.queueAt))return;
     tickVoice(Date.now());
     const timer=setInterval(()=>tickVoice(Date.now()),2000);
     return ()=>clearInterval(timer);
-  },[presence]);
+  },[presence,session?.judgePulse]);
   const bottom = useRef(null);
   const feeds=useRef(new Map());
   useEffect(()=>()=>{feeds.current.forEach(off=>off());feeds.current.clear()},[user,!!session]);
@@ -515,11 +556,11 @@ function App() {
     if (!user || !session || !cast)return;
     const active=feeds.current;
     const needed=new Set();
-    for(const {id} of people){
+    for(const {id,memorial} of people){
       const pack=cast[id];
-      const poses=id===selectedCardId?EXPRESSIONS:["idle",presence[id]?.expression||"idle"];
+      const poses=memorial && pack?["dead","idle"]:id===selectedCardId?EXPRESSIONS:["idle",presence[id]?.expression||"idle"];
       for(const pose of poses){
-        if(!EXPRESSIONS.includes(pose))continue;
+        if(!EXPRESSIONS.includes(pose) && !(pose==="dead" && memorial && pack))continue;
         const key=JSON.stringify([id,pack,pose]);
         needed.add(key);
         if(active.has(key))continue;
@@ -617,6 +658,39 @@ function App() {
     voiceQueue.current=voiceQueue.current.then(()=>setDoc(ref,patch,{merge:true})).catch(()=>setError("Não foi possível sincronizar a fala."));
   }
   const speech = session?.phase==="debate" ? speakerFor(people.slice(0,PLAYER_COUNT),presence,session,voiceNow) : {};
+  const [packs,setPacks]=useState([]);
+  const [judgeFrames,setJudgeFrames]=useState({});
+  const judgePack=typeof session?.judgePack==="string" && !session.judgePack.includes("/")?session.judgePack:"";
+  const judgePose=EXPRESSIONS.includes(session?.judgeExpression)?session.judgeExpression:"idle";
+  const masterTalking=!!speech.active && people.some(p=>p.id===speech.active && p.ownerUid===campaign?.ownerUid);
+  const pulse=session?.judgePulse?.toMillis?.() || 0;
+  const judgeActive=session?.phase==="debate" && !court.duel &&
+    (masterTalking || (pulse>=(session.debateOpenedAt?.toMillis?.()||0) && voiceNow-pulse<24000 && pulse>0));
+  const judgeUpdate=patch=>{
+    if(!isMaster)return;
+    return updateDoc(doc(db,"campaigns",campaignId,"tribunals",sessionId),patch)
+      .catch(()=>setError("Não foi possível atualizar o Monokuma."));
+  };
+  useEffect(()=>{
+    if(isMaster)return onSnapshot(collection(db,"spritePacks"),rows=>
+      setPacks(rows.docs.map(d=>({id:d.id,name:d.data().name}))),e=>setError(e.message));
+  },[isMaster]);
+  // Keep the two automatic poses resident while a player watches a manual expression.
+  const watchPose=pose=>onSnapshot(doc(db,"spritePacks",judgePack,"frames",pose),snap=>{
+    setJudgeFrames(prev=>({...prev,[pose]:snap.data()?.dataUrl}));
+  },e=>setError(e.message));
+  useEffect(()=>{
+    setJudgeFrames({});
+    if(!user || !judgePack)return;
+    const off=(isMaster?EXPRESSIONS:["idle","talking"]).map(watchPose);
+    return ()=>off.forEach(stop=>stop());
+  },[user,judgePack,isMaster]);
+  useEffect(()=>{
+    if(user && judgePack && !isMaster && !["idle","talking"].includes(judgePose))
+      return watchPose(judgePose);
+  },[user,judgePack,isMaster,judgePose]);
+  const judgeArt=(judgeActive && judgePose==="idle" && judgeFrames.talking) ||
+    judgeFrames[judgePose] || judgeFrames.idle || "assets/monokuma-seated.png";
   const queued=!!speech.requests?.includes(selectedCardId);
   const myTurn=queued && speech.active===selectedCardId;
   const leaveLine=()=>writeVoice({queueAt:null,queuePulse:null,speaking:false});
@@ -636,6 +710,10 @@ function App() {
     return ()=>clearInterval(pulse);
   },[queued,selectedCardId,court.duel]);
   const publishVoice = (speaking,heartbeat=false)=>{
+    if(isMaster && !selectedCard){
+      voiceQueue.current=voiceQueue.current.then(()=>judgeUpdate({judgePulse:speaking?serverTimestamp():null}));
+      return;
+    }
     if(!speaking && myTurn)return leaveLine();
     const patch={speaking};
     if(speaking){
@@ -710,15 +788,15 @@ function App() {
     h("div", { className: "trial-layout" },
       h("section", { className: "trial-arena" },
         h(SceneErrorBoundary, null,
-          h(Arena, { display, opening, duel:duelView, people: (court.duel&&!duelView?[]:seats).map(p => { const ownerUid = p.ownerUid || p.id, trialProfile = presence[p.id]?.characterId === p.id ? presence[p.id] : {}; return { ...p, ownerUid, name: trialProfile.name || p.name || p.player || "Estudante", trialProfile: {...trialProfile,speaking:speaker.active===p.id}, spritePack: spritePack[p.id] || {}, sprite: avatarSprite(p, trialProfile.color || colorFor(ownerUid)) }; }), wireframe, autoRotate, resetSignal, focusIndex: court.duel?0:(opening||closeUp) && seats.length ? focus : -1 })),
-        h(TrialHUD, { display, publishVoice,interrupt:()=>requestTurn(true),
+          h(Arena, { judgeArt, judgeActive, display, opening, duel:duelView, people: (court.duel&&!duelView?[]:seats).map(p => { const ownerUid = p.ownerUid || p.id, trialProfile = presence[p.id]?.characterId === p.id ? presence[p.id] : {}; return { ...p, ownerUid, name: trialProfile.name || p.name || p.player || "Estudante", trialProfile: {...trialProfile,speaking:speaker.active===p.id}, spritePack: spritePack[p.id] || {}, sprite: avatarSprite(p, trialProfile.color || colorFor(ownerUid)) }; }), wireframe, autoRotate, resetSignal, focusIndex: court.duel?0:judgeActive?focus:(opening||closeUp) && seats.length ? focus : -1 })),
+        h(TrialHUD, { judgeActive, judgeArt, judgeFrames, judgeUpdate, packs, judgePose, display, publishVoice,interrupt:()=>requestTurn(true),
           line:{queued,toggle:queued?leaveLine:()=>requestTurn(),label:myTurn?"Encerrar fala":queued?"Sair da fila · "+(speech.waiting.indexOf(selectedCardId)+1)+"º":"Entrar na fila"},
           activeVoice:speaker.active,opening, saveArt: async file=>{
             if(!isMaster)return;
             const preparationArt=file?await toOptimizedSprite(file,1920,1080):"";
             await updateDoc(doc(db,"campaigns",campaignId,"tribunals",sessionId),{preparationArt});
           }, duelView, court, uid:user.uid, counts, myVote:myVote?.createdAt>=voteStart?myVote:null, castVote, busy, send, propose:()=>{send(null,"Solicito a abertura da votação.");setPanel("chat")}, message, setMessage,
-          portrait:p=>spritePack[p.id]?.[presence[p.id]?.expression] || spritePack[p.id]?.idle || avatarSprite(p,colorFor(p.ownerUid||p.id)), seats, focus, presence, session, phase: phaseName(session?.phase), backUrl, selectedCard, myExpression,
+          portrait:p=>(p.memorial && spritePack[p.id]?.dead) || spritePack[p.id]?.[presence[p.id]?.expression] || spritePack[p.id]?.idle || avatarSprite(p,colorFor(p.ownerUid||p.id)), seats, focus, presence, session, phase: phaseName(session?.phase), backUrl, selectedCard, myExpression,
           expressions: EXPRESSIONS, labels: EXPRESSION_LABELS, changeExpression, panel, setPanel, isMaster, error,
           watchId, setWatchId, closeUp, setCloseUp, autoRotate, setAutoRotate, wireframe, setWireframe,
           reset: () => setResetSignal(n => n + 1), sprites: spritePack[selectedCardId], sessionId, campaignId }),

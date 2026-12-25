@@ -1,0 +1,16 @@
+.judge-panel select {
+  display:block; width:100%; margin:.5rem 0; padding:.75rem;
+  background:#160e12; border:1px solid #ae8455; color:white; font:inherit;
+}
+.judge-panel .judge-preview {
+  display:block; width:100%; height:22vh; object-fit:contain;
+  background:radial-gradient(ellipse at bottom,#81172c,transparent 72%);
+}
+.judge-panel p {font-size:.9rem; line-height:1.5; color:#e4d6cd}
+.judge-poses {display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:.5rem}
+.judge-poses button {
+  color:white; border:1px solid #ffffff40; background:#170e12; padding:.4rem;
+  cursor:pointer; font-size:.82rem; transition:background .2s;
+}
+.judge-poses button:hover,.judge-poses button[aria-pressed=true] {border-color:#ffd578; background:#81172c}
+.judge-poses button img {display:block; object-fit:contain; width:100%; height:4rem; margin-bottom:.35rem}

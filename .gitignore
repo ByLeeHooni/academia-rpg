@@ -11,3 +11,5 @@ dist/
 .wrangler/
 edge/target/
 edge/transfer.toml
+
+__pycache__/

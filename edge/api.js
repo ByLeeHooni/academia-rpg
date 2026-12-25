@@ -187,7 +187,24 @@ export class Reverie extends DurableObject {
     }
     const result = evaluate(input);
     if (result.Err) return fail(result.Err);
-    if (kind === "read") return Response.json(result.Ok);
+    if (kind === "read") {
+      // Only campaign participants get a portrait flag. Never return the role or sheet.
+      if (payload.path === "pub" && payload.list && result.Ok.length) {
+        const ids = result.Ok.map(row => row.path.slice(4));
+        const dead = new Set();
+        for (const row of this.sql.exec(
+          `SELECT substr(c.path,7) id FROM docs c
+           JOIN docs g ON g.path='campaigns/' || json_extract(c.data,'$.character.camp')
+           WHERE c.path IN (SELECT 'cards/' || value FROM json_each(?))
+           AND json_extract(c.data,'$.extra.st') IN ('Morto','Executado')
+           AND (json_extract(g.data,'$.ownerUid')=? OR EXISTS
+             (SELECT 1 FROM json_each(g.data,'$.members') WHERE value=?))`,
+          JSON.stringify(ids), uid, uid
+        )) dead.add(row.id);
+        for (const row of result.Ok) row.data.memorial = dead.has(row.path.slice(4));
+      }
+      return Response.json(result.Ok);
+    }
     const changes = result.Ok;
     if (changes.length) {
       for (const { root, data } of changes) {
@@ -212,12 +229,19 @@ export class Reverie extends DurableObject {
         const { rev } = this.sql
           .exec("UPDATE clock SET rev=rev+1 WHERE id=1 RETURNING rev")
           .one();
+        for (const { path, data, root } of changes) {
+          if (root !== "cards" || docs[path]?.extra?.st === data?.extra?.st) continue;
+          this.sql.exec("UPDATE docs SET version=? WHERE path=?", rev, "pub/" + path.slice(6));
+        }
         for (const { path, data } of changes)
           if (data === null)
             this.sql.exec("DELETE FROM docs WHERE path=?", path);
           else this.put(path, data, rev);
       });
-      this.broadcast([...new Set(changes.map((c) => c.root))]);
+      const roots = new Set(changes.map((c) => c.root));
+      if (changes.some(c => c.root === "cards" && docs[c.path]?.extra?.st !== c.data?.extra?.st))
+        roots.add("pub");
+      this.broadcast([...roots]);
     }
     return Response.json([]);
   }

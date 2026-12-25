@@ -188,6 +188,7 @@ export function MasterMenu({ session, saveArt, close, setPanel }) {
       { className: "hud-options" },
       ...[
         ["master", "Controlar Tribunal"],
+        ["judge", "Monokuma"],
         ["profile", "Ficha e expressões"],
         ["camera", "Câmera"],
       ].map(([key, label]) =>

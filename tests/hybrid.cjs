@@ -314,6 +314,10 @@ async function main() {
       name:"talk.png",mimeType:"image/png",buffer:await p.locator("header").screenshot()
     });
     await p.waitForSelector('.pack-slots img[alt="Falando"]:visible');
+    await p.locator('[aria-label="Importar Morto"]').setInputFiles({
+      name:"portrait.png",mimeType:"image/png",buffer:await p.locator("header").screenshot()
+    });
+    await p.waitForSelector('.pack-slots img[alt="Morto"]:visible');
     await p.getByText("Salvar pacote").click();
     await p.waitForSelector("dialog", { state: "hidden" });
     await p.goto(base + "#campanha-school");
@@ -342,7 +346,7 @@ async function main() {
       await second.locator(".trial-card-select select").inputValue(),
       "hero",
     );
-    if (!edge) assert.equal(objects.size, 2);
+    if (!edge) assert.equal(objects.size, 3);
     await second.setViewportSize({ width: 1920, height: 1080 });
     await second.waitForFunction(() => {
       const canvas = document.querySelector(".trial-arena canvas");
@@ -443,6 +447,24 @@ async function main() {
     console.log("Synchronized court opening and speaker focus OK");
     const focused = async (page, id) =>
       page.locator('.hud-name[data-focus="' + id + '"]').waitFor();
+    if(edge){
+      for(const st of ["Morto","Vivo","Executado","Assassino","Vivo"]){
+        await mutate(master,[update("cards/hero",{"extra.st":st})]);
+        const dead=["Morto","Executado"].includes(st);
+        for(const tab of [p,second])
+          await tab.locator('.hud-seats button:first-child[data-memorial="'+dead+'"]').waitFor();
+      }
+      await second.waitForFunction(()=>performance.getEntriesByType("resource").some(r=>r.name.includes("memorial.glb") && r.decodedBodySize>0));
+    }
+    await p.locator(".trial-gear").click();
+    await p.getByRole("button",{name:"Monokuma",exact:true}).click();
+    await p.locator(".judge-panel select").selectOption({label:"Aventura"});
+    await p.locator(".judge-poses button").filter({hasText:"Falando"}).click();
+    await second.locator('.hud-name[data-pose="talking"]').waitFor();
+    await p.locator(".judge-panel select").selectOption("");
+    await second.locator('.hud-name[data-pose="idle"]').waitFor();
+    await p.keyboard.press("Escape");
+    console.log("Portrait changes and synchronized throne expressions OK");
     const line = page => page.locator(".speech-line");
     assert.equal(await p.locator(".hud-add").count(),0);
     await line(p).click();
@@ -465,11 +487,13 @@ async function main() {
     await hold.hover();
     await p.mouse.down();
     await focused(second, "target");
+    await second.locator('.hud-name[data-judge=true] strong').filter({hasText:"Monokuma"}).waitFor();
     await second.keyboard.down("Space");
     await focused(p, "hero");
     await second.keyboard.up("Space");
     await focused(p, "target");
     await p.mouse.up();
+    await second.locator('.hud-name[data-judge=false]').waitFor();
     await p.locator(".court-voice[data-speaking=false]").waitFor();
     await focused(second,"target");
     await second.locator('.face-slot button[title="Falando"]').click();

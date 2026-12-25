@@ -26,11 +26,18 @@ assert(Math.abs(previous.pan)>0);
 const shock=reaction(track,"A","shock",0,1.22,true);
 assert.deepEqual(shock,sampleMotion("shock",0,0));
 assert(shock.push<-.3 && previous.push>0);
-for(const pose of ["point","despair","angry"])assert(sampleMotion(pose,0,0).push>=.3);
-assert.equal(reaction(track,"A","shock",0,4,true),null);
-assert.equal(reaction(track,"A","shock",0,5,true),null);
-assert.deepEqual(reaction(track,"B","happy",9,6,true),sampleMotion("happy",9,0));
-assert(reaction(track,"B","happy",9,6.5,true));
-assert.equal(reaction(track,"B","angry",9,7.1,false),null);
-assert.equal(reaction(track,"B","angry",9,7.2,true),null);
-console.log("176 distinct seat/pose paths, bounds, interruption, timing and reduced motion OK");
+for(const pose of ["idle","talking","happy","thinking","sad","hurt","point","confused"]){
+  for(let i=0;i<150;i++)assert.equal(sampleMotion(pose,3,i/60)?.push??0,0);
+}
+for(const time of [4,5,6.4,9,15,38,120])assert.equal(reaction(track,"A","shock",0,time,true),null);
+assert.equal(reaction(track,"B","angry",9,121,true),null);
+assert.equal(reaction(track,"A","shock",0,122,true),null);
+assert.equal(reaction(track,"A","talking",0,123,false),null);
+assert.equal(reaction(track,"A","talking",0,124,true),null);
+const takes=new Set();
+for(let i=0;i<3;i++){
+  reaction(track,"A","idle",0,125+i,true);
+  takes.add(JSON.stringify(reaction(track,"A","point",0,125.1+i,true)));
+}
+assert.equal(takes.size,3);
+console.log("Motion paths, cuts, alternate takes, reduced motion and stable holds OK");

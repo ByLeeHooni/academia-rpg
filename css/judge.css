@@ -14,3 +14,14 @@
 }
 .judge-poses button:hover,.judge-poses button[aria-pressed=true] {border-color:#ffd578; background:#81172c}
 .judge-poses button img {display:block; object-fit:contain; width:100%; height:4rem; margin-bottom:.35rem}
+
+.npc-panel p{color:#e4d6cd;line-height:1.5;font-size:.95rem}
+.npc-list{display:grid;gap:.6rem}
+.npc-list button{display:flex;align-items:center;gap:1rem;padding:.55rem;text-align:left;color:white;background:#160e12;border:1px solid #ffffff40;cursor:pointer;font:bold 1rem Arial}
+.npc-list button[aria-pressed=true],.npc-list button:hover{background:linear-gradient(100deg,#86142b,#25080f);border-color:#ffd578}
+.npc-list button:disabled{filter:grayscale(1);opacity:.6;cursor:default}
+.npc-list img{width:4rem;height:4.6rem;object-fit:cover;object-position:top;background:#0a0708}
+.npc-list button:first-child img{object-fit:contain}
+.npc-list span{overflow-wrap:anywhere}
+.npc-list small{display:block;margin-top:.35rem;color:#f2ca88}
+.hud-status .court-tools .npc-switch{width:auto;max-width:16vw;padding:0 .6em;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:#ffd578;font:bold clamp(11px,1vw,18px) Arial}

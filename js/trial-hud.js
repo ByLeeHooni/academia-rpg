@@ -6,7 +6,21 @@ import React, { useEffect, useState } from "react";
 const h = React.createElement;
 
 import {Stage,Wheel,Clock,Archive,VoteScreen,Chat} from "./trial-scenes.js?v=untimed1";
-import {MasterMenu,SettingsButton,sections} from "./trial-preparation.js?v=gallery1";
+import {MasterMenu,SettingsButton,sections} from "./trial-preparation.js?v=npc1";
+function NpcPanel({close,seats,uid,portrait,judgeArt,npcId,controlNpc}){
+  const mine=seats.filter(p=>p.ownerUid===uid);
+  return h("aside",{className:"hud-sheet npc-panel","aria-label":"Controle de NPCs"},
+    h("button",{className:"hud-close",onClick:close,"aria-label":"Fechar"},"×"),
+    h("h2",null,"Controle de NPCs"),
+    h("p",null,"Escolha quem vai falar. Use as expressões e a fila normalmente. A câmera acompanha quem tiver a palavra."),
+    h("div",{className:"npc-list"},
+      h("button",{"aria-pressed":!npcId,onClick:()=>controlNpc("")},
+        h("img",{src:judgeArt,alt:""}),h("span",null,"Monokuma",h("small",null,"Voz do mestre · Trono"))),
+      ...mine.map(p=>h("button",{key:p.id,"aria-pressed":p.id===npcId,disabled:p.memorial,onClick:()=>controlNpc(p.id)},
+        h("img",{src:portrait(p),alt:""}),h("span",null,p.name||"Sem nome",
+          h("small",null,p.memorial?"Falecido · Espectador":"Bancada "+(seats.indexOf(p)+1)+" · NPC"))))),
+    h("p",null,"Para adicionar um NPC, vincule uma ficha sua à campanha."));
+}
 function JudgePanel({packs,judgeArt,judgePose,judgeFrames,judgeUpdate,session,labels,close}){
   return h("aside",{className:"hud-sheet judge-panel"},
     h("button",{className:"hud-close",onClick:close,"aria-label":"Fechar"},"×"),
@@ -85,7 +99,7 @@ export function TrialHUD(props) {
   },[panel,session?.phase,props.court.duel,props.opening]);
   if(props.opening && !props.display?.reduced)return h(OpeningTitle,{opening:props.opening,key:props.opening.start});
   return h(React.Fragment, null,
-    session?.phase==="debate" && !props.court.duel && !props.spectator && (selectedCard||isMaster) && h(VoiceControls,{key:selectedCard?.id||"judge",line:selectedCard?props.line:null,publish:props.publishVoice,locked:!!panel}),
+    session?.phase==="debate" && !props.court.duel && !props.spectator && (selectedCard||isMaster) && h(VoiceControls,{key:(props.npcId?"npc-":"host-")+(selectedCard?.id||"judge"),line:selectedCard?props.line:null,publish:props.publishVoice,locked:!!panel}),
     !props.court.duel && session?.phase!=="preparacao" && panel!=="vote" && !archive && h(React.Fragment,null,
     h("div", { className:"hud-name","data-focus":person?.id,"data-judge":!!props.judgeActive,"data-pose":props.judgePose },
       h("a", { href:backUrl }, "‹ Campanha  /  " + phase),
@@ -96,7 +110,7 @@ export function TrialHUD(props) {
     h("div", { className:"hud-status" },
       stat?.max > 0 && h(React.Fragment, null, h("b", null, (stat.name || "Concentração") + "  " + stat.value + "/" + stat.max),
         h("meter", { min:0, max:stat.max, value:stat.value, "aria-label":stat.name || "Concentração" })),
-      clock, h("div",{className:"court-tools"},graphics,document.fullscreenEnabled && h("button",{title:fullscreen?"Sair de tela cheia":"Tela cheia",onClick:toggleScreen,"aria-label":"Tela cheia","aria-pressed":fullscreen},fullscreen?"↙":"⛶"))),
+      clock, h("div",{className:"court-tools"},isMaster && h("button",{className:"npc-switch",title:"Controle de NPCs",onClick:()=>setPanel("npcs")},props.npcId?"NPC · "+selectedCard.character.name:"NPCs"),graphics,document.fullscreenEnabled && h("button",{title:fullscreen?"Sair de tela cheia":"Tela cheia",onClick:toggleScreen,"aria-label":"Tela cheia","aria-pressed":fullscreen},fullscreen?"↙":"⛶"))),
     h("div",{className:"court-tabs"},...Object.entries(sections).map(([id,label])=>h("button",{key:id,onClick:()=>setPanel(id)},label))),
     props.spectator ? h("button",{className:"watch-trial",onClick:()=>setPanel(session.phase==="debate"?"chat":"vote")},
       "Espectador · "+(session.phase==="debate"?"Ver conversa":session.phase==="encerrado"?"Resultado":"Ver votação")) :
@@ -112,6 +126,7 @@ export function TrialHUD(props) {
     error && !["profile","master","activity","vote"].includes(panel) && h("div",{className:"hud-alert",role:"alert"},error),
     panel && !archive && !["vote","chat"].includes(panel) && button("", () => setPanel(""), "hud-shade"),
     isMaster && panel==="settings" && h(MasterMenu,{session,saveArt:props.saveArt,close,setPanel}),
+    isMaster && panel==="npcs" && h(NpcPanel,{...props,close}),
     isMaster && panel==="judge" && h(JudgePanel,{...props,close}),
     isMaster && panel==="camera" && h("aside", {className:"hud-sheet"},
       button("×", close, "hud-close"),h("h2",null,"Câmera"),

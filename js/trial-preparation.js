@@ -189,6 +189,7 @@ export function MasterMenu({ session, saveArt, close, setPanel }) {
       { className: "hud-options" },
       ...[
         ["master", "Controlar Tribunal"],
+        ["npcs", "Controle de NPCs"],
         ["judge", "Monokuma"],
         ["profile", "Ficha e expressões"],
         ["camera", "Câmera"],

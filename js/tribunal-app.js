@@ -1,5 +1,5 @@
 import {labels as EXPRESSION_LABELS,playerSprite} from "./test-sprites.js";
-import {reaction,seatAccent} from "./trial-motion.js?v=cut1";
+import {reaction} from "./trial-motion.js?v=still2";
 import {spriteBounds,portraitCrop,standLayout} from "./trial-portrait.js?v=aligned1";
 import { CourtLights, marble, fabric, useMarbleReflection } from "./trial-lighting.js?v=royal1";
 import {speakerFor} from "./trial-voice.js?v=turn1";
@@ -15,7 +15,7 @@ import { Bloom, EffectComposer } from "@react-three/postprocessing";
 import { configured, db, doc, collection, query, where, getDoc, getDocs, setDoc, updateDoc, deleteDoc, onSnapshot, arrayUnion } from "./firebase/firebase.js?v=session2";
 import { watchAuth, isGM } from "./firebase/auth.js?v=session2";
 
-import { TrialHUD } from "./trial-hud.js?v=dummy1";
+import { TrialHUD } from "./trial-hud.js?v=npc1";
 import { useCourt } from "./trial-live.js?v=untimed1";
 import { useOpening, frameOpening, throneOffset, SEAT_RADIUS, OPENING_MS } from "./trial-opening.js?v=orbit1";
 const h = React.createElement;
@@ -250,12 +250,11 @@ class SceneErrorBoundary extends React.Component {
 // The action is framed at eye level. Pull back before panning across the circle.
 function SpeakerCamera({ expressive, performer, voting, judgeActive, reduced, index, count, opening }) {
   const reactions=useRef({});
-  const style=useMemo(()=>seatAccent(seatNumber(index,count)),[index,count]);
   const ballot=useRef({progress:0,eye:new THREE.Vector3(),aim:new THREE.Vector3(),target:new THREE.Vector3()});
   const throne=useRef(0);
   const seat=useMemo(()=>({eye:new THREE.Vector3(0,1.37,-1.52),rotation:new THREE.Quaternion()}),[]);
   const { camera, size, gl, scene } = useThree();
-  const angle = useRef(null), entered = useRef(0), zoom = useRef(1);
+  const angle = useRef(null), zoom = useRef(1);
   const openingStart=useRef(null);
   const flight=useRef({target:null,speed:0,width:0,slide:0});
   const [x, , z] = playerPosition(index, count);
@@ -277,7 +276,6 @@ function SpeakerCamera({ expressive, performer, voting, judgeActive, reduced, in
         angle.current=target<0?target+Math.PI*2:target;
         flight.current={target:null,speed:0,width:0,slide:0};
       }
-      entered.current=clock.elapsedTime-3;
       zoom.current=1;
       if(t<1) {
         // Follow an updated speaker even during the last part of the sweep.
@@ -302,35 +300,22 @@ function SpeakerCamera({ expressive, performer, voting, judgeActive, reduced, in
       track.target=target;
       track.initialWidth=track.width;
       track.initialSlide=track.slide;
-      entered.current=track.start+track.duration;
     }
     const t = track.duration ? Math.min(1,(clock.elapsedTime-track.start)/track.duration) : 1;
     const ease=t*t*(3-2*t);
     angle.current=track.from+track.arc*ease+track.velocity*t*(1-t)*(1-t);
     track.speed=t<1?(6*track.arc*t*(1-t)+track.velocity*(1-4*t+3*t*t))/track.duration:0;
-    const pose=performer?.trialProfile?.expression || "idle";
-    const cue=pose==="idle" && performer?.trialProfile?.speaking ? "talking" : pose;
-    if(cut && !judgeActive && reactions.current.pose!==cue)entered.current=clock.elapsedTime;
-    const age=Math.max(0,clock.elapsedTime-entered.current);
-    const wide=reduced||zoom.current!==1?0:cut
-      ? Number((age/style.tempo)%6.4>=4.7)
-      : THREE.MathUtils.smoothstep(-Math.cos(age*.42),.05,.96);
+    const cue=performer?.trialProfile?.expression || "idle";
     const sweep=Math.sin(Math.PI*t)**2;
     const power=Math.min(1,Math.abs(track.arc)*1.15);
-    track.width=track.initialWidth*(1-ease)+sweep*(.48+.85*power)+wide;
-    track.slide=track.initialSlide*(1-ease)+Math.sign(track.arc)*sweep*(.068+.11*power)+wide*.045;
+    track.width=track.initialWidth*(1-ease)+sweep*(.48+.85*power);
+    track.slide=track.initialSlide*(1-ease)+Math.sign(track.arc)*sweep*(.068+.11*power);
     const yaw=angle.current, x=Math.sin(yaw), z=Math.cos(yaw);
     const aim=.986-track.width*.147;
     const dolly=track.slide+throneOffset(yaw);
     camera.position.set(-z*dolly,.947+track.width*.066,x*dolly);
     camera.lookAt(x*SEAT_RADIUS,aim,z*SEAT_RADIUS);
     let fov=2*Math.atan(Math.max(.222+track.width*.122,(.217+track.width*.038)*size.height/size.width)*zoom.current*1.41/SEAT_RADIUS)*180/Math.PI;
-    if(expressive && !judgeActive && !reduced && !voting){
-      const accent=sweep*power+wide*.48;
-      camera.translateY(style.lift*accent);
-      camera.rotateX(-Math.atan2(style.lift*accent,SEAT_RADIUS));
-      camera.rotateZ(style.bank*accent);
-    }
     // Match the world-space height of the portrait to the HUD square.
     // Keep the same camera and shortest-arc motion used in the debate.
     const shot=ballot.current;
@@ -494,7 +479,13 @@ function App() {
   const [autoRotate, setAutoRotate] = useState(true), [wireframe, setWireframe] = useState(false), [resetSignal, setResetSignal] = useState(0);
   const [people, setPeople] = useState([]), [votes, setVotes] = useState([]), [myVote, setMyVote] = useState(null);
   const [loading, setLoading] = useState(true), [error, setError] = useState(""), [message, setMessage] = useState(""), [busy, setBusy] = useState(false);
-  const [presence, setPresence] = useState({}), [spritePack, setSpritePack] = useState({}), [profileDraft, setProfileDraft] = useState({}), [myCards, setMyCards] = useState([]), [selectedCardId, setSelectedCardId] = useState(""), [spriteBusy, setSpriteBusy] = useState(false), [spriteNote, setSpriteNote] = useState("");
+  const isMaster = !!user && !!campaign && campaign.ownerUid === user.uid && gm;
+  const [npcId,setNpcId]=useState("");
+  const [presence, setPresence] = useState({}), [spritePack, setSpritePack] = useState({}), [profileDraft, setProfileDraft] = useState({}), [myCards, setMyCards] = useState([]), [baseCardId, setSelectedCardId] = useState(""), [spriteBusy, setSpriteBusy] = useState(false), [spriteNote, setSpriteNote] = useState("");
+  const activeNpc=isMaster && npcId && myCards.some(c=>c.id===npcId)
+    && people.slice(0,PLAYER_COUNT).some(p=>p.id===npcId && p.ownerUid===user.uid && !p.memorial) ? npcId : "";
+  const selectedCardId=activeNpc || baseCardId;
+  useEffect(()=>{if(npcId && !activeNpc)setNpcId("")},[npcId,activeNpc]);
   useEffect(()=>{
     if(!session?.judgePulse && !Object.values(presence).some(p=>p.speaking || p.queueAt))return;
     tickVoice(Date.now());
@@ -628,7 +619,6 @@ function App() {
   }, [user, session?.phase, campaign?.ownerUid, gm]);
   useEffect(() => { setSpritePack({}); }, [user?.uid]);
   const colorFor = uid => palette[Math.abs(String(uid || "").split("").reduce((n, c) => n + c.charCodeAt(0), 0)) % palette.length];
-  const isMaster = !!user && !!campaign && campaign.ownerUid === user.uid && gm;
   const selectedCard = myCards.find(card => card.id === selectedCardId);
   const spectator=selectedCard
     ? ["Morto","Executado"].includes(selectedCard.extra?.st) || !!people.find(p=>p.id===selectedCard.id)?.memorial
@@ -674,6 +664,7 @@ function App() {
   const chooseCard = async event => {
     const id = event.target.value, card = myCards.find(item => item.id === id);
     if (!card || !user) return;
+    if(isMaster)controlNpc("");
     setSelectedCardId(id); setProfileDraft({});
     if(["Morto","Executado"].includes(card.extra?.st))return;
     const existing = presence[id] || {}, character = card.character || {};
@@ -694,7 +685,7 @@ function App() {
     if(spectator || !selectedCard || !user)return;
     const id=selectedCard.id;
     const ref=doc(db,"campaigns",campaignId,"tribunals",sessionId,"presence",id);
-    const patch={uid:user.uid,characterId:id,name:selectedCharacter.name||"",ultimate:selectedCharacter.ultimate?.name||"",updatedAt:Date.now(),...fields};
+    const patch={uid:user.uid,characterId:id,asNpc:!!activeNpc,name:selectedCharacter.name||"",ultimate:selectedCharacter.ultimate?.name||"",updatedAt:Date.now(),...fields};
     voiceQueue.current=voiceQueue.current.then(()=>setDoc(ref,patch,{merge:true})).catch(()=>setError("Não foi possível sincronizar a fala."));
   }
   const speech = session?.phase==="debate" ? speakerFor(people.slice(0,PLAYER_COUNT).filter(p=>!p.memorial),presence,session,voiceNow) : {};
@@ -702,7 +693,7 @@ function App() {
   const [judgeFrames,setJudgeFrames]=useState({});
   const judgePack=typeof session?.judgePack==="string" && !session.judgePack.includes("/")?session.judgePack:"";
   const judgePose=EXPRESSIONS.includes(session?.judgeExpression)?session.judgeExpression:"idle";
-  const masterTalking=!!speech.active && people.some(p=>p.id===speech.active && p.ownerUid===campaign?.ownerUid);
+  const masterTalking=!!speech.active && !presence[speech.active]?.asNpc && people.some(p=>p.id===speech.active && p.ownerUid===campaign?.ownerUid);
   const pulse=session?.judgePulse?.toMillis?.() || 0;
   const judgeActive=session?.phase==="debate" && !court.duel &&
     (masterTalking || (pulse>=(session.debateOpenedAt?.toMillis?.()||0) && voiceNow-pulse<24000 && pulse>0));
@@ -734,6 +725,18 @@ function App() {
   const queued=!!speech.requests?.includes(selectedCardId);
   const myTurn=queued && speech.active===selectedCardId;
   const leaveLine=()=>writeVoice({queueAt:null,queuePulse:null,speaking:false});
+  function controlNpc(id){
+    if(!isMaster || (id && !myCards.some(c=>c.id===id)))return;
+    if(id!==activeNpc){
+      if(queued || myProfile.speaking)leaveLine();
+      setNpcId(id);
+      setProfileDraft({});
+      setWatchId("");
+      setCloseUp(true);
+      setMessage("");
+    }
+    setPanel("");
+  }
   const requestTurn=(interrupt=false)=>{
     if(interrupt && (!speech.active || speech.active===selectedCardId))
       return setError("Espere outro jogador começar a falar para interromper.");
@@ -834,7 +837,7 @@ function App() {
       h("section", { className: "trial-arena" },
         h(SceneErrorBoundary, null,
           h(Arena, { expressive:session.phase==="debate", voting, judgeArt, judgeActive, display, opening, duel:duelView, people: (court.duel&&!duelView?[]:seats).map(p => { const ownerUid = p.ownerUid || p.id, trialProfile = presence[p.id]?.characterId === p.id ? presence[p.id] : {}; return { ...p, ownerUid, name: trialProfile.name || p.name || p.player || "Estudante", trialProfile: {...trialProfile,speaking:speaker.active===p.id}, spritePack: spritePack[p.id] || {} }; }), wireframe, autoRotate, resetSignal, focusIndex: court.duel?0:(voting||judgeActive)?focus:(opening||closeUp) && seats.length ? focus : -1 })),
-        h(TrialHUD, { candidate,setChoice,spectator, judgeActive, judgeArt, judgeFrames, judgeUpdate, packs, judgePose, display, publishVoice,interrupt:()=>requestTurn(true),
+        h(TrialHUD, { npcId:activeNpc,controlNpc,candidate,setChoice,spectator, judgeActive, judgeArt, judgeFrames, judgeUpdate, packs, judgePose, display, publishVoice,interrupt:()=>requestTurn(true),
           line:{queued,toggle:queued?leaveLine:()=>requestTurn(),label:myTurn?"Encerrar fala":queued?"Sair da fila · "+(speech.waiting.indexOf(selectedCardId)+1)+"º":"Entrar na fila"},
           activeVoice:speaker.active,opening, saveArt: async file=>{
             if(!isMaster)return;

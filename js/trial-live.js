@@ -63,7 +63,7 @@ export function useCourt({spectator,user,seats,campaign,session,campaignId,sessi
       batch.update(room,{phase:next,updatedAt:Date.now(),
         currentSpeakerId:opening?(session.currentSpeakerId??session.currentSpeakerUid??""):"",
         debateOpenedAt:opening?serverTimestamp():null});
-      batch.set(state,{introMs:opening?OPENING_MS:0,voteStart:next==="votacao"?serverTimestamp():stage?.voteStart||null,round:crypto.randomUUID(),start:serverTimestamp(),duration:next==="debate"?seconds:next==="encerrado"?0:30,kind:"phase"});
+      batch.set(state,{introMs:opening?OPENING_MS:0,voteStart:next==="votacao"?serverTimestamp():stage?.voteStart||null,round:crypto.randomUUID(),start:serverTimestamp(),duration:next==="debate"?seconds:next==="preparacao"?30:0,kind:"phase"});
     }));
   }
   const duel=session?.phase==="debate" && stage?.kind==="duel";

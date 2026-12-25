@@ -36,7 +36,7 @@ export function Archive({kind,clues,close,person,portrait,session,setPanel,messa
     h("footer",null,"↑ ↓  Selecionar      Esc  Voltar"));
 }
 
-export function VoteScreen({seats,candidate:person,setChoice,counts,myVote,castVote,busy,session,close,clock,error,spectator,selectedCard}){
+export function VoteScreen({seats,candidate:person,setChoice,counts,myVote,castVote,busy,session,close,error,spectator,selectedCard}){
   const result=session.phase==="encerrado";
   const top=Math.max(0,...seats.map(p=>counts[p.id]||0));
   const winners=seats.filter(p=>counts[p.id]===top);
@@ -60,7 +60,7 @@ export function VoteScreen({seats,candidate:person,setChoice,counts,myVote,castV
   const summary=!top?"Sem votos":winners.includes(person)?winners.length>1?"Empate":"Mais votado":"Resultado";
   return h("section",{className:"verdict","aria-label":title},
     h("header",null,h("button",{onClick:close,"aria-label":"Fechar votação"},"×"),
-      h("h2",null,title),h("div",null,clock)),
+      h("h2",null,title)),
     !person?h("p",null,"Nenhuma ficha na roda."):h(React.Fragment,null,
       h("div",{className:"verdict-track",
         onTouchStart:e=>{touch.current=e.touches[0].clientX},

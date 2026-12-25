@@ -492,7 +492,7 @@ async function main() {
       await p.getByText("Abrir votação",{exact:true}).click();
       await second.locator(".verdict footer strong").waitFor();
       assert.equal(await second.locator(".verdict footer button").count(),0);
-      assert.equal(await p.locator(".verdict img").count(),0);
+      for(const tab of [p,second])assert.equal(await tab.locator(".verdict img,.verdict time,.hud-status time").count(),0);
       await p.locator('.verdict article[data-dead=true]').waitFor();
       await p.keyboard.press("ArrowRight");
       await p.locator('.verdict article[data-dead=false]').waitFor();

@@ -4,7 +4,7 @@ import React, { useEffect, useState } from "react";
 
 const h = React.createElement;
 
-import {Stage,Wheel,Clock,Archive,VoteScreen,Chat} from "./trial-scenes.js?v=focus2";
+import {Stage,Wheel,Clock,Archive,VoteScreen,Chat} from "./trial-scenes.js?v=untimed1";
 import {MasterMenu,SettingsButton,sections} from "./trial-preparation.js?v=gallery1";
 function JudgePanel({packs,judgeArt,judgePose,judgeFrames,judgeUpdate,session,labels,close}){
   return h("aside",{className:"hud-sheet judge-panel"},
@@ -60,7 +60,7 @@ export function TrialHUD(props) {
   const clues=panel==="talents"?extra.powers||[]:panel==="argument"?extra.trial||[]:extra.rit||[];
   const button = (label, action, cls = "") => h("button", { className:cls, onClick:action }, label);
   const choose = i => { setWatchId(seats[i].id); setCloseUp(true); };
-  const clock=h(Clock,{court:props.court,session});
+  const clock=session?.phase==="debate" && h(Clock,{court:props.court,session});
   const close=()=>setPanel("");
   const [fullscreen,setFullscreen]=useState(!!document.fullscreenElement);
   useEffect(()=>{
@@ -107,7 +107,7 @@ export function TrialHUD(props) {
     isMaster && !panel && h(SettingsButton,{open:()=>setPanel("settings")}),
     panel==="chat" && h(Chat,{...props,close}),
     archive && h(Archive,{key:panel,kind:panel,clues,close,person,portrait:props.portrait,session,setPanel,message:props.message,setMessage:props.setMessage}),
-    panel==="vote" && h(VoteScreen,{...props,clock,close}),
+    panel==="vote" && h(VoteScreen,{...props,close}),
     error && !["profile","master","activity","vote"].includes(panel) && h("div",{className:"hud-alert",role:"alert"},error),
     panel && !archive && !["vote","chat"].includes(panel) && button("", () => setPanel(""), "hud-shade"),
     isMaster && panel==="settings" && h(MasterMenu,{session,saveArt:props.saveArt,close,setPanel}),

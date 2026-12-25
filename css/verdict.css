@@ -9,7 +9,6 @@
 .verdict header{position:absolute;inset:3% 0 auto;z-index:2;display:flex;align-items:center;justify-content:space-between;pointer-events:none}
 .verdict header h2{position:absolute;overflow:hidden;width:1px;height:1px;clip-path:inset(50%)}
 .verdict header button{pointer-events:auto;margin-left:2vw;font-size:clamp(24px,5vh,70px);color:var(--gold);background:#150804aa;width:1.3em;border:1px solid #ad813a}
-.verdict header div:not(:empty){font:1000 min(4.3vw,5.5vh) Arial,sans-serif;font-variant-numeric:tabular-nums;padding:.18em .65em .18em 1.55em;clip-path:polygon(0 0,100% 0,100% 100%,.9em 100%);background:linear-gradient(#ffa021,#fe5805);border-block:.09em solid #1a0b0a;text-shadow:2px 2px #300600;-webkit-text-stroke:.035em #250800}
 .verdict-track{position:absolute;inset:0;touch-action:pan-y}
 .verdict-track article{position:absolute;top:35%;left:50%;transform:translate(-50%,-50%);width:var(--size);height:var(--size);pointer-events:none}
 .verdict-target{position:absolute;inset:0;border:clamp(2px,.5vh,8px) solid #ffdd3f;box-shadow:0 0 .5vh .4vh #ff4900,0 0 3vh #ff3000,inset 0 0 2vh #ff4300;pointer-events:none}
@@ -35,6 +34,5 @@
 @keyframes acquire{from{opacity:0;scale:1.16}to{opacity:1;scale:1}}
 [data-still=true] .verdict *{animation:none}
 @media(max-aspect-ratio:1/1){
- .verdict header div:not(:empty){font-size:5vw}
  .verdict footer{bottom:7%}
 }

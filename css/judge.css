@@ -36,3 +36,12 @@
 .face-slot>button:first-child:disabled{position:relative}
 .face-slot>button:first-child:disabled:after{content:"";position:absolute;bottom:0;left:0;width:100%;height:3px;background:#ffd578;transform-origin:left;animation:pose-wait 1s linear forwards}
 @keyframes pose-wait{to{transform:scaleX(0)}}
+
+.npc-panel .test-switch{display:flex;align-items:center;justify-content:space-between;width:100%;padding:.9rem;margin-bottom:1rem;border:1px solid #ffffff38;background:#180f15;color:white;font:bold 1rem Arial;text-align:left;cursor:pointer}
+.test-switch small{display:block;margin-top:.35rem;color:#d9c9be;font-weight:400}
+.test-switch i{flex:none;width:42px;border-radius:20px;padding:3px;background:#5a5056}
+.test-switch i:before{content:"";display:block;width:16px;height:16px;background:white;border-radius:50%;transition:transform .16s}
+.test-switch[aria-checked=true] i{background:#b51935;box-shadow:0 0 0 1px #ffca66}
+.test-switch[aria-checked=true] i:before{transform:translateX(20px);background:#ffda83}
+.test-switch:disabled{cursor:wait}
+.hud-seats button[data-test=true]:not(:hover,[aria-pressed=true]):after{box-sizing:border-box;border:2px solid #ffda83;background:#33121b;box-shadow:0 1px 4px #000}

@@ -15,7 +15,7 @@ import { Bloom, EffectComposer } from "@react-three/postprocessing";
 import { configured, db, doc, collection, query, where, getDoc, getDocs, setDoc, updateDoc, deleteDoc, onSnapshot, arrayUnion } from "./firebase/firebase.js?v=session2";
 import { watchAuth, isGM } from "./firebase/auth.js?v=session2";
 
-import { TrialHUD } from "./trial-hud.js?v=extras1";
+import { TrialHUD } from "./trial-hud.js?v=seats2";
 import { useCourt } from "./trial-live.js?v=extras1";
 import { useOpening, frameOpening, throneOffset, SEAT_RADIUS, OPENING_MS } from "./trial-opening.js?v=orbit1";
 const h = React.createElement;
@@ -484,8 +484,9 @@ function App() {
   const [presence, setPresence] = useState({}), [spritePack, setSpritePack] = useState({}), [profileDraft, setProfileDraft] = useState({}), [myCards, setMyCards] = useState([]), [baseCardId, setSelectedCardId] = useState(""), [spriteBusy, setSpriteBusy] = useState(false), [spriteNote, setSpriteNote] = useState("");
   // Stand-ins occupy only visual slots. Keep ballots and readiness on real seats.
   const seats=people.slice(0,PLAYER_COUNT);
-  const ring=Array(PLAYER_COUNT).fill(null);
-  seats.forEach((p,i)=>{ring[seatNumber(i,seats.length)]=p});
+  const testsEnabled=session?.testsEnabled!==false;
+  const ring=testsEnabled ? Array(PLAYER_COUNT).fill(null) : seats;
+  if(testsEnabled)seats.forEach((p,i)=>{ring[seatNumber(i,seats.length)]=p});
   const extras=[];
   ring.forEach((person,slot)=>{
     if(person)return;
@@ -494,6 +495,10 @@ function App() {
       trialProfile:{expression:EXPRESSIONS.includes(pose)?pose:"idle"}};
     extras.push(ring[slot]);
   });
+  const watched=ring.find(p=>p.id===watchId);
+  useEffect(()=>{
+    if(watchId && !watched)setWatchId("");
+  },[watchId,watched?.id]);
   const dummy=isMaster ? extras.find(p=>p.id===npcId) : null;
   const activeNpc=isMaster && npcId && myCards.some(c=>c.id===npcId)
     && people.slice(0,PLAYER_COUNT).some(p=>p.id===npcId && p.ownerUid===user.uid && !p.memorial) ? npcId : "";
@@ -727,7 +732,7 @@ function App() {
   const testVoice=session?.phase==="debate" && !court.duel && testPulse>0 &&
     testPulse>=(session.debateOpenedAt?.toMillis?.()||0) && voiceNow-testPulse<24000 &&
     extras.find(p=>p.id===session.testSpeaker);
-  const judgeActive=!testVoice && session?.phase==="debate" && !court.duel &&
+  const judgeActive=!watched && !testVoice && session?.phase==="debate" && !court.duel &&
     (masterTalking || (pulse>=(session.debateOpenedAt?.toMillis?.()||0) && voiceNow-pulse<24000 && pulse>0));
   const judgeUpdate=patch=>{
     if(!isMaster || (patch.judgeExpression && !takePose()))return;
@@ -869,15 +874,16 @@ function App() {
       const exact = seats.findIndex(p => p.id === id && (!p.memorial || watchId===id));
       return exact >= 0 ? exact : seats.findIndex(p => !p.memorial && p.ownerUid === id);
     }).find(i => i >= 0) ?? 0;
-  const focusedDummy=session.phase==="debate" && !court.duel && !watchId &&
-    (testVoice || (!speaker.active && !judgeActive && dummy));
+  const focusedDummy=!voting && !court.duel && (watched
+    ? extras.find(p=>p===watched)
+    : session.phase==="debate" && (testVoice || (!speaker.active && !judgeActive && dummy)));
   const cameraSeat=focusedDummy?focusedDummy.slot:Math.max(0,ring.indexOf(seats[focus]));
   return h("main", { className: "tribunal-app", "data-still":display.reduced },
     h("div", { className: "trial-layout" },
       h("section", { className: "trial-arena" },
         h(SceneErrorBoundary, null,
-          h(Arena, { expressive:session.phase==="debate", voting, judgeArt, judgeActive, display, opening, duel:duelView, people: (court.duel&&!duelView?[]:ring).map(p => { if(extras.includes(p))return p; const ownerUid = p.ownerUid || p.id, trialProfile = presence[p.id]?.characterId === p.id ? presence[p.id] : {}; return { ...p, ownerUid, name: trialProfile.name || p.name || p.player || "Estudante", trialProfile: {...trialProfile,speaking:speaker.active===p.id}, spritePack: spritePack[p.id] || {} }; }), wireframe, autoRotate, resetSignal, focusIndex: court.duel?0:(voting||judgeActive||opening||closeUp) ? cameraSeat : -1 })),
-        h(TrialHUD, { npcId:dummy?.id||activeNpc,extras,dummy,focusedDummy,poseLocked,controlNpc,candidate,setChoice,spectator, judgeActive, judgeArt, judgeFrames, judgeUpdate, packs, judgePose, display, publishVoice,interrupt:()=>requestTurn(true),
+          h(Arena, { expressive:session.phase==="debate", voting, judgeArt, judgeActive, display, opening, duel:duelView, people: (court.duel&&!duelView?[]:ring).map(p => { if(extras.includes(p))return p; const ownerUid = p.ownerUid || p.id, trialProfile = presence[p.id]?.characterId === p.id ? presence[p.id] : {}; return { ...p, ownerUid, name: trialProfile.name || p.name || p.player || "Estudante", trialProfile: {...trialProfile,speaking:speaker.active===p.id}, spritePack: spritePack[p.id] || {} }; }), wireframe, autoRotate, resetSignal, focusIndex: court.duel?0:(judgeActive||ring.length && (voting||opening||closeUp)) ? cameraSeat : -1 })),
+        h(TrialHUD, { npcId:dummy?.id||activeNpc,ring,testsEnabled,extras,dummy,focusedDummy,poseLocked,controlNpc,candidate,setChoice,spectator, judgeActive, judgeArt, judgeFrames, judgeUpdate, packs, judgePose, display, publishVoice,interrupt:()=>requestTurn(true),
           line:{queued,toggle:queued?leaveLine:()=>requestTurn(),label:myTurn?"Encerrar fala":queued?"Sair da fila · "+(speech.waiting.indexOf(selectedCardId)+1)+"º":"Entrar na fila"},
           activeVoice:testVoice?.id||speaker.active,opening, saveArt: async file=>{
             if(!isMaster)return;

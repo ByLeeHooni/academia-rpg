@@ -648,8 +648,24 @@ async function main() {
           };
         });
         await tab.locator(".voice-settings").click();
-        assert.equal(await tab.locator(".voice-fx").count(),tab===p?1:0);
+        const drawer=tab.locator(".sound-settings");
         if(tab===p){
+          const checkFit=async()=>{
+            await drawer.evaluate(el=>Promise.all(el.getAnimations().map(a=>a.finished)));
+            assert.ok(await drawer.evaluate(el=>el.scrollWidth<=el.clientWidth && el.querySelector(".monitor-strip").getBoundingClientRect().bottom<=innerHeight+1));
+          };
+          await checkFit();
+          if(env.UI_SHOTS)await drawer.screenshot({path:"../outputs/voz-desktop.png",animations:"disabled"});
+          await tab.setViewportSize({width:375,height:720});
+          await checkFit();
+          if(env.UI_SHOTS)await drawer.screenshot({path:"../outputs/voz-celular.png",animations:"disabled"});
+          await tab.setViewportSize({width:1050,height:780});
+        }
+        const effects=tab.getByRole("button",{name:"Efeitos",exact:true});
+        assert.equal(await effects.count(),tab===p?1:0);
+        if(tab===p){
+          await effects.click();
+          if(env.UI_SHOTS)await drawer.screenshot({path:"../outputs/efeitos.png",animations:"disabled"});
           const selector=tab.locator(".voice-fx select");
           await selector.last().selectOption("Mascote");
           await selector.first().selectOption("target");
@@ -660,6 +676,7 @@ async function main() {
           await tab.waitForFunction(()=>document.querySelector(".monitor-strip meter").value>-30);
           await tab.locator(".monitor-voice").click();
           await tab.evaluate(()=>window.testMic.close());
+          await tab.locator(".audio-tabs").getByText("Voz",{exact:true}).click();
         }
         await tab.locator(".join-audio").click();
         await tab.locator(".voice-join small").filter({hasText:"conectado"}).waitFor();

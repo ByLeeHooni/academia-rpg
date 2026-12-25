@@ -38,7 +38,7 @@ export function speakerFor(seats, presence, session, now) {
     requests:queue.map(q=>q.id)
   };
 }
-import {microphone,disposeMic} from "./voice-audio.js";
+import {microphone,disposeMic} from "./voice-audio.js?v=mix1";
 export function VoiceControls({ publish, locked, line, audio, settings }) {
   const [mic, setMic] = useState("off"),
     [speaking, show] = useState(false),

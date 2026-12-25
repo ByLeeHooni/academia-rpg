@@ -102,12 +102,27 @@ export function disposeMic(job){
   if(!job.link)job.ctx?.close().catch(()=>{});
 }
 
-export function VoicePanel({audio:a,session,close,canSpeak}){
+const icons={
+  settings:"M3 6h4m4 0h10M3 12h11m4 0h3M3 18h2m4 0h12M7 4h4v4H7zM14 10h4v4h-4zM5 16h4v4H5z",
+  close:"M5 5l14 14M19 5L5 19",
+  video:"M2 4h20v13H2zM12 17v4m-5 0h10",
+  voice:"M9 6a3 3 0 016 0v6a3 3 0 01-6 0zM5 11v1a7 7 0 0014 0v-1M12 19v3m-4 0h8",
+  effects:"M2 10v4m4-8v12m4-15v18m4-13v8m4-11v14m4-9v4",
+  phones:"M3 15v-3a9 9 0 0118 0v3M3 13h4v8H5a2 2 0 01-2-2zM21 13h-4v8h2a2 2 0 002-2z",
+  stop:"M5 5h14v14H5z",
+  reset:"M4 4v6h6M4 10a8 8 0 118 10 8 8 0 01-7-4",
+  down:"M6 9l6 6 6-6",
+  room:"M5 9v6M9 5v14m4-12v10m4-7v4m4-6v8"
+};
+export function icon(id){
+  return h("svg",{width:19,height:19,viewBox:"0 0 24 24","aria-hidden":true,fill:"none",stroke:"currentColor",strokeWidth:1.8,strokeLinecap:"round",strokeLinejoin:"round"},h("path",{d:icons[id]}));
+}
+export function VoicePanel({audio:a,session,effects,canSpeak}){
   const opt=a.options,[key,select]=useState(a.current),fx=a.voices[key]||neutral;
   const [devices,list]=useState([]),[monitor,setMonitor]=useState(false),[error,fail]=useState("");
   const job=useRef(null),bar=useRef(null);
   const refresh=()=>navigator.mediaDevices?.enumerateDevices().then(d=>list(d.filter(x=>x.kind==="audioinput"))).catch(()=>{});
-  function stop(){disposeMic(job.current);job.current=null;setMonitor(false)}
+  function stop(){disposeMic(job.current);job.current=null;if(bar.current)bar.current.value=-75;setMonitor(false)}
   function test(){
     if(job.current)return stop();
     fail("");setMonitor(true);
@@ -123,35 +138,46 @@ export function VoicePanel({audio:a,session,close,canSpeak}){
   const field=(name,control)=>h("label",{className:"audio-field"},name,control);
   const slider=(name,k,min,max,unit,effect=false)=>{
     const val=(effect?fx:opt)[k];
-    return field(name,h("div",null,h("input",{type:"range",min,max,value:val,"aria-label":name,onChange:e=>{
-      const v=+e.target.value;
-      if(effect)a.change(null,key,{[k]:v,name:"Personalizada"});else a.change({[k]:v});
-    }}),h("output",null,val+unit)));
+    return h("label",{className:"audio-range"},name,h("output",null,val+unit),
+      h("input",{type:"range",name:k,min,max,value:val,style:{"--fill":100*(val-min)/(max-min)+"%"},"aria-label":name,onChange:e=>{
+        const v=+e.target.value;
+        if(effect)a.change(null,key,{[k]:v,name:"Personalizada"});else a.change({[k]:v});
+      }}));
   };
-  const check=(label,k)=>h("label",{className:"audio-check"},h("input",{type:"checkbox",checked:opt[k],
-    onChange:e=>{if(k!=="filter")stop();a.change({[k]:e.target.checked})}}),label);
-  const choices=(items,value,fn)=>h("select",{value,onChange:e=>fn(e.target.value)},...items.map(([k,n])=>h("option",{value:k,key:k},n)));
+  const check=(label,k)=>h("label",{className:"audio-check"},label,h("input",{type:"checkbox",role:"switch",name:k,checked:opt[k],
+    onChange:e=>{if(k!=="filter")stop();a.change({[k]:e.target.checked})}}));
+  const choices=(items,value,fn)=>h("span",{className:"select-wrap"},h("select",{value,onChange:e=>fn(e.target.value)},...items.map(([k,n])=>h("option",{value:k,key:k},n))),icon("down"));
+  const reset=()=>{
+    if(effects)a.change(null,key,neutral);
+    else {stop();a.change(defaults)}
+  };
+  const heading=h("div",{className:"mix-heading"},h("h3",null,effects?"Voz do personagem":"Entrada"),
+    h("button",{className:"mix-reset",onClick:reset,title:effects?"Restaurar voz natural":"Restaurar padrões do microfone"},icon("reset"),"Restaurar"));
   return h(React.Fragment,null,
-    session.phase==="debate" && h("section",{className:"voice-join"},
-      h("button",{className:"join-audio",onClick:()=>{stop();a.connect()}},a.link?"Sair do áudio":"Entrar no áudio"),
-      h("small",{role:"status"},a.status||"Voz direta entre participantes. Seu endereço de rede pode ficar visível aos outros."),
-      h("p",null,a.link&&canSpeak?"Feche os ajustes e ligue o microfone na barra de fala para transmitir.":a.link?"Você está apenas ouvindo.":"Você entra com o microfone desligado. Abra as configurações de voz para silenciar e testar localmente.")),
-    field("Microfone",choices([["","Padrão do sistema"],...devices.filter(d=>d.deviceId && d.deviceId!=="default").map((d,i)=>[d.deviceId,d.label||"Microfone "+(i+1)])],opt.device,v=>{stop();a.change({device:v})})),
-    field("Modo de fala",choices([["auto","Ativação por voz"],["ptt","Pressione para falar · Espaço"]],opt.mode,mode=>a.change({mode}))),
-    slider("Ganho","gain",0,250,"%"),slider("Limiar de ruído","gate",-65,-12," dB"),
-    check("Supressão de ruído","noise"),check("Cancelamento de eco","echo"),check("Filtro de graves","filter"),check("Ganho automático","auto"),
-    a.isMaster && h("section",{className:"voice-fx"},
-      h("h3",null,"Modificador de voz"),
-      field("Personagem",choices(a.cast,key,select)),
-      field("Estilo",choices([...Object.keys(presets).map(n=>[n,n]),...(fx.name==="Personalizada"?[[fx.name,fx.name]]:[])],fx.name,name=>{
-        if(!presets[name])return;
-        const [pitch,tone,metal,delay]=presets[name];a.change(null,key,{name,pitch,tone,metal,delay});
-      })),
-      slider("Altura","pitch",-9,9," st",true),slider("Brilho","tone",-12,12," dB",true),
-      slider("Robô","metal",0,100,"%",true),slider("Eco","delay",0,50,"%",true),
-      h("small",null,"Salvo neste navegador. A voz entra em uso ao assumir o personagem no painel de NPCs.")),
-    h("div",{className:"monitor-strip"},
-      h("meter",{ref:bar,min:-75,max:0,low:-55,high:-5,optimum:-18,value:-75,"aria-label":"Volume de entrada"}),
-      h("button",{className:"monitor-voice","aria-pressed":monitor,onClick:test},monitor?"Parar teste":"Ouvir minha voz"),
-      h("small",null,error||a.message||"Teste local · Use fones. Alterar o dispositivo ou a supressão encerra o teste.")));
+    h("div",{key:effects?"fx":"mic",className:"mix-body"},
+      !effects && session.phase==="debate" && h("section",{className:"voice-join","data-live":!!a.link},
+        h("div",null,icon("room"),h("strong",null,"Áudio da sala"),
+          h("button",{className:"join-audio",onClick:()=>{stop();a.connect()}},a.link?"Sair":"Entrar no áudio")),
+        h("small",{role:"status"},a.status||(a.link?"Conectando…":"Você entra com o microfone desligado.")),
+        h("p",null,a.link?(canSpeak?"Ative o microfone na barra de fala para transmitir.":"Você está apenas ouvindo."):"Os participantes podem ver seu endereço de rede.")),
+      heading,
+      !effects?h(React.Fragment,null,
+        field("Microfone",choices([["","Padrão do sistema"],...devices.filter(d=>d.deviceId && d.deviceId!=="default").map((d,i)=>[d.deviceId,d.label||"Microfone "+(i+1)])],opt.device,v=>{stop();a.change({device:v})})),
+        field("Modo de fala",choices([["auto","Ativação por voz"],["ptt","Pressione para falar · Espaço"]],opt.mode,mode=>a.change({mode}))),
+        slider("Ganho","gain",0,250,"%"),slider("Limiar de ruído","gate",-65,-12," dB"),
+        h("h3",null,"Tratamento de áudio"),
+        h("div",{className:"mix-switches"},check("Reduzir ruído","noise"),check("Cancelar eco","echo"),check("Filtro de graves","filter"),check("Ganho auto.","auto"))
+      ):a.isMaster && h("section",{className:"voice-fx"},
+        field("Personagem",choices(a.cast,key,select)),
+        field("Estilo",choices([...Object.keys(presets).map(n=>[n,n]),...(fx.name==="Personalizada"?[[fx.name,fx.name]]:[])],fx.name,name=>{
+          if(!presets[name])return;
+          const [pitch,tone,metal,delay]=presets[name];a.change(null,key,{name,pitch,tone,metal,delay});
+        })),
+        slider("Altura","pitch",-9,9," st",true),slider("Brilho","tone",-12,12," dB",true),
+        slider("Robô","metal",0,100,"%",true),slider("Eco","delay",0,50,"%",true),
+        h("small",null,"Os ajustes ficam salvos neste navegador. Assuma o personagem no painel de NPCs para usar a voz."))),
+    h("footer",{className:"monitor-strip"},
+      h("div",null,h("strong",null,"Nível de entrada"),h("meter",{ref:bar,min:-75,max:0,low:-55,high:-5,optimum:-18,value:-75,"aria-label":"Volume de entrada"})),
+      h("button",{className:"monitor-voice","aria-pressed":monitor,onClick:test},icon(monitor?"stop":"phones"),monitor?"Parar teste":"Ouvir minha voz"),
+      h("small",{role:"status"},error||a.message||"Use fones. Só você ouve o teste.")));
 }

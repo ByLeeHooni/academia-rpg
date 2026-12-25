@@ -1,6 +1,6 @@
 import {playerSprite} from "./test-sprites.js";
-import {useCourtAudio,VoicePanel} from "./voice-audio.js";
-import { VoiceControls } from "./trial-voice.js?v=sound2";
+import {useCourtAudio,VoicePanel,icon} from "./voice-audio.js?v=mix1";
+import { VoiceControls } from "./trial-voice.js?v=mix1";
 import {OpeningTitle} from "./trial-opening.js?v=orbit1";
 import React, { useEffect, useState } from "react";
 
@@ -92,11 +92,28 @@ function Expressions({ poseLocked,selectedCard, expressions, labels, myExpressio
 
 function DisplayPanel({display,close,voice,audio,session,canSpeak}){
   const [tab,pick]=useState(voice?"voice":"video");
-  return h("aside",{className:"hud-sheet display-panel sound-settings","aria-label":"Configurações"},
-    h("button",{className:"hud-close",onClick:close,"aria-label":"Fechar ajustes"},"×"),
-    h("h2",null,"Configurações"),
-    h("div",{className:"audio-tabs"},...[["video","Imagem"],["voice","Voz"]].map(([id,label])=>h("button",{key:id,"aria-pressed":tab===id,onClick:()=>pick(id)},label))),
-    tab==="voice"?h(VoicePanel,{audio,session,close,canSpeak}):h(DisplayOptions,{display}));
+  const drawer=React.useRef(null);
+  useEffect(()=>{
+    const prev=document.activeElement?.matches(':focus-visible')?document.activeElement:null;
+    drawer.current.querySelector('[aria-pressed=true]')?.focus({preventScroll:true});
+    return ()=>prev?.focus?.({preventScroll:true});
+  },[]);
+  const tabs=[["video","Imagem"],["voice","Voz"]];
+  if(audio.isMaster)tabs.push(["effects","Efeitos"]);
+  const trap=e=>{
+    if(e.key!=="Tab")return;
+    const items=[...drawer.current.querySelectorAll("button:enabled,input:enabled,select:enabled")];
+    if(e.target===(e.shiftKey?items[0]:items.at(-1))){
+      e.preventDefault();(e.shiftKey?items.at(-1):items[0])?.focus();
+    }
+  };
+  return h("aside",{ref:drawer,role:"dialog","aria-modal":true,onKeyDown:trap,className:"hud-sheet display-panel sound-settings","aria-label":"Configurações"},
+    h("header",null,icon("settings"),h("h2",null,"Configurações"),
+      h("button",{className:"hud-close",onClick:close,"aria-label":"Fechar ajustes"},icon("close"))),
+    h("div",{className:"audio-tabs",role:"group","aria-label":"Seção"},...tabs.map(([id,label])=>
+      h("button",{key:id,"aria-pressed":tab===id,onClick:()=>pick(id)},icon(id),label))),
+    tab==="video"?h("div",{className:"mix-body video-body"},h(DisplayOptions,{display})):
+      h(VoicePanel,{audio,session,canSpeak,effects:tab==="effects"}));
 }
 function DisplayOptions({display}){
   return h(React.Fragment,null,

@@ -322,8 +322,8 @@ async function main() {
         mimeType: "image/png",
         buffer: await p.locator("header").screenshot(),
       });
-    await p.waitForSelector(".pack-slots img:visible");
-    const frameSize=await p.locator(".pack-slots img:visible").first().evaluate(async image=>{
+    await p.waitForSelector(".pack-slots img[data-test-sprite=false]:visible");
+    const frameSize=await p.locator(".pack-slots img[data-test-sprite=false]:visible").first().evaluate(async image=>{
       await image.decode();
       return [image.naturalWidth,image.naturalHeight];
     });
@@ -331,11 +331,11 @@ async function main() {
     await p.locator('[aria-label="Importar Falando"]').setInputFiles({
       name:"talk.png",mimeType:"image/png",buffer:await p.locator("header").screenshot()
     });
-    await p.waitForSelector('.pack-slots img[alt="Falando"]:visible');
+    await p.waitForSelector('.pack-slots img[data-test-sprite=false][alt="Falando"]:visible');
     await p.locator('[aria-label="Importar Morto"]').setInputFiles({
       name:"portrait.png",mimeType:"image/png",buffer:await p.locator("header").screenshot()
     });
-    await p.waitForSelector('.pack-slots img[alt="Morto"]:visible');
+    await p.waitForSelector('.pack-slots img[data-test-sprite=false][alt="Morto"]:visible');
     await p.getByText("Salvar pacote").click();
     await p.waitForSelector("dialog", { state: "hidden" });
     await p.goto(base + "#campanha-school");
@@ -548,6 +548,10 @@ async function main() {
     await second.locator('.hud-name[data-judge=false]').waitFor();
     await p.locator(".court-voice[data-speaking=false]").waitFor();
     await focused(second,"target");
+    assert.equal(await second.locator('.face-slot img[data-test-sprite=true]').count(),9);
+    assert.equal(await second.locator('.face-slot img[data-test-sprite=false]').count(),2);
+    await second.locator('.face-slot button[title="Feliz"]').click();
+    await second.locator('.face-slot button[title="Feliz"][aria-pressed=true]').waitFor();
     await second.locator('.face-slot button[title="Falando"]').click();
     await second.locator('.face-slot button[title="Falando"][aria-pressed=true]').waitFor();
     await p.waitForTimeout(450);

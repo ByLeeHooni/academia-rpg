@@ -1,3 +1,4 @@
+import {labels as EXPRESSION_LABELS,playerSprite} from "./test-sprites.js";
 import {reaction,seatAccent} from "./trial-motion.js";
 import {spriteBounds,portraitCrop,standLayout} from "./trial-portrait.js?v=aligned1";
 import { CourtLights, marble, fabric, useMarbleReflection } from "./trial-lighting.js?v=royal1";
@@ -14,7 +15,7 @@ import { Bloom, EffectComposer } from "@react-three/postprocessing";
 import { configured, db, doc, collection, query, where, getDoc, getDocs, setDoc, updateDoc, deleteDoc, onSnapshot, arrayUnion } from "./firebase/firebase.js?v=session2";
 import { watchAuth, isGM } from "./firebase/auth.js?v=session2";
 
-import { TrialHUD } from "./trial-hud.js?v=untimed1";
+import { TrialHUD } from "./trial-hud.js?v=dummy1";
 import { useCourt } from "./trial-live.js?v=untimed1";
 import { useOpening, frameOpening, throneOffset, SEAT_RADIUS, OPENING_MS } from "./trial-opening.js?v=orbit1";
 const h = React.createElement;
@@ -25,20 +26,13 @@ const palette = ["#f04b68", "#32d4d7", "#edb83f", "#a77bfa", "#78d18b", "#ff8a43
 const initials = text => String(text || "?").trim().split(/\s+/).slice(0, 2).map(v => v[0] || "").join("").toUpperCase();
 const esc = text => String(text ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 const phaseName = phase => ({ preparacao: "Preparação", debate: "Debate", votacao: "Votação", encerrado: "Encerrado" }[phase] || phase || "Carregando");
-const EXPRESSIONS = ["idle", "talking", "thinking", "point", "happy", "angry", "confused", "sad", "shock", "despair", "hurt"];
-const EXPRESSION_LABELS = { idle: "Parado", confused: "Confuso", talking: "Falando", thinking: "Pensando", point: "Apontando", happy: "Feliz", angry: "Bravo", sad: "Triste", shock: "Surpreso", despair: "Desespero", hurt: "Ferido" };
+const EXPRESSIONS = Object.keys(EXPRESSION_LABELS).filter(k=>k!=="dead");
 const expressionFromFile = name => {
   const key = String(name || "").split(/[\\/]/).pop().replace(/\.[^.]+$/, "").toLowerCase().replace(/[ _-]/g, "");
   const aliases = { parado:"idle",confuso:"confused",confused:"confused",normal: "idle", idle: "idle", talking: "talking", falando: "talking", speaking: "talking", thinking: "thinking", think: "thinking", pensando: "thinking", point: "point", apontando: "point", happy: "happy", feliz: "happy", angry: "angry", bravo: "angry", sad: "sad", triste: "sad", shock: "shock", surprised: "shock", surpreso: "shock", despair: "despair", desespero: "despair", desesperado: "despair", hurt: "hurt", ferido: "hurt" };
   return aliases[key] || "";
 };
 const fileLooksLikeImage = file => !!file && (String(file.type || "").startsWith("image/") || /\.(png|jpe?g|webp|gif)$/i.test(file.name || ""));
-const avatarSprite = (person, color) => person.avatar || "data:image/svg+xml;charset=utf-8," + encodeURIComponent(
-  '<svg xmlns="http://www.w3.org/2000/svg" width="240" height="480" viewBox="0 0 240 480"><defs><linearGradient id="coat" x2="0" y2="1"><stop stop-color="#29232e"/><stop offset="1" stop-color="#09090e"/></linearGradient></defs>' +
-  '<path fill="url(#coat)" stroke="#9f8060" stroke-width="2" d="M94 102Q80 92 78 70L74 74 75 54 69 58Q74 39 85 32L79 33Q101 10 128 17L125 12Q163 20 164 48L170 53 165 53 164 73 160 67Q157 93 145 103L145 116 185 131Q198 137 201 159L213 294 191 296 169 194 176 304 165 463 130 463 120 315 109 463 74 463 63 304 71 194 48 296 26 294 39 159Q41 137 54 131L94 116Z"/>' +
-  '<path fill="#514651" d="M92 114L120 143 148 114 161 124 120 206 79 124Z"/><path fill="' + color + '" d="M112 143H128L123 151 128 183 120 199 112 183 117 151Z"/></svg>');
-
-
 const PLAYER_COUNT = 16;
 // Blender scene coordinates: carpet at y=0, rail posts at 11.25° + n × 22.5°.
 // Start on the far side and spread smaller parties across actual bays.
@@ -118,10 +112,7 @@ function SpriteCharacter({ reduced, person, index, count }) {
       seatNumber(index,count),clock.elapsedTime,!reduced);
     if(stand.current)stand.current.rotation.z=move?.lean||0;
   },-2);
-  const color = palette[index % palette.length];
-  const tint = person.trialProfile?.color || color;
-  const imageUrl = person.spritePack?.[person.trialProfile?.expression] || person.spritePack?.idle || person.sprite;
-  const texture = useTexture(imageUrl || avatarSprite(person, tint));
+  const texture=useTexture(playerSprite(person.spritePack,person.trialProfile?.expression));
   const position = playerPosition(index, count);
   const yaw = Math.atan2(-position[0], -position[2]);
   React.useLayoutEffect(() => {
@@ -154,7 +145,7 @@ function Memorial({person,index,count}) {
     return copy;
   },[scene]);
   const position=playerPosition(index,count);
-  const source=useTexture(person.spritePack?.dead || person.spritePack?.idle || person.sprite);
+  const source=useTexture(playerSprite(person.spritePack,"dead"));
   const portrait=useMemo(()=>{
     const {x,y,w,h}=portraitCrop(source.image);
     const map=source.clone();
@@ -782,7 +773,7 @@ function App() {
     finally { setSpriteBusy(false); }
   };
   const removeSprite = async expression => {
-    try { await deleteDoc(doc(db, "campaigns", campaignId, "tribunals", sessionId, "sprites", selectedCardId + "--" + expression)); setSpriteNote(EXPRESSION_LABELS[expression] + " removida. O personagem usará o retrato padrão."); }
+    try { await deleteDoc(doc(db, "campaigns", campaignId, "tribunals", sessionId, "sprites", selectedCardId + "--" + expression)); setSpriteNote(EXPRESSION_LABELS[expression] + " removida. O personagem usará o boneco de teste."); }
     catch (err) { setError(err.message || "Não foi possível remover o sprite."); }
   };
   useEffect(() => { if (panel === "activity") bottom.current?.scrollIntoView({ block: "end" }); }, [session?.messages?.length, panel]);
@@ -838,7 +829,7 @@ function App() {
     h("div", { className: "trial-layout" },
       h("section", { className: "trial-arena" },
         h(SceneErrorBoundary, null,
-          h(Arena, { expressive:session.phase==="debate", voting, judgeArt, judgeActive, display, opening, duel:duelView, people: (court.duel&&!duelView?[]:seats).map(p => { const ownerUid = p.ownerUid || p.id, trialProfile = presence[p.id]?.characterId === p.id ? presence[p.id] : {}; return { ...p, ownerUid, name: trialProfile.name || p.name || p.player || "Estudante", trialProfile: {...trialProfile,speaking:speaker.active===p.id}, spritePack: spritePack[p.id] || {}, sprite: avatarSprite(p, trialProfile.color || colorFor(ownerUid)) }; }), wireframe, autoRotate, resetSignal, focusIndex: court.duel?0:(voting||judgeActive)?focus:(opening||closeUp) && seats.length ? focus : -1 })),
+          h(Arena, { expressive:session.phase==="debate", voting, judgeArt, judgeActive, display, opening, duel:duelView, people: (court.duel&&!duelView?[]:seats).map(p => { const ownerUid = p.ownerUid || p.id, trialProfile = presence[p.id]?.characterId === p.id ? presence[p.id] : {}; return { ...p, ownerUid, name: trialProfile.name || p.name || p.player || "Estudante", trialProfile: {...trialProfile,speaking:speaker.active===p.id}, spritePack: spritePack[p.id] || {} }; }), wireframe, autoRotate, resetSignal, focusIndex: court.duel?0:(voting||judgeActive)?focus:(opening||closeUp) && seats.length ? focus : -1 })),
         h(TrialHUD, { candidate,setChoice,spectator, judgeActive, judgeArt, judgeFrames, judgeUpdate, packs, judgePose, display, publishVoice,interrupt:()=>requestTurn(true),
           line:{queued,toggle:queued?leaveLine:()=>requestTurn(),label:myTurn?"Encerrar fala":queued?"Sair da fila · "+(speech.waiting.indexOf(selectedCardId)+1)+"º":"Entrar na fila"},
           activeVoice:speaker.active,opening, saveArt: async file=>{
@@ -846,7 +837,7 @@ function App() {
             const preparationArt=file?await toOptimizedSprite(file,1920,1080):"";
             await updateDoc(doc(db,"campaigns",campaignId,"tribunals",sessionId),{preparationArt});
           }, duelView, court, uid:user.uid, counts, myVote:savedVote, castVote, busy, send, propose:()=>{send(null,"Solicito a abertura da votação.");setPanel("chat")}, message, setMessage,
-          portrait:p=>(p.memorial && spritePack[p.id]?.dead) || spritePack[p.id]?.[presence[p.id]?.expression] || spritePack[p.id]?.idle || avatarSprite(p,colorFor(p.ownerUid||p.id)), seats, focus, presence, session, phase: phaseName(session?.phase), backUrl, selectedCard, myExpression,
+          portrait:p=>playerSprite(spritePack[p.id],p.memorial?"dead":presence[p.id]?.expression), seats, focus, presence, session, phase: phaseName(session?.phase), backUrl, selectedCard, myExpression,
           expressions: EXPRESSIONS, labels: EXPRESSION_LABELS, changeExpression, panel, setPanel, isMaster, error,
           watchId, setWatchId, closeUp, setCloseUp, autoRotate, setAutoRotate, wireframe, setWireframe,
           reset: () => setResetSignal(n => n + 1), sprites: spritePack[selectedCardId], sessionId, campaignId }),
@@ -855,7 +846,7 @@ function App() {
         h("button", { className: "hud-close", onClick: () => setPanel(""), "aria-label": "Fechar" }, "×"),
         h("div", { className: "trial-room-head" }, h("span", { className: "trial-kicker" }, "SESSÃO AO VIVO"), h("h1", null, session?.title || "Tribunal"), h("p", null, campaign?.name || "")),
         h("section", { className: "trial-character-controls" },
-        h("div", { className: "trial-section-head" }, h("h2", null, "Sua ficha no Tribunal"), h("span", null, selectedCard && spritePack[selectedCardId]?.[myExpression] ? "EXPRESSÃO ATIVA" : "SPRITE PADRÃO")),
+        h("div", { className: "trial-section-head" }, h("h2", null, "Sua ficha no Tribunal"), h("span", null, selectedCard && spritePack[selectedCardId]?.[myExpression] ? "EXPRESSÃO ATIVA" : "BONECO TESTE")),
           h("div", { className: "trial-profile-fields" },
             h("label", { className: "trial-card-select" }, "Ficha ativa", h("select", { value: selectedCardId, onChange: chooseCard, disabled: !myCards.length }, myCards.length ? myCards.map(card => h("option", { key: card.id, value: card.id }, (card.ownerName || "Jogador") + " · " + (card.character?.name || "Ficha sem nome"))) : h("option", { value: "" }, "Nenhuma ficha nesta campanha"))),
             h("label", null, "Personagem", h("input", { value: displayProfile.name, readOnly: true, title: "Nome lido da ficha" })),
@@ -863,7 +854,7 @@ function App() {
             h("label", { className: "trial-player-field" }, "Jogador", h("input", { value: displayProfile.player, readOnly: true, title: "Nome da conta que criou a ficha" })),
             h("label", { className: "trial-color-field" }, "Cor", h("input", { type: "color", value: /^#[0-9a-f]{6}$/i.test(displayProfile.color) ? displayProfile.color : "#32d4d7", onChange: e => setProfileDraft(old => ({ ...old, color: e.target.value })) })),
           ),
-          h("div", { className: "trial-expression-grid", "aria-label": "Expressão do personagem" }, ...EXPRESSIONS.map(expression => h("button", { key: expression, type: "button", disabled: !selectedCard, className: "trial-expression" + (myExpression === expression ? " active" : "") + (spritePack[selectedCardId]?.[expression] ? " has-sprite" : ""), onClick: () => changeExpression(expression), title: spritePack[selectedCardId]?.[expression] ? "Sprite personalizado" : "Usar sprite padrão" }, h("span", null, EXPRESSION_LABELS[expression]), h("small", null, spritePack[selectedCardId]?.[expression] ? "●" : "○")))),
+          h("div", { className: "trial-expression-grid", "aria-label": "Expressão do personagem" }, ...EXPRESSIONS.map(expression => h("button", { key: expression, type: "button", disabled: !selectedCard, className: "trial-expression" + (myExpression === expression ? " active" : "") + (spritePack[selectedCardId]?.[expression] ? " has-sprite" : ""), onClick: () => changeExpression(expression), title: spritePack[selectedCardId]?.[expression] ? "Sprite personalizado" : "Usar boneco de teste" }, h("span", null, EXPRESSION_LABELS[expression]), h("small", null, spritePack[selectedCardId]?.[expression] ? "●" : "○")))),
           h("div", { className: "trial-sprite-actions" },
           !cast?.[selectedCardId] && h("label", { className: "trial-upload-button" }, spriteBusy ? "Otimizando sprites…" : "Enviar pasta de expressões", h("input", { type: "file", accept: "image/*", multiple: true, ref: input => { if (input) input.webkitdirectory = true; }, disabled: spriteBusy || !selectedCard, onChange: uploadSprites, "aria-label": "Selecionar pasta de expressões" })),
             h("button", { type: "button", className: "trial-save-profile", disabled: !selectedCard, onClick: () => persistPresence() }, "Salvar perfil"),

@@ -1,3 +1,4 @@
+import {playerSprite} from "./test-sprites.js";
 import { VoiceControls } from "./trial-voice.js?v=turn1";
 import {OpeningTitle} from "./trial-opening.js?v=orbit1";
 import React, { useEffect, useState } from "react";
@@ -29,10 +30,10 @@ function Expressions({ selectedCard, expressions, labels, myExpression, changeEx
     const next=stars.includes(k)?stars.filter(x=>x!==k):[...stars,k];
     star(next);localStorage.setItem(storageKey,JSON.stringify(next));
   };
-  const keys = expressions.filter(k => sprites?.[k] && (!favoritesOnly || !stars.length || stars.includes(k)));
+  const keys = expressions.filter(k => selectedCard && (!favoritesOnly || !stars.length || stars.includes(k)));
   return h("div", { className: "hud-faces" },
     ...keys.map(k => h("div",{className:"face-slot",key:k}, h("button", { title:labels[k], "aria-pressed":myExpression === k, onClick:() => changeExpression(k) },
-      h("img", { src:sprites[k], alt:labels[k] })),h("button",{className:"star",title:"Favoritar "+labels[k],"aria-pressed":stars.includes(k),onClick:()=>toggle(k)},stars.includes(k)?"★":"☆"))));
+      h("img", { src:playerSprite(sprites,k), alt:labels[k], "data-test-sprite":!sprites?.[k] })),h("button",{className:"star",title:"Favoritar "+labels[k],"aria-pressed":stars.includes(k),onClick:()=>toggle(k)},stars.includes(k)?"★":"☆"))));
 }
 
 function DisplayPanel({display,close}){

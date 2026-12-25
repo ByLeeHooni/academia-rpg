@@ -1,3 +1,4 @@
+import {testSprite} from "../test-sprites.js";
 import {db,collection,doc,getDocs,onSnapshot,setDoc,deleteDoc} from "./firebase.js?v=session2";
 import {runTransaction} from "../transport.js";
 import {dialog} from "./profile.js?v=session2";
@@ -78,7 +79,7 @@ async function openPack(id){
   const box=editor=dialog(`<form class="pack-form">
     <div class="row"><h2>${id?"Editar pacote":"Novo pacote"}</h2><button type="button" aria-label="Fechar" data-dismiss>×</button></div>
     <label>Nome do pacote<input required maxlength="60" placeholder="Nome do personagem" name="title" value="${esc(old?.name||"")}"></label>
-    <small>Use PNG vertical de ${SPRITE_WIDTH} × ${SPRITE_HEIGHT} px (1:2), com fundo transparente. Parado será usado quando faltar uma pose.</small>
+    <small>Use PNG vertical de ${SPRITE_WIDTH} × ${SPRITE_HEIGHT} px (1:2), com fundo transparente. Expressões sem imagem usam o boneco de teste.</small>
     <div class="pack-slots"></div><output role="status">Carregando…</output>
     <div class="row"><button type="button" data-dismiss>Cancelar</button><button class="btn" disabled>Salvar pacote</button></div>
   </form>`);
@@ -102,10 +103,11 @@ async function openPack(id){
     const img=cell.querySelector("img"),input=cell.querySelector("input"),remove=cell.querySelector("button");
     function paint(){
       const url=frames[key];
-      remove.hidden=img.hidden=!url;
-      cell.querySelector("b").hidden=!!url;
+      remove.hidden=!url;
+      cell.querySelector("b").hidden=true;
       cell.querySelector("em").textContent=url?"Trocar":"Importar";
-      if(url)img.src=url;else img.removeAttribute("src");
+      img.dataset.testSprite=String(!url);
+      img.src=url||testSprite(key);
     }
     paint();
     remove.onclick=()=>{delete frames[key];changes.add(key);paint()};

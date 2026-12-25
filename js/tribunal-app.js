@@ -1,3 +1,4 @@
+import {spriteBounds,portraitCrop} from "./trial-portrait.js";
 import { CourtLights, marble, fabric, useMarbleReflection } from "./trial-lighting.js?v=royal1";
 import {speakerFor} from "./trial-voice.js?v=turn1";
 import {serverTimestamp} from "./transport.js";
@@ -12,8 +13,8 @@ import { Bloom, EffectComposer } from "@react-three/postprocessing";
 import { configured, db, doc, collection, query, where, getDoc, getDocs, setDoc, updateDoc, deleteDoc, onSnapshot, arrayUnion } from "./firebase/firebase.js?v=session2";
 import { watchAuth, isGM } from "./firebase/auth.js?v=session2";
 
-import { TrialHUD } from "./trial-hud.js?v=memorial1";
-import { useCourt } from "./trial-live.js?v=orbit1";
+import { TrialHUD } from "./trial-hud.js?v=gallery1";
+import { useCourt } from "./trial-live.js?v=gallery1";
 import { useOpening, frameOpening, throneOffset, SEAT_RADIUS, OPENING_MS } from "./trial-opening.js?v=orbit1";
 const h = React.createElement;
 const params = new URLSearchParams(location.search);
@@ -74,27 +75,6 @@ function TrialGroundsModel({ wireframe, duel }) {
 }
 
 // Fit the visible figure to its podium, ignoring the transparent border of a PNG.
-function spriteBounds(image) {
-  const full = {width:1,height:1,x:0,y:0};
-  if (!image?.width || !image?.height) return full;
-  const canvas=document.createElement("canvas");
-  const scale=Math.min(1,256/Math.max(image.width,image.height));
-  const w=canvas.width=Math.max(1,Math.round(image.width*scale));
-  const h=canvas.height=Math.max(1,Math.round(image.height*scale));
-  try {
-    const ctx=canvas.getContext("2d");
-    ctx.drawImage(image,0,0,w,h);
-    const rgba=ctx.getImageData(0,0,w,h).data;
-    let l=w,t=h,r=0,b=0;
-    for(let y=0;y<h;y++) for(let x=0;x<w;x++){
-      if(rgba[4*(y*w+x)+3]<35) continue;
-      l=Math.min(l,x);r=Math.max(r,x+1);t=Math.min(t,y);b=Math.max(b,y+1);
-    }
-    if (b-t<.25*h || r-l<.08*w) return full;
-    return {width:(r-l)/w,height:(b-t)/h,x:.5-(l+r)/(2*w),y:(b+t)/(2*h)-.5};
-  } catch {return full}
-}
-
 // Project a soft contact patch onto the carpet and keep the parallax
 // silhouette close to the sprite. Fade that silhouette on overhead shots.
 function ParallaxShade({reduced,texture,dimensions,center,yaw}) {
@@ -157,7 +137,10 @@ function SpriteCharacter({ reduced, person, index, count }) {
       h("planeGeometry", { args: dimensions }),
       h("meshBasicMaterial", { map: texture, color: "#000", transparent: true, alphaTest: 0.08, side: THREE.BackSide, toneMapped: false })));
 }
-// A single flat illustration, fixed to the seat just like the player cutouts.
+function monochromePortrait(shader){
+  shader.fragmentShader=shader.fragmentShader.replace("#include <map_fragment>",
+    "#include <map_fragment>\n diffuseColor.rgb=vec3(dot(diffuseColor.rgb,vec3(.2126,.7152,.0722)));");
+}
 function Memorial({person,index,count}) {
   const {scene}=useLoader(GLTFLoader,"assets/memorial.glb");
   const model=useMemo(()=>{
@@ -166,21 +149,22 @@ function Memorial({person,index,count}) {
     return copy;
   },[scene]);
   const position=playerPosition(index,count);
-  const portrait=useTexture(person.spritePack?.dead || person.spritePack?.idle || person.sprite);
-  const bounds=useMemo(()=>spriteBounds(portrait.image),[portrait]);
-  React.useLayoutEffect(()=>{
-    portrait.colorSpace=THREE.SRGBColorSpace;
-    portrait.anisotropy=8;
-    portrait.needsUpdate=true;
-  },[portrait]);
-  const ratio=portrait.image.width/portrait.image.height;
-  const height=.355/Math.max(bounds.height,ratio*bounds.width);
-  const width=height*ratio;
+  const source=useTexture(person.spritePack?.dead || person.spritePack?.idle || person.sprite);
+  const portrait=useMemo(()=>{
+    const {x,y,w,h}=portraitCrop(source.image);
+    const map=source.clone();
+    map.colorSpace=THREE.SRGBColorSpace;
+    map.anisotropy=8;
+    map.repeat.set(w,h);
+    map.offset.set(x,1-y-h);
+    return map;
+  },[source]);
+  useEffect(()=>()=>portrait.dispose(),[portrait]);
   return h("group",{position,rotation:[0,Math.atan2(-position[0],-position[2]),0]},
     h("primitive",{object:model}),
-    h("mesh",{position:[bounds.x*width,.948+bounds.y*height,.025]},
-      h("planeGeometry",{args:[width,height]}),
-      h("meshBasicMaterial",{map:portrait,transparent:true,alphaTest:.08,toneMapped:false})));
+    h("mesh",{position:[0,.948,.025]},
+      h("planeGeometry",{args:[.355,.355]}),
+      h("meshBasicMaterial",{map:portrait,onBeforeCompile:monochromePortrait,transparent:true,alphaTest:.08,toneMapped:false})));
 }
 
 function ThroneSprite({src}) {
@@ -595,7 +579,10 @@ function App() {
   const colorFor = uid => palette[Math.abs(String(uid || "").split("").reduce((n, c) => n + c.charCodeAt(0), 0)) % palette.length];
   const isMaster = !!user && !!campaign && campaign.ownerUid === user.uid && gm;
   const selectedCard = myCards.find(card => card.id === selectedCardId);
-  const court=useCourt({user,campaign,seats:people.slice(0,PLAYER_COUNT),session,campaignId,sessionId,selectedCard,isMaster,setError,busy,setBusy});
+  const spectator=selectedCard
+    ? ["Morto","Executado"].includes(selectedCard.extra?.st) || !!people.find(p=>p.id===selectedCard.id)?.memorial
+    : !isMaster || myCards.length>0;
+  const court=useCourt({spectator,user,campaign,seats:people.slice(0,PLAYER_COUNT),session,campaignId,sessionId,selectedCard,isMaster,setError,busy,setBusy});
   const opening=useOpening(session,court.duel);
   useEffect(()=>{
     if(!opening)return;
@@ -626,7 +613,7 @@ function App() {
     color: profileDraft.color ?? myProfile.color ?? colorFor(user?.uid),
   };
   const persistPresence = async (changes = {}) => {
-    if (!user || !selectedCard) return;
+    if (spectator || !user || !selectedCard) return;
     const value = { uid: user.uid, characterId: selectedCard.id, name: String(selectedCharacter.name || "").slice(0, 80), ultimate: String(selectedCharacter.ultimate?.name || "").slice(0, 128), color: displayProfile.color, expression: myExpression, ...(myProfile.characterId ? {} : {speaking:false}), updatedAt: Date.now(), ...changes };
     setPresence(old => ({ ...old, [selectedCard.id]: { ...(old[selectedCard.id] || {}), ...value } }));
     try { await setDoc(doc(db, "campaigns", campaignId, "tribunals", sessionId, "presence", selectedCard.id), value, { merge: true }); }
@@ -636,6 +623,7 @@ function App() {
     const id = event.target.value, card = myCards.find(item => item.id === id);
     if (!card || !user) return;
     setSelectedCardId(id); setProfileDraft({});
+    if(["Morto","Executado"].includes(card.extra?.st))return;
     const existing = presence[id] || {}, character = card.character || {};
     const value = { uid: user.uid, characterId: id, name: String(character.name || ""), ultimate: String(character.ultimate?.name || ""), color: existing.color || colorFor(user.uid), expression: existing.expression || "idle", speaking: false, updatedAt: Date.now() };
     setPresence(old => ({ ...old, [id]: { ...existing, ...value } }));
@@ -643,21 +631,21 @@ function App() {
     catch (err) { setError(err.message || "Não foi possível selecionar esta ficha."); }
   };
   useEffect(() => {
-    if (!user || !selectedCard || !selectedCardId) return;
+    if (spectator || !user || !selectedCard || !selectedCardId) return;
     if (myProfile.characterId === selectedCardId && myProfile.name === displayProfile.name && myProfile.ultimate === displayProfile.ultimate) return;
     persistPresence();
-  }, [user?.uid, selectedCardId, selectedCard, myProfile.characterId, myProfile.name, myProfile.ultimate]);
+  }, [spectator, user?.uid, selectedCardId, selectedCard, myProfile.characterId, myProfile.name, myProfile.ultimate]);
   const changeExpression = async expression => {
     if (EXPRESSIONS.includes(expression)) await persistPresence({expression});
   };
   function writeVoice(fields){
-    if(!selectedCard || !user)return;
+    if(spectator || !selectedCard || !user)return;
     const id=selectedCard.id;
     const ref=doc(db,"campaigns",campaignId,"tribunals",sessionId,"presence",id);
     const patch={uid:user.uid,characterId:id,name:selectedCharacter.name||"",ultimate:selectedCharacter.ultimate?.name||"",updatedAt:Date.now(),...fields};
     voiceQueue.current=voiceQueue.current.then(()=>setDoc(ref,patch,{merge:true})).catch(()=>setError("Não foi possível sincronizar a fala."));
   }
-  const speech = session?.phase==="debate" ? speakerFor(people.slice(0,PLAYER_COUNT),presence,session,voiceNow) : {};
+  const speech = session?.phase==="debate" ? speakerFor(people.slice(0,PLAYER_COUNT).filter(p=>!p.memorial),presence,session,voiceNow) : {};
   const [packs,setPacks]=useState([]);
   const [judgeFrames,setJudgeFrames]=useState({});
   const judgePack=typeof session?.judgePack==="string" && !session.judgePack.includes("/")?session.judgePack:"";
@@ -743,7 +731,7 @@ function App() {
   useEffect(() => { if (panel === "activity") bottom.current?.scrollIntoView({ block: "end" }); }, [session?.messages?.length, panel]);
   const send = async (event,proposal) => {
     event?.preventDefault(); const body = proposal || message.trim();
-    if (!body || !session || session.phase !== "debate" || busy) return;
+    if (spectator || !body || !session || session.phase !== "debate" || busy) return;
     setBusy(true); setError("");
     try { const post = { uid: user.uid, text: body.slice(0, 500), createdAt: Date.now() }; if (selectedCard) post.characterId = selectedCard.id; await updateDoc(doc(db, "campaigns", campaignId, "tribunals", sessionId), { messages: arrayUnion(post) }); if(!proposal)setMessage(""); }
     catch (err) { setError(err.message || "Falha ao enviar argumento."); } finally { setBusy(false); }
@@ -756,9 +744,9 @@ function App() {
     catch (err) { setError(err.message || "Falha ao atualizar a fala em pauta."); } finally { setBusy(false); }
   };
   const castVote = async suspectId => {
-    if (!user || !session || session.phase !== "votacao" || busy) return;
+    if (spectator || !selectedCard || !user || !session || session.phase !== "votacao" || busy) return;
     setBusy(true); setError("");
-    try { const ballot = { uid: user.uid, suspectId, createdAt: Date.now() }; await setDoc(doc(db, "campaigns", campaignId, "tribunals", sessionId, "votes", user.uid), ballot); setMyVote(ballot); }
+    try { const ballot = { uid: user.uid, characterId:selectedCardId, suspectId, createdAt: Date.now() }; await setDoc(doc(db, "campaigns", campaignId, "tribunals", sessionId, "votes", user.uid), ballot); setMyVote(ballot); }
     catch (err) { setError(err.message || "Falha ao registrar voto."); } finally { setBusy(false); }
   };
   const voteStart=court.stage?.voteStart?.toMillis()||0;
@@ -777,19 +765,19 @@ function App() {
   const last = latest && Date.now()-latest.createdAt<15000 && latest.createdAt>=(court.stage?.start?.toMillis()||0) ? latest : null;
   const turn = session?.currentSpeakerId ?? session?.currentSpeakerUid;
   const hasSprite = p => !!(spritePack[p.id]?.idle || spritePack[p.id]?.[presence[p.id]?.expression]);
-  const preferred = session.phase==="debate" ? seats[0] : seats.find(p => p.id === selectedCardId && hasSprite(p)) || seats.find(hasSprite);
+  const preferred = session.phase==="debate" ? seats.find(p=>!p.memorial) : seats.find(p => p.id === selectedCardId && hasSprite(p)) || seats.find(hasSprite);
   const speaker=speech;
   const focus = [watchId, speaker.id, turn, last?.characterId, last?.uid, preferred?.id, selectedCardId]
     .filter(Boolean).map(id => {
-      const exact = seats.findIndex(p => p.id === id);
-      return exact >= 0 ? exact : seats.findIndex(p => p.ownerUid === id);
+      const exact = seats.findIndex(p => p.id === id && (!p.memorial || watchId===id));
+      return exact >= 0 ? exact : seats.findIndex(p => !p.memorial && p.ownerUid === id);
     }).find(i => i >= 0) ?? 0;
   return h("main", { className: "tribunal-app", "data-still":display.reduced },
     h("div", { className: "trial-layout" },
       h("section", { className: "trial-arena" },
         h(SceneErrorBoundary, null,
           h(Arena, { judgeArt, judgeActive, display, opening, duel:duelView, people: (court.duel&&!duelView?[]:seats).map(p => { const ownerUid = p.ownerUid || p.id, trialProfile = presence[p.id]?.characterId === p.id ? presence[p.id] : {}; return { ...p, ownerUid, name: trialProfile.name || p.name || p.player || "Estudante", trialProfile: {...trialProfile,speaking:speaker.active===p.id}, spritePack: spritePack[p.id] || {}, sprite: avatarSprite(p, trialProfile.color || colorFor(ownerUid)) }; }), wireframe, autoRotate, resetSignal, focusIndex: court.duel?0:judgeActive?focus:(opening||closeUp) && seats.length ? focus : -1 })),
-        h(TrialHUD, { judgeActive, judgeArt, judgeFrames, judgeUpdate, packs, judgePose, display, publishVoice,interrupt:()=>requestTurn(true),
+        h(TrialHUD, { spectator, judgeActive, judgeArt, judgeFrames, judgeUpdate, packs, judgePose, display, publishVoice,interrupt:()=>requestTurn(true),
           line:{queued,toggle:queued?leaveLine:()=>requestTurn(),label:myTurn?"Encerrar fala":queued?"Sair da fila · "+(speech.waiting.indexOf(selectedCardId)+1)+"º":"Entrar na fila"},
           activeVoice:speaker.active,opening, saveArt: async file=>{
             if(!isMaster)return;
@@ -824,7 +812,7 @@ function App() {
           !cast?.[selectedCardId] && spritePack[selectedCardId]?.[myExpression] && h("button", { className: "trial-remove-sprite", type: "button", onClick: () => removeSprite(myExpression) }, "Remover sprite “" + EXPRESSION_LABELS[myExpression] + "”"),
         ),
         isMaster && h("section", { className: "trial-host-controls" }, h("span", { className: "trial-kicker" }, "CONTROLE DO MESTRE"),
-          h("label", { className: "trial-turn-field" }, "FALA EM PAUTA", h("select", { value: session?.currentSpeakerId || session?.currentSpeakerUid || "", disabled: busy, onChange: e => setCurrentSpeaker(e.target.value) }, h("option", { value: "" }, "Sem turno fixo"), ...people.map(p => h("option", { key: p.id, value: p.id }, p.name || p.player || "Estudante")))),
+          h("label", { className: "trial-turn-field" }, "FALA EM PAUTA", h("select", { value: session?.currentSpeakerId || session?.currentSpeakerUid || "", disabled: busy, onChange: e => setCurrentSpeaker(e.target.value) }, h("option", { value: "" }, "Sem turno fixo"), ...people.filter(p=>!p.memorial).map(p => h("option", { key: p.id, value: p.id }, p.name || p.player || "Estudante")))),
           h("label",{className:"trial-turn-field"},"TEMPO DO DEBATE",h("select",{value:court.seconds,onChange:e=>court.setSeconds(Number(e.target.value))},...[60,180,300,600,900,1800].map(t=>h("option",{key:t,value:t},t/60+" min")))),
           h("div", { className: "trial-phase-actions" },
             h("button",{disabled:busy,onClick:()=>setPhase("preparacao")},"Preparação"),
@@ -841,8 +829,8 @@ function App() {
               h("p", null, item.text),
               h("time", null, new Date(item.createdAt || Date.now()).toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" })));
           }), h("div", { ref: bottom })),
-          session?.phase === "debate" && h("form", { className: "trial-compose", onSubmit: send }, h("textarea", { maxLength: 500, value: message, onChange: e => setMessage(e.target.value), placeholder: "Escreva seu argumento…", "aria-label": "Argumento do debate" }), h("button", { disabled: busy || !message.trim() }, busy ? "Enviando…" : "Enviar")),
-          session?.phase === "votacao" && h("div", { className: "trial-ballot" }, h("h3", null, "Quem você considera culpado?"), ...people.map(p => {
+          !spectator && session?.phase === "debate" && h("form", { className: "trial-compose", onSubmit: send }, h("textarea", { maxLength: 500, value: message, onChange: e => setMessage(e.target.value), placeholder: "Escreva seu argumento…", "aria-label": "Argumento do debate" }), h("button", { disabled: busy || !message.trim() }, busy ? "Enviando…" : "Enviar")),
+          !spectator && session?.phase === "votacao" && h("div", { className: "trial-ballot" }, h("h3", null, "Quem você considera culpado?"), ...people.map(p => {
             const id = p.id, voted = myVote?.suspectId === id;
             return h("button", { key: id, className: "trial-candidate" + (voted ? " voted" : ""), disabled: busy, onClick: () => castVote(id) }, h("span", null, h("b", null, p.name || p.player), h("small", null, p.player || "Estudante")), h("strong", null, voted ? "SEU VOTO" : "VOTAR"));
           })),

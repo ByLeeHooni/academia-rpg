@@ -4,8 +4,8 @@ import React, { useEffect, useState } from "react";
 
 const h = React.createElement;
 
-import {Stage,Wheel,Clock,Archive,VoteScreen,Chat} from "./trial-scenes.js?v=wait2";
-import {MasterMenu,SettingsButton,sections} from "./trial-preparation.js?v=memorial1";
+import {Stage,Wheel,Clock,Archive,VoteScreen,Chat} from "./trial-scenes.js?v=gallery1";
+import {MasterMenu,SettingsButton,sections} from "./trial-preparation.js?v=gallery1";
 function JudgePanel({packs,judgeArt,judgePose,judgeFrames,judgeUpdate,session,labels,close}){
   return h("aside",{className:"hud-sheet judge-panel"},
     h("button",{className:"hud-close",onClick:close,"aria-label":"Fechar"},"×"),
@@ -72,7 +72,7 @@ export function TrialHUD(props) {
   const graphics=h("button",{className:"display-button"+(session?.phase==="preparacao"?" display-lobby":""),title:"Imagem e movimento","aria-label":"Imagem e movimento",onClick:()=>setPanel("display")},
     h("svg",{viewBox:"0 0 24 24",width:18,height:18,fill:"none",stroke:"currentColor",strokeWidth:2,"aria-hidden":true},
       h("rect",{x:2,y:3,width:20,height:14,rx:2}),h("path",{d:"M12 17v4M7 21h10"})));
-  const faces=h(Expressions,{...props,key:selectedCard?.id||"none"});
+  const faces=!props.spectator && h(Expressions,{...props,key:selectedCard?.id||"none"});
   useEffect(()=>{
     const key=e=>{
       if(props.opening || panel || e.target.matches("input,textarea,select,button") || e.ctrlKey || e.altKey || e.metaKey)return;
@@ -84,7 +84,7 @@ export function TrialHUD(props) {
   },[panel,session?.phase,props.court.duel,props.opening]);
   if(props.opening && !props.display?.reduced)return h(OpeningTitle,{opening:props.opening,key:props.opening.start});
   return h(React.Fragment, null,
-    session?.phase==="debate" && !props.court.duel && (selectedCard||isMaster) && h(VoiceControls,{key:selectedCard?.id||"judge",line:selectedCard?props.line:null,publish:props.publishVoice,locked:!!panel}),
+    session?.phase==="debate" && !props.court.duel && !props.spectator && (selectedCard||isMaster) && h(VoiceControls,{key:selectedCard?.id||"judge",line:selectedCard?props.line:null,publish:props.publishVoice,locked:!!panel}),
     !props.court.duel && session?.phase!=="preparacao" && panel!=="vote" && !archive && h(React.Fragment,null,
     h("div", { className:"hud-name","data-focus":person?.id,"data-judge":!!props.judgeActive,"data-pose":props.judgePose },
       h("a", { href:backUrl }, "‹ Campanha  /  " + phase),
@@ -97,7 +97,9 @@ export function TrialHUD(props) {
         h("meter", { min:0, max:stat.max, value:stat.value, "aria-label":stat.name || "Concentração" })),
       clock, h("div",{className:"court-tools"},graphics,document.fullscreenEnabled && h("button",{title:fullscreen?"Sair de tela cheia":"Tela cheia",onClick:toggleScreen,"aria-label":"Tela cheia","aria-pressed":fullscreen},fullscreen?"↙":"⛶"))),
     h("div",{className:"court-tabs"},...Object.entries(sections).map(([id,label])=>h("button",{key:id,onClick:()=>setPanel(id)},label))),
-    session && h(Wheel,{...props,person,key:session.phase}),
+    props.spectator ? h("button",{className:"watch-trial",onClick:()=>setPanel(session.phase==="debate"?"chat":"vote")},
+      "Espectador · "+(session.phase==="debate"?"Ver conversa":session.phase==="encerrado"?"Resultado":"Ver votação")) :
+      session && h(Wheel,{...props,person,key:session.phase}),
     faces),
     session && h(Stage,{...props,clock,faces}),
     session?.phase==="preparacao" && !panel && graphics,

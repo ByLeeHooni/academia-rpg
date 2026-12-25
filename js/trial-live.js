@@ -13,13 +13,13 @@ function participants(cards, campaign) {
   const members = new Set([campaign?.ownerUid, ...(campaign?.members || [])]);
   const unique = new Map();
   for(const card of cards){
-    if(!card.ownerUid || !members.has(card.ownerUid) || unique.has(card.ownerUid))continue;
+    if(card.memorial || !card.ownerUid || !members.has(card.ownerUid) || unique.has(card.ownerUid))continue;
     unique.set(card.ownerUid,card);
   }
   return [...unique.values()];
 }
 
-export function useCourt({user,seats,campaign,session,campaignId,sessionId,selectedCard,isMaster,setError,busy,setBusy}){
+export function useCourt({spectator,user,seats,campaign,session,campaignId,sessionId,selectedCard,isMaster,setError,busy,setBusy}){
   const [stage,setStage]=useState(null), [players,setPlayers]=useState({});
   const [seconds,setSeconds]=useState(900);
   const room=db && doc(db,"campaigns",campaignId||"-","tribunals",sessionId||"-");
@@ -44,7 +44,7 @@ export function useCourt({user,seats,campaign,session,campaignId,sessionId,selec
   }));
   const readyCount=roster.filter(p=>p.ready).length;
   const allReady=roster.length>0 && readyCount===roster.length;
-  const inRoster=roster.some(p=>p.ownerUid===uid);
+  const inRoster=!spectator && roster.some(p=>p.ownerUid===uid);
   const canStart=session?.phase==="preparacao" && allReady;
   function phase(next){
     if(!isMaster || (next==="debate" && !canStart))return;
@@ -68,6 +68,7 @@ export function useCourt({user,seats,campaign,session,campaignId,sessionId,selec
   }
   const duel=session?.phase==="debate" && stage?.kind==="duel";
   function react(kind,target){
+    if(spectator || seats.find(p=>p.id===target)?.memorial)return;
     const actor=selectedCard?.id;
     if(!actor)return setError("Escolha sua ficha antes de agir.");
     if(!target || actor===target)return setError("Selecione outro personagem nos pontos abaixo do nome.");
@@ -83,8 +84,9 @@ export function useCourt({user,seats,campaign,session,campaignId,sessionId,selec
     }));
   }
   function participate(choice){
+    if(!inRoster || !selectedCard)return;
     const key=duel?stage.at:stage?.round||"initial";
-    return perform(()=>setDoc(doc(room,"participation",uid),{choice,key}));
+    return perform(()=>setDoc(doc(room,"participation",uid),{choice,key,characterId:selectedCard.id}));
   }
   function finish(){
     if(!isMaster || !duel)return;
@@ -97,5 +99,5 @@ export function useCourt({user,seats,campaign,session,campaignId,sessionId,selec
   }
   const key=duel?stage.at.toMillis():stage?.round||"initial";
   const entries=Object.values(players).filter(p=>(p.key?.toMillis?.()??p.key)===key);
-  return {roster,readyCount,canStart,inRoster,stage,seconds,setSeconds,phase,duel,react,participate,finish,choice:(players[uid]?.key?.toMillis?.()??players[uid]?.key)===key?players[uid].choice:"",count:c=>entries.filter(p=>p.choice===c).length};
+  return {spectator,roster,readyCount,canStart,inRoster,stage,seconds,setSeconds,phase,duel,react,participate,finish,choice:(players[uid]?.key?.toMillis?.()??players[uid]?.key)===key?players[uid].choice:"",count:c=>entries.filter(p=>p.choice===c).length};
 }

@@ -128,6 +128,7 @@ export function Preparation({
     h(
       "footer",
       null,
+      court.spectator && h("span",{className:"ready-key"},"Modo espectador"),
       court.inRoster && h(
         "span",
         { className: "ready-key" },

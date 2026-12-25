@@ -46,6 +46,21 @@ impl Access<'_> {
             self.card(s)["ownerUid"] == self.uid && self.card(s)["character"]["camp"] == camp
         })
     }
+    // A ballot is per account, but its author must have a living character.
+    // Older clients omitted characterId on readiness and vote documents.
+    fn can_play(&self, actor: &V, camp: &str) -> bool {
+        let eligible = |card: &V| {
+            card["ownerUid"] == self.uid
+                && card["character"]["camp"] == camp
+                && !matches!(card["extra"]["st"].as_str(), Some("Morto" | "Executado"))
+        };
+        if actor.is_null() {
+            return self.docs.iter().any(|(path, card)| {
+                path.starts_with("cards/") && path.matches('/').count() == 1 && eligible(card)
+            });
+        }
+        actor.as_str().is_some_and(|id| !id.contains('/') && eligible(self.card(id)))
+    }
     pub fn read(&self, path: &str, data: &V, list: bool) -> bool {
         let u = self.uid;
         match path.split('/').collect::<Vec<_>>().as_slice() {
@@ -270,7 +285,7 @@ impl Access<'_> {
                     && msg["text"]
                         .as_str()
                         .is_some_and(|s| !s.is_empty() && s.chars().count() <= 500)
-                    && (msg["characterId"].is_null() || self.mine(&msg["characterId"], c))
+                    && self.can_play(&msg["characterId"], c)
             }
             ["campaigns", c, "tribunals", room, kind, key] if self.trial(c) => {
                 let base = format!("campaigns/{c}/tribunals/{room}");
@@ -290,7 +305,7 @@ impl Access<'_> {
                         };
                         let ch = &self.card(card)["character"];
                         d["uid"] == id
-                            && self.mine(&d["characterId"], c)
+                            && self.can_play(&d["characterId"], c)
                             && match *kind {
                                 "presence" => {
                                     card == *key
@@ -308,6 +323,7 @@ impl Access<'_> {
                     "votes" => {
                         *key == id
                             && d["uid"] == id
+                            && self.can_play(&d["characterId"], c)
                             && r["phase"] == "votacao"
                             && d["suspectId"]
                                 .as_str()
@@ -315,6 +331,7 @@ impl Access<'_> {
                     }
                     "participation" => {
                         *key == id
+                            && self.can_play(&d["characterId"], c)
                             && ((r["phase"] == "preparacao"
                                 && matches!(d["choice"].as_str(), Some("ready" | "wait"))
                                 && d["key"]
@@ -349,7 +366,8 @@ impl Access<'_> {
                             && live["kind"] != "duel"
                             && changed_only(live, d, &["actor", "target", "kind", "at"])
                             && d["at"] == json!({"$ms":now})
-                            && self.mine(&d["actor"], c)
+                            && self.can_play(&d["actor"], c)
+                            && !matches!(self.card(target)["extra"]["st"].as_str(), Some("Morto" | "Executado"))
                             && actor != target
                             && self.card(target)["character"]["camp"] == *c
                             && value >= cost

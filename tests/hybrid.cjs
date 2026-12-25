@@ -206,6 +206,15 @@ async function main() {
       data: { kind, actor: "hero", target: "target", at: { $now: true } },
     },
   ];
+  for(const st of ["Morto","Executado"]){
+    await mutate(master,[update("cards/hero",{"extra.st":st})]);
+    await mutate(player,reaction("agree",27),403);
+    await mutate(player,[set(room+"/presence/hero",{
+      uid:player.uid,characterId:"hero",name:"Alice",ultimate:"Arte",speaking:true,queueAt:{$now:true}
+    })],403);
+    await mutate(player,[update(room,{messages:[{uid:player.uid,text:"Oi"}]})],403);
+  }
+  await mutate(master,[update("cards/hero",{"extra.st":"Vivo"})]);
   await mutate(player, reaction("agree", 29), 403);
   await mutate(player, reaction("agree", 27));
   await mutate(player, reaction("duel", 21));
@@ -215,6 +224,10 @@ async function main() {
   await mutate(player, [
     set(vote, { uid: player.uid, suspectId: "hero", createdAt: 123 }),
   ]);
+  await mutate(master,[update("cards/hero",{"extra.st":"Executado"})]);
+  await mutate(player,[set(vote,{uid:player.uid,suspectId:"target",createdAt:124})],403);
+  await mutate(master,[set(room+"/votes/"+master.uid,{uid:master.uid,characterId:"target",suspectId:"hero",createdAt:125})]);
+  await mutate(master,[update("cards/hero",{"extra.st":"Vivo"})]);
   await api(visitor, "read", { path: vote, list: false }, 403);
   await mutate(master, [
     update(room, { phase: "preparacao" }),
@@ -391,6 +404,17 @@ async function main() {
     assert.equal(await second.locator(".waiting-list").count(),0);
     assert.equal(await second.locator(".start-trial").count(),0);
     assert.equal(await p.locator(".waiting-list li").count(),2);
+    if(edge){
+      await mutate(master,[update("cards/hero",{"extra.st":"Morto"})]);
+      await second.getByText("Modo espectador").waitFor();
+      await p.waitForFunction(()=>document.querySelectorAll(".waiting-list li").length===1);
+      assert.equal(await readyButton(second).count(),0);
+      await readyButton(p).click();
+      await p.locator(".start-trial:enabled").waitFor();
+      await readyButton(p).click();
+      await mutate(master,[update("cards/hero",{"extra.st":"Vivo"})]);
+      await readyButton(second).waitFor();
+    }
     assert.ok(await start.isDisabled());
     await readyButton(second).click();
     await p.locator('.waiting-list li[data-ready=true]').first().waitFor();
@@ -455,6 +479,29 @@ async function main() {
           await tab.locator('.hud-seats button:first-child[data-memorial="'+dead+'"]').waitFor();
       }
       await second.waitForFunction(()=>performance.getEntriesByType("resource").some(r=>r.name.includes("memorial.glb") && r.decodedBodySize>0));
+    }
+    if(edge){
+      await mutate(master,[update("cards/hero",{"extra.st":"Executado"})]);
+      await second.locator(".watch-trial").waitFor();
+      assert.equal(await second.locator(".speech-line,.hold-voice,.hud-actions").count(),0);
+      await second.locator(".watch-trial").click();
+      await second.locator(".court-chat").waitFor();
+      assert.equal(await second.locator(".court-chat form").count(),0);
+      await p.locator(".trial-gear").click();
+      await p.getByText("Controlar Tribunal").click();
+      await p.getByText("Abrir votação",{exact:true}).click();
+      await second.locator(".verdict footer strong").waitFor();
+      assert.equal(await second.locator(".verdict footer button").count(),0);
+      await p.locator(".verdict nav button").first().click();
+      await p.locator('.verdict article [data-dead=true]').waitFor();
+      await p.keyboard.press("ArrowRight");
+      await p.locator('.verdict article [data-dead=false]').waitFor();
+      await p.keyboard.press("ArrowLeft");
+      await p.locator(".verdict footer button").click();
+      await p.getByText("Voto registrado",{exact:false}).first().waitFor();
+      await mutate(master,[update("cards/hero",{"extra.st":"Vivo"}),update(room,{phase:"debate"})]);
+      await second.locator(".speech-line").waitFor();
+      console.log("Read-only spectator, readiness and voting for deceased characters OK");
     }
     await p.locator(".trial-gear").click();
     await p.getByRole("button",{name:"Monokuma",exact:true}).click();

@@ -1,4 +1,5 @@
-import {Preparation,sections} from "./trial-preparation.js?v=wait2";
+import {framePhoto} from "./trial-portrait.js";
+import {Preparation,sections} from "./trial-preparation.js?v=gallery1";
 import React, { useEffect, useState, useRef } from "react";
 const h = React.createElement;
 export function Archive({kind,clues,close,person,portrait,session,setPanel,message,setMessage}) {
@@ -36,27 +37,68 @@ export function Archive({kind,clues,close,person,portrait,session,setPanel,messa
     h("footer",null,"↑ ↓  Selecionar      Esc  Voltar"));
 }
 
-export function VoteScreen({seats,portrait,counts,myVote,castVote,busy,session,close,clock,error}){
-  const result=session.phase==="encerrado";
-  const ranking=seats.filter(p=>counts[p.id]).sort((a,b)=>counts[b.id]-counts[a.id]);
-  const winners=ranking.filter(p=>counts[p.id]===counts[ranking[0]?.id]);
-  const [choice,setChoice]=useState(null);
-  useEffect(()=>setChoice(null),[session.phase]);
-  const person=seats.find(p=>p.id===choice) || (result?ranking[0]:seats.find(p=>p.id===myVote?.suspectId)) || seats[0];
-  const tile=p=>h("button",{key:p.id,title:p.name,onClick:()=>setChoice(p.id),"aria-pressed":p.id===person?.id},
-    h("img",{src:portrait(p),alt:p.name}),h("span",null,result?(counts[p.id]||0):p.id===myVote?.suspectId?"✓":""));
-  return h("section",{className:"court-screen ballot-screen"},
-    h("header",null,h("button",{onClick:close,"aria-label":"Fechar votação"},"×"),result?"Resultado":"Votação",clock),
-    h("div",{className:"ballot-body"},
-      h("div",null,result && h("h3",null,"Mais votados"),result && h("nav",null,...ranking.slice(0,3).map(tile)),
-        h("h3",null,result?"Todos os votos":"Escolha um suspeito"),h("nav",null,...seats.map(tile))),
-      person && h("article",null,result && h("strong",null,winners.length>1?"Empate":!ranking.length?"Sem votos":person===ranking[0]?"Mais votado":"Resultado"),
-        h("img",{src:portrait(person),alt:person.name}),h("b",null,person.name),
-        result?h("p",null,(counts[person.id]||0)+" voto(s)"):h("button",{disabled:busy||myVote?.suspectId===person.id,onClick:()=>castVote(person.id)},myVote?.suspectId===person.id?"Voto registrado":"Votar"),
-        error && h("p",null,error))));
+function Candidate({p,portrait}){
+  return h("div",{className:"verdict-photo","data-dead":!!p.memorial},
+    h("img",{src:portrait(p),alt:"",onLoad:framePhoto}),
+    p.memorial && h("i",{"aria-hidden":true}));
 }
 
-export function Chat({seats,session,send,message,setMessage,busy,close}){
+export function VoteScreen({seats,portrait,counts,myVote,castVote,busy,session,close,clock,error,spectator,selectedCard}){
+  const result=session.phase==="encerrado";
+  const top=Math.max(0,...seats.map(p=>counts[p.id]||0));
+  const winners=seats.filter(p=>counts[p.id]===top);
+  const [choice,setChoice]=useState(null);
+  const touch=useRef(null);
+  useEffect(()=>setChoice(null),[session.phase]);
+  const person=seats.find(p=>p.id===choice) || (result?winners[0]:seats.find(p=>p.id===myVote?.suspectId)) || seats[0];
+  const index=seats.indexOf(person);
+  const at=delta=>seats[(index+delta+seats.length)%seats.length];
+  const step=delta=>{if(seats.length>1)setChoice(at(delta).id)};
+  useEffect(()=>{
+    const key=e=>{
+      if(e.altKey||e.metaKey||e.ctrlKey)return;
+      if(e.key==="ArrowLeft"||e.key==="ArrowRight"){
+        e.preventDefault();step(e.key==="ArrowLeft"?-1:1);
+      }
+    };
+    window.addEventListener("keydown",key);
+    return ()=>window.removeEventListener("keydown",key);
+  },[index,seats]);
+  const viewing=spectator||!selectedCard;
+  const voted=person && myVote?.suspectId===person.id;
+  const title=result?"Veredito":viewing?"Acompanhando votação":"Escolha um suspeito";
+  const summary=!top?"Sem votos":winners.includes(person)?winners.length>1?"Empate":"Mais votado":"Resultado";
+  return h("section",{className:"verdict","aria-label":title},
+    h("header",null,h("button",{onClick:close,"aria-label":"Fechar votação"},"×"),
+      h("h2",null,title),h("div",null,clock)),
+    !person?h("p",null,"Nenhuma ficha na roda."):h(React.Fragment,null,
+      h("div",{className:"verdict-track",
+        onTouchStart:e=>{touch.current=e.touches[0].clientX},
+        onTouchEnd:e=>{
+          const dx=e.changedTouches[0].clientX-touch.current;
+          if(touch.current!==null && Math.abs(dx)>48)step(dx<0?1:-1);
+          touch.current=null;
+        }},
+        seats.length>1 && [-1,1].map(d=>h("button",{key:d,className:"verdict-side",onClick:()=>step(d),
+          "aria-label":d<0?"Suspeito anterior":"Próximo suspeito"},
+          h(Candidate,{p:at(d),portrait}),h("span",null,d<0?"‹":"›"))),
+        h("article",{key:person.id},
+          h(Candidate,{p:person,portrait}),
+          h("div",{className:"verdict-target","aria-hidden":true},h("i"),h("i"),h("i"),h("i")),
+          h("div",{className:"verdict-name","aria-live":"polite"},
+            h("small",null,String(index+1).padStart(2,"0")+" / "+String(seats.length).padStart(2,"0")+(person.memorial?"  •  Falecido":"")),
+            h("strong",null,person.name||person.player)))),
+      h("nav",{"aria-label":"Suspeitos"},...seats.map(p=>
+        h("button",{key:p.id,title:p.name,"aria-label":p.name,"aria-pressed":person===p,onClick:()=>setChoice(p.id)},
+          h(Candidate,{p,portrait}),result?h("b",null,counts[p.id]||0):myVote?.suspectId===p.id && h("b",null,"✓")))),
+      h("footer",null,
+        error && h("small",{role:"alert"},error),
+        result?h("strong",null,summary+"  ·  "+(counts[person.id]||0)+(counts[person.id]===1?" voto":" votos")):
+        viewing?h("strong",null,"Modo espectador"):
+        h("button",{disabled:busy||voted,onClick:()=>castVote(person.id)},voted?"✓ Voto registrado":myVote?"Alterar voto":"Confirmar voto"))));
+}
+
+export function Chat({spectator,seats,session,send,message,setMessage,busy,close}){
   const end=useRef(null);
   useEffect(()=>{ end.current?.scrollIntoView({block:"nearest"}); },[session.messages.length]);
   return h("div",{className:"court-chat"},
@@ -64,7 +106,7 @@ export function Chat({seats,session,send,message,setMessage,busy,close}){
     h("div",null,...session.messages.slice(-60).map((m,i)=>h("p",{key:i},
       h("b",null,(seats.find(p=>m.characterId?p.id===m.characterId:p.ownerUid===m.uid)?.name||"Participante")+" › "),m.text)),
       h("span",{ref:end})),
-    h("form",{onSubmit:send},h("input",{autoFocus:true,value:message,onChange:e=>setMessage(e.target.value),maxLength:500,placeholder:"Escreva um argumento…"}),h("button",{disabled:busy||!message.trim()},"Enviar")));
+    !spectator && h("form",{onSubmit:send},h("input",{autoFocus:true,value:message,onChange:e=>setMessage(e.target.value),maxLength:500,placeholder:"Escreva um argumento…"}),h("button",{disabled:busy||!message.trim()},"Enviar")));
 }
 
 export function Clock({court,session}){
@@ -104,7 +146,7 @@ export function Stage({panel,duelView,court,session,seats,portrait,isMaster,uid,
         done&&h("b",null,left===right?"Empate":(left>right?actor:target)?.name),
         isMaster&&h("button",{disabled:busy,onClick:court.finish},"Finalizar")),
       controls,
-      playing?h("footer",null,React.cloneElement(faces,{favoritesOnly:!all}),h("button",{onClick:()=>showAll(!all)},all?"Favoritas":"Todas as expressões")):
+      court.spectator?null:playing?h("footer",null,React.cloneElement(faces,{favoritesOnly:!all}),h("button",{onClick:()=>showAll(!all)},all?"Favoritas":"Todas as expressões")):
         h("footer",null,...["left","right"].map((side,i)=>h("button",{key:side,disabled:done||busy,"aria-pressed":choice===side,onClick:()=>participate(side)},choice===side?"Apoiado ✓":"Apoiar "+([actor,target][i]?.name||"")))),
       recent && h("div",{className:"impact",key:at},"Objeção!"));
   }

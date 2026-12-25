@@ -165,7 +165,7 @@ export class Reverie extends DurableObject {
         return fail(400);
       load(
         this.sql.exec(`SELECT path, CASE parent
-    WHEN 'cards' THEN json_remove(data,'$.character.avatar','$.inventory','$.extra','$.skills')
+    WHEN 'cards' THEN json_set(json_remove(data,'$.character.avatar','$.inventory','$.extra','$.skills'), '$.extra.st', json_extract(data,'$.extra.st'))
     WHEN 'campaigns' THEN json_remove(data,'$.cover')
     WHEN 'spritePacks' THEN '{}'
     ELSE json_remove(data,'$.messages') END data FROM docs

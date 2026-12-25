@@ -141,10 +141,10 @@ export function Stage({panel,duelView,court,session,seats,portrait,isMaster,uid,
     actor&&h("small",null,actor.name+"  ›  "+(target?.name||"")));
 }
 
-export function Wheel({interrupt,court,setPanel,person,busy,seats,uid,activeVoice,voiceTurn}){
+export function Wheel({interrupt,court,setPanel,person,busy,seats,uid,activeVoice,voiceTurn,selectedCard}){
   const [index,pick]=useState(0);
   const speaker=seats.find(p=>p.id===activeVoice && !p.memorial);
-  const confirmed=voiceTurn && court.confirmations?.confirmed?.[uid]===voiceTurn;
+  const depleted=!(selectedCard?.character?.stamina?.value>=1);
   const items=[["Debate",()=>setPanel("chat")],["Afirmar",()=>court.affirm(speaker,voiceTurn),1],
     ["Desafiar",()=>court.react("duel",person?.id),6],["Interromper",interrupt]];
   const shift=d=>pick(n=>n+d);
@@ -163,8 +163,8 @@ export function Wheel({interrupt,court,setPanel,person,busy,seats,uid,activeVoic
     ...[-1,0,1].map(d=>{
       const [name,act,cost]=items[(index%items.length+d+items.length)%items.length];
       const affirm=name==="Afirmar";
-      const hint=!speaker?"Aguarde uma fala":speaker.ownerUid===uid?"Sua fala":confirmed?"Já confirmado":"−1 · "+speaker.name;
-      return h("button",{key:d,className:d?"":"hud-primary","data-affirm":affirm,disabled:!d&&(busy || (affirm && (!speaker || speaker.ownerUid===uid || confirmed))),onClick:d?()=>shift(d):act,
+      const hint=!speaker?"Aguarde uma fala":speaker.ownerUid===uid?"Sua fala":depleted?"Sem Concentração":"−1 · "+speaker.name;
+      return h("button",{key:d,className:d?"":"hud-primary","data-affirm":affirm,disabled:!d&&(busy || (affirm && (!speaker || speaker.ownerUid===uid || depleted))),onClick:d?()=>shift(d):act,
         title:d?"Selecionar "+name:affirm?hint:cost?"Gastar "+cost+" de Concentração em "+(person?.name||""):""},
         d?name:h("span",{key:index},name,cost&&h("small",null,affirm?hint:"−"+cost+" Concentração")));
     }));

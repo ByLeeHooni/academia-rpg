@@ -195,6 +195,7 @@ export function MasterMenu({ session, court, saveArt, close, setPanel }) {
         ["judge", "Monokuma"],
         ["profile", "Ficha e expressões"],
         ["camera", "Câmera"],
+        ["voice", "Voz e efeitos"],
       ].map(([key, label]) =>
         h("button", { key, "aria-label":label,"data-tool":key, onClick: () => setPanel(key) }, label),
       ),

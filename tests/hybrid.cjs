@@ -260,7 +260,7 @@ async function main() {
   browser = await chromium.launch({
     channel: env.BROWSER_CHANNEL || "msedge",
     headless: true,
-    args: ["--enable-unsafe-swiftshader"],
+    args: ["--enable-unsafe-swiftshader","--mute-audio"],
   });
   const errors = [];
   async function page(user) {
@@ -588,7 +588,7 @@ async function main() {
     await p.locator(".hud-actions button").last().click();
     await p.locator(".hud-primary").filter({hasText:"Afirmar"}).click();
     await second.locator(".affirm-feed article").filter({hasText:"+1 Concentração"}).waitFor();
-    await p.locator(".hud-primary:disabled").waitFor();
+    await p.locator(".hud-primary:enabled").waitFor();
     await p.locator(".hud-status meter[value='29']").waitFor();
     await second.locator(".hud-status meter[value='22']").waitFor();
     console.log("Shared confirmation and atomic concentration transfer OK");
@@ -639,12 +639,61 @@ async function main() {
         return dest.stream;
       };
     });
+    if(edge){
+      for(const tab of [p,second]){
+        await tab.evaluate(()=>{
+          window.rtc=[];
+          window.RTCPeerConnection=class extends RTCPeerConnection{
+            constructor(options){super({...options,iceServers:[]});window.rtc.push(this)}
+          };
+        });
+        await tab.locator(".voice-settings").click();
+        assert.equal(await tab.locator(".voice-fx").count(),tab===p?1:0);
+        if(tab===p){
+          const selector=tab.locator(".voice-fx select");
+          await selector.last().selectOption("Mascote");
+          await selector.first().selectOption("target");
+          assert.equal(await selector.last().inputValue(),"Natural");
+          await selector.first().selectOption("judge");
+          assert.equal(await selector.last().inputValue(),"Mascote");
+          await tab.locator(".monitor-voice").click();
+          await tab.waitForFunction(()=>document.querySelector(".monitor-strip meter").value>-30);
+          await tab.locator(".monitor-voice").click();
+          await tab.evaluate(()=>window.testMic.close());
+        }
+        await tab.locator(".join-audio").click();
+        await tab.locator(".voice-join small").filter({hasText:"conectado"}).waitFor();
+        await tab.keyboard.press("Escape");
+      }
+      await second.waitForFunction(()=>window.rtc.some(peer=>peer.connectionState==="connected"));
+      console.log("Private monitor, host-only presets and room voice connection OK");
+    }
     await p.locator(".mic-toggle").click();
     await p.locator(".court-voice[data-speaking=true]").waitFor();
+    if(edge)await second.waitForFunction(async()=>{
+      const stats=await window.rtc[0].getStats();
+      return [...stats.values()].some(s=>s.type==="inbound-rtp" && s.totalAudioEnergy>0);
+    });
     await focused(second, "target");
     await p.locator(".mic-toggle").click();
     await p.evaluate(() => window.testMic.close());
     await p.locator(".court-voice[data-speaking=false]").waitFor();
+    if(edge){
+      await p.locator(".voice-settings").click();
+      await p.locator(".audio-field select").nth(1).selectOption("ptt");
+      await p.keyboard.press("Escape");
+      await p.locator(".mic-toggle").click();
+      await p.locator('.mic-toggle[aria-pressed=true]').waitFor();
+      await p.waitForTimeout(400);
+      assert.equal(await p.locator(".court-voice").getAttribute("data-speaking"),"false");
+      await p.keyboard.down("Space");
+      await p.locator(".court-voice[data-speaking=true]").waitFor();
+      await p.keyboard.up("Space");
+      await p.locator(".court-voice[data-speaking=false]").waitFor();
+      await p.locator(".mic-toggle").click();
+      await p.evaluate(()=>window.testMic.close());
+      console.log("Push to talk with synthetic microphone OK");
+    }
     await second.keyboard.down("Space");
     await focused(p, "hero");
     await second.keyboard.up("Space");
@@ -701,15 +750,17 @@ async function main() {
       })) assert.ok((await fetch(base+"api/seed",{method:"POST",body:JSON.stringify({path,data})})).ok);
       const affirm=(user,actor,status=200)=>mutate(user,[set(testRoom+"/live/affirmations",{actor,target:"maria",turn})],status);
       await Promise.all([affirm(player,"pedro"),affirm(visitor,"ana")]);
-      await affirm(player,"pedro",403);
+      await affirm(player,"pedro");
+      await affirm(visitor,"ana");
+      await affirm(visitor,"ana",403);
       await affirm(visitor,"pedro",403);
       await affirm(master,"maria",403);
-      for(const [id,value] of [["maria",22],["pedro",9],["ana",1]]){
+      for(const [id,value] of [["maria",24],["pedro",8],["ana",0]]){
         const row=(await api(master,"read",{path:"cards/"+id,list:false}))[0].data;
         assert.equal(row.character.stamina.value,value);
         assert.ok(row.inventory);
       }
-      console.log("Concurrent affirmations, balances and replay prevention OK");
+      console.log("Concurrent affirmations, balances and zero balance protection OK");
     }
   } catch (e) {
     console.error(

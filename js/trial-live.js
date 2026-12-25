@@ -73,7 +73,6 @@ export function useCourt({spectator,user,seats,campaign,session,campaignId,sessi
     if(spectator || !selectedCard || duel || session.phase!=="debate")return;
     if(!target || !turn)return setError("Aguarde alguém começar a falar.");
     if(target.ownerUid===uid)return setError("Escolha a fala de outro jogador.");
-    if(confirmations?.confirmed?.[uid]===turn)return setError("Você já confirmou esta fala.");
     if(!(selectedCard.character?.stamina?.value>=1))return setError("Você precisa de 1 ponto de Concentração.");
     return perform(async ()=>{
       try{

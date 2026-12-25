@@ -72,16 +72,60 @@ export class Reverie extends DurableObject {
     });
     return user.localId;
   }
+  voiceAccess(uid,room) {
+    const match=/^campaigns\/([^/]+)\/tribunals\/([^/]+)$/.exec(room);
+    if(!match)return false;
+    const camp="campaigns/"+match[1];
+    const read=path=>JSON.parse([...this.sql.exec("SELECT data FROM docs WHERE path=?",path)][0]?.data||"null");
+    const c=read(camp), trial=read(room);
+    return !!(c && trial && !trial.deleting && trial.phase==="debate" &&
+      ((c.ownerUid===uid && read("gms/"+uid)) || (c.tribunalEnabled && c.members?.includes(uid))));
+  }
+  voicePeers(ws,state,fn) {
+    for(const peer of this.ctx.getWebSockets()){
+      if(peer===ws)continue;
+      const other=peer.deserializeAttachment();
+      if(!other?.room || other.room!==state.room || other.uid===state.uid)continue;
+      try{
+        if(other.expires<Date.now() || !this.voiceAccess(other.uid,other.room))peer.close(1008);
+        else fn(peer,other);
+      }catch{}
+    }
+  }
+  signal(ws,state,msg) {
+    if(msg.length>16000)return ws.close(1009);
+    let packet;
+    try{packet=JSON.parse(msg)}catch{return ws.close(1008)}
+    if(!state.room && typeof packet?.join==="string" && this.voiceAccess(state.uid,packet.join)){
+      state.room=packet.join;
+      state.peer=crypto.randomUUID();
+      ws.serializeAttachment(state);
+      ws.send(JSON.stringify({joined:true}));
+      this.voicePeers(ws,state,peer=>peer.send(JSON.stringify({offerTo:state.peer})));
+      return;
+    }
+    if(!state.room || !this.voiceAccess(state.uid,state.room))return ws.close(1008);
+    if(packet?.ping)return;
+    this.voicePeers(ws,state,(peer,other)=>{
+      if(other.peer===packet?.to && packet.description && ["answer","offer"].includes(packet.description.type))
+        peer.send(JSON.stringify({from:state.peer,description:packet.description}));
+      else if(other.peer===packet?.to && packet.candidate)
+        peer.send(JSON.stringify({from:state.peer,candidate:packet.candidate}));
+    });
+  }
   async webSocketMessage(ws, msg) {
     const state = ws.deserializeAttachment();
-    if (state?.ready || typeof msg !== "string" || Date.now() > state.expires)
+    if (typeof msg !== "string" || Date.now() > state.expires)
       return ws.close(1008);
+    if(state?.ready)return this.signal(ws,state,msg);
     const uid = await this.identify(msg).catch(() => null);
     if (!uid) return ws.close(1008);
-    ws.serializeAttachment({ ready: true, expires: Date.now() + 1800000 });
+    ws.serializeAttachment({ ready: true, uid, expires: Date.now() + 1800000 });
     ws.send("null");
   }
   webSocketClose(ws, code, reason) {
+    const s=ws.deserializeAttachment();
+    if(s?.room)this.voicePeers(ws,s,peer=>peer.send(JSON.stringify({left:s.peer})));
     ws.close(code, reason);
   }
   webSocketError(ws) {
@@ -92,6 +136,9 @@ export class Reverie extends DurableObject {
       try {
         const state = ws.deserializeAttachment();
         if (state.expires < Date.now()) ws.close(1000);
+        else if(state.room){
+          if((roots.includes("campaigns")||roots.includes("tribunals")) && !this.voiceAccess(state.uid,state.room))ws.close(1008);
+        }
         else if (state.ready) ws.send(JSON.stringify(roots));
       } catch {
         ws.close(1011);

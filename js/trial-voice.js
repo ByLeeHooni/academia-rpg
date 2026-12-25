@@ -38,8 +38,8 @@ export function speakerFor(seats, presence, session, now) {
     requests:queue.map(q=>q.id)
   };
 }
-// Nothing is connected to an audio output or encoder. Only state edges reach the room.
-export function VoiceControls({ publish, locked, line }) {
+import {microphone,disposeMic} from "./voice-audio.js";
+export function VoiceControls({ publish, locked, line, audio, settings }) {
   const [mic, setMic] = useState("off"),
     [speaking, show] = useState(false),
     [notice, note] = useState("");
@@ -63,83 +63,39 @@ export function VoiceControls({ publish, locked, line }) {
       pulse.current = setInterval(() => send.current(true, true), 12000);
   }
   function hold(value) {
+    if(value && blocked.current)return;
     manual.current = value;
+    if(handle.current)handle.current.manual=value;
     sync();
   }
   function stop() {
-    const job = handle.current;
-    handle.current = null;
-    if (job) {
-      clearInterval(job.timer);
-      job.stream?.getTracks().forEach((t) => t.stop());
-      job.ctx?.close().catch(() => {});
-    }
-    detected.current = false;
+    const job=handle.current;
+    handle.current=null;
+    disposeMic(job);
+    manual.current=false;
+    detected.current=false;
     sync();
     setMic("off");
   }
-  async function toggle() {
+  async function toggle(){
     note("");
-    if (handle.current) {
-      stop();
-      return;
-    }
-    const job = (handle.current = {});
+    if(handle.current)return stop();
+    const job=handle.current={master:audio.isMaster,link:audio.link,stop};
     setMic("pending");
-    try {
-      job.ctx = new AudioContext();
-      await job.ctx.resume();
-      if (handle.current !== job) return;
-      const stream = await navigator.mediaDevices.getUserMedia({
-        audio: { echoCancellation: true, noiseSuppression: true },
-        video: false,
+    try{
+      await microphone(job,audio.options,audio.fx,false,active=>{
+        detected.current=audio.options.mode==="auto" && active;
+        sync();
       });
-      if (handle.current !== job) {
-        stream.getTracks().forEach((t) => t.stop());
-        return;
-      }
-      job.stream = stream;
-      stream.getAudioTracks()[0].onended = () => {
-        if (handle.current === job) stop();
-      };
-      const analyser = job.ctx.createAnalyser();
-      analyser.fftSize = 2048;
-      job.source = job.ctx.createMediaStreamSource(stream);
-      job.source.connect(analyser);
-      const buffer = new Float32Array(analyser.fftSize);
-      let lastVoice = 0,
-        hits = 0,
-        floor = 0.003;
-      job.timer = setInterval(() => {
-        analyser.getFloatTimeDomainData(buffer);
-        let energy = 0;
-        for (const sample of buffer) energy += sample * sample;
-        const rms = Math.sqrt(energy / buffer.length),
-          now = performance.now();
-        const high = Math.max(0.021, floor * 3.5);
-        if (rms > (detected.current ? high * 0.55 : high)) {
-          lastVoice = now;
-          if (++hits >= 3) {
-            detected.current = true;
-            sync();
-          }
-        } else {
-          hits = 0;
-          if (!detected.current)
-            floor = 0.97 * floor + 0.03 * Math.min(rms, 0.014);
-          if (now - lastVoice > 680) {
-            detected.current = false;
-            sync();
-          }
-        }
-      }, 45);
-      setMic("on");
-    } catch {
-      if (handle.current !== job) return;
-      stop();
-      note("Microfone indisponível. Segure Falar ou a barra de espaço.");
+      if(job===handle.current)setMic("on");
+    }catch{
+      if(job!==handle.current)return;
+      stop();note("Confira o microfone e a permissão de áudio.");
     }
   }
+  useEffect(()=>{
+    if(locked || handle.current && handle.current.link!==audio.link)stop();
+  },[locked,audio.link]);
   useEffect(() => {
     const down = (e) => {
       if (
@@ -181,8 +137,8 @@ export function VoiceControls({ publish, locked, line }) {
   }, []);
   const title =
     mic === "off"
-      ? "Detectar fala neste dispositivo. O áudio não é enviado à sala."
-      : "Desligar detecção de voz";
+      ? audio.link?"Ligar microfone e transmitir à sala":"Detectar fala apenas neste dispositivo"
+      : "Desligar microfone";
   return h(
     "div",
     { className: "court-voice", "data-speaking": speaking },
@@ -193,7 +149,7 @@ export function VoiceControls({ publish, locked, line }) {
         className: "hold-voice",
         "aria-pressed": speaking,
         "aria-keyshortcuts": "Space",
-        title: "Segure para indicar fala · Espaço",
+        title: mic==="on"&&audio.link?"Segure para transmitir · Espaço":"Indicar fala sem transmitir · Espaço",
         onPointerDown: (e) => {
           if (e.button !== 0) return;
           e.preventDefault();
@@ -219,7 +175,7 @@ export function VoiceControls({ publish, locked, line }) {
         { "aria-hidden": true },
         ...[0, 1, 2, 3, 4].map((i) => h("i", { key: i })),
       ),
-      speaking ? "Falando" : "Falar",
+      speaking ? "Falando" : mic==="on"&&audio.link?"Falar":"Indicar fala",
       h("kbd", null, "Espaço"),
     ),
     h(
@@ -230,7 +186,7 @@ export function VoiceControls({ publish, locked, line }) {
         title,
         "aria-label": title,
         "aria-pressed": mic === "on",
-        onClick: toggle,
+        onClick: e=>{e.currentTarget.blur();toggle()},
       },
       h(
         "svg",
@@ -248,8 +204,9 @@ export function VoiceControls({ publish, locked, line }) {
         h("path", { d: "M5 10v2a7 7 0 0 0 14 0v-2M12 19v3M9 22h6" }),
         mic === "off" && h("path", { d: "M2 2l20 20" }),
       ),
-      mic === "pending" ? "Cancelar" : mic === "on" ? "Auto ligado" : "Auto",
+      mic === "pending" ? "Cancelar" : mic === "on" ? (audio.link?(audio.options.mode==="ptt"?"Por tecla":"Ao vivo"):"Detecção") : (audio.link?"Ligar mic":"Detectar"),
     ),
+    h("button",{className:"voice-settings",onClick:settings,title:"Configurar voz","aria-label":"Configurar voz"},audio.link?"Áudio ✓":"Voz"),
     line && h("button",{type:"button",className:"speech-line",onClick:line.toggle,"aria-pressed":line.queued},line.label),
     notice && h("small", { role: "status", onClick: () => note("") }, notice),
   );

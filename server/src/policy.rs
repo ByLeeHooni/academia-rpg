@@ -124,7 +124,7 @@ impl Access<'_> {
         }
         let (speaker, turn) = self.speaker(base, camp, now)?;
         let old = get(self.docs, path);
-        if speaker != target || data["turn"] != turn || old["confirmed"][self.uid] == turn {
+        if speaker != target || data["turn"] != turn {
             return None;
         }
         let from = format!("cards/{actor}");
@@ -138,19 +138,13 @@ impl Access<'_> {
         let gain = i64::from(current < stamina["max"].as_i64()?);
         next.get_mut(&from)?["character"]["stamina"]["value"] = json!(balance - 1);
         next.get_mut(&to)?["character"]["stamina"]["value"] = json!(current + gain);
-        let mut confirmed = if old["confirmed"].is_object() {
-            old["confirmed"].clone()
-        } else {
-            json!({})
-        };
-        confirmed[self.uid] = json!(turn);
         let mut events = old["events"].as_array().cloned().unwrap_or_default();
         events.retain(|e| e["at"].as_i64().unwrap_or(0) > now - 5000);
+        if events.len() >= 32 {
+            events.drain(..events.len() - 31);
+        }
         events.push(json!({"actor":actor,"target":target,"at":now,"gain":gain,"turn":turn}));
-        next.insert(
-            path.into(),
-            json!({"turn":turn,"confirmed":confirmed,"events":events}),
-        );
+        next.insert(path.into(), json!({"turn":turn,"events":events}));
         Some(vec![path.into(), from, to])
     }
     fn master(&self, id: &str) -> bool {

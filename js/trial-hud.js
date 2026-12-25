@@ -1,12 +1,13 @@
 import {playerSprite} from "./test-sprites.js";
-import { VoiceControls } from "./trial-voice.js?v=affirm1";
+import {useCourtAudio,VoicePanel} from "./voice-audio.js";
+import { VoiceControls } from "./trial-voice.js?v=sound2";
 import {OpeningTitle} from "./trial-opening.js?v=orbit1";
 import React, { useEffect, useState } from "react";
 
 const h = React.createElement;
 
-import {Stage,Wheel,Clock,Archive,VoteScreen,Chat} from "./trial-scenes.js?v=affirm1";
-import {MasterMenu,SettingsButton,sections} from "./trial-preparation.js?v=affirm1";
+import {Stage,Wheel,Clock,Archive,VoteScreen,Chat} from "./trial-scenes.js?v=sound2";
+import {MasterMenu,SettingsButton,sections} from "./trial-preparation.js?v=sound2";
 function Affirmations({court,seats,portrait,session}){
   const [now,tick]=useState(Date.now);
   const events=court.confirmations?.events||[];
@@ -89,10 +90,16 @@ function Expressions({ poseLocked,selectedCard, expressions, labels, myExpressio
       h("img", { src:playerSprite(sprites,k), alt:labels[k], "data-test-sprite":!sprites?.[k] })),h("button",{className:"star",title:"Favoritar "+labels[k],"aria-pressed":stars.includes(k),onClick:()=>toggle(k)},stars.includes(k)?"★":"☆"))));
 }
 
-function DisplayPanel({display,close}){
-  return h("aside",{className:"hud-sheet display-panel","aria-label":"Imagem e movimento"},
+function DisplayPanel({display,close,voice,audio,session,canSpeak}){
+  const [tab,pick]=useState(voice?"voice":"video");
+  return h("aside",{className:"hud-sheet display-panel sound-settings","aria-label":"Configurações"},
     h("button",{className:"hud-close",onClick:close,"aria-label":"Fechar ajustes"},"×"),
-    h("h2",null,"Imagem e movimento"),
+    h("h2",null,"Configurações"),
+    h("div",{className:"audio-tabs"},...[["video","Imagem"],["voice","Voz"]].map(([id,label])=>h("button",{key:id,"aria-pressed":tab===id,onClick:()=>pick(id)},label))),
+    tab==="voice"?h(VoicePanel,{audio,session,close,canSpeak}):h(DisplayOptions,{display}));
+}
+function DisplayOptions({display}){
+  return h(React.Fragment,null,
     h("p",null,display.saved?"Preferências deste navegador":"Ajustes temporários desta sessão"),
     h("div",{className:"hud-options"},
       h("button",{"aria-pressed":!display.light,onClick:()=>display.change({light:false})},"Qualidade",
@@ -107,6 +114,7 @@ function DisplayPanel({display,close}){
 export function TrialHUD(props) {
   const { seats, focus, presence, session, phase, backUrl, selectedCard, panel, setPanel, isMaster, error,
     watchId, setWatchId, closeUp, setCloseUp, autoRotate, setAutoRotate, wireframe, setWireframe, reset } = props;
+  const audio=useCourtAudio(props);
   const person = props.focusedDummy || seats[focus], profile = props.focusedDummy?.trialProfile || presence[person?.id];
   const stat = selectedCard?.character?.stamina;
   const extra=selectedCard?.extra||{};
@@ -123,7 +131,7 @@ export function TrialHUD(props) {
     return ()=>document.removeEventListener("fullscreenchange",sync);
   },[]);
   const toggleScreen=()=> (document.fullscreenElement?document.exitFullscreen():document.documentElement.requestFullscreen()).catch(()=>{});
-  const graphics=h("button",{className:"display-button"+(session?.phase==="preparacao"?" display-lobby":""),title:"Imagem e movimento","aria-label":"Imagem e movimento",onClick:()=>setPanel("display")},
+  const graphics=h("button",{className:"display-button"+(session?.phase==="preparacao"?" display-lobby":""),title:"Imagem e voz","aria-label":"Imagem e voz",onClick:()=>setPanel("display")},
     h("svg",{viewBox:"0 0 24 24",width:18,height:18,fill:"none",stroke:"currentColor",strokeWidth:2,"aria-hidden":true},
       h("rect",{x:2,y:3,width:20,height:14,rx:2}),h("path",{d:"M12 17v4M7 21h10"})));
   const puppet=props.court.duel?null:props.dummy;
@@ -145,7 +153,7 @@ export function TrialHUD(props) {
   },[panel,session?.phase,props.court.duel,props.opening,puppet?.id,isMaster]);
   if(props.opening && !props.display?.reduced)return h(OpeningTitle,{opening:props.opening,key:props.opening.start});
   return h(React.Fragment, null,
-    session?.phase==="debate" && !props.court.duel && (!props.spectator || puppet) && (selectedCard||isMaster) && h(VoiceControls,{key:puppet?.id||(props.npcId?"npc-":"host-")+(selectedCard?.id||"judge"),line:selectedCard&&!puppet?props.line:null,publish:props.publishVoice,locked:!!panel}),
+    session?.phase==="debate" && !props.court.duel && (!props.spectator || puppet) && (selectedCard||isMaster) && h(VoiceControls,{audio,settings:()=>setPanel("voice"),key:puppet?.id||(props.npcId?"npc-":"host-")+(selectedCard?.id||"judge"),line:selectedCard&&!puppet?props.line:null,publish:props.publishVoice,locked:!!panel}),
     !props.court.duel && session?.phase!=="preparacao" && panel!=="vote" && !archive && h(React.Fragment,null,
     h("div", { className:"hud-name","data-focus":person?.id,"data-expression":profile?.expression,"data-judge":!!props.judgeActive,"data-pose":props.judgePose },
       h("a", { href:backUrl }, "‹ Campanha  /  " + phase),
@@ -157,7 +165,7 @@ export function TrialHUD(props) {
       stat?.max > 0 && h(React.Fragment, null, h("b", null, (stat.name || "Concentração") + "  " + stat.value + "/" + stat.max),
         h("meter", { min:0, max:stat.max, value:stat.value, "aria-label":stat.name || "Concentração" })),
       clock, h("div",{className:"court-tools"},isMaster && h("button",{className:"npc-switch",title:"Controle de NPCs",onClick:()=>setPanel("npcs")},puppet?.name || (props.npcId?"NPC · "+selectedCard?.character.name:"NPCs")),graphics,document.fullscreenEnabled && h("button",{title:fullscreen?"Sair de tela cheia":"Tela cheia",onClick:toggleScreen,"aria-label":"Tela cheia","aria-pressed":fullscreen},fullscreen?"↙":"⛶"))),
-    h("div",{className:"court-tabs"},...Object.entries(sections).map(([id,label])=>h("button",{key:id,onClick:()=>setPanel(id)},label))),
+    h("div",{className:"court-tabs"},...Object.entries(sections).map(([id,label])=>h("button",{key:id,"data-section":id,onClick:()=>setPanel(id)},h("span",null,label)))),
     props.spectator ? h("button",{className:"watch-trial",onClick:()=>setPanel(session.phase==="debate"?"chat":"vote")},
       "Espectador · "+(session.phase==="debate"?"Ver conversa":session.phase==="encerrado"?"Resultado":"Ver votação")) :
       session?.phase==="debate" && !puppet && !props.focusedDummy && h(Wheel,{...props,person,key:session.phase}),
@@ -165,7 +173,7 @@ export function TrialHUD(props) {
     session?.phase==="debate" && h(Affirmations,props),
     session && h(Stage,{...props,clock,faces}),
     session?.phase==="preparacao" && !panel && graphics,
-    panel==="display" && h(DisplayPanel,{display:props.display,close}),
+    ["display","voice"].includes(panel) && h(DisplayPanel,{display:props.display,close,voice:panel==="voice",audio,session,canSpeak:!props.spectator||puppet}),
     !panel && !props.spectator && ["votacao","encerrado"].includes(session?.phase) &&
       h("button",{className:"watch-trial",onClick:()=>setPanel("vote")},session.phase==="votacao"?"Abrir votação":"Ver resultado"),
     isMaster && !panel && h(SettingsButton,{open:()=>setPanel("settings")}),

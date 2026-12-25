@@ -34,7 +34,7 @@ export function speakerFor(seats, presence, session, now) {
   const waiting = queue.filter(q=>q!==priority && q.id!==owner?.id).map(q=>q.id);
   return {
     id: owner?.id || (cutoff>(latest.started??latest.at)?interrupt.id:latest.id),
-    active: owner?.id, waiting,
+    active: owner?.id, turn:owner?.at, waiting,
     requests:queue.map(q=>q.id)
   };
 }

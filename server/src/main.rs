@@ -253,10 +253,31 @@ async fn commit(
         .iter()
         .filter_map(|p| p.strip_prefix("pub/").map(|id| format!("cards/{id}")))
         .collect::<Vec<_>>();
+    let affirmation = batch.writes.first().filter(|w| {
+        batch.writes.len() == 1 && w.op == "set" && w.path.ends_with("/live/affirmations")
+    });
+    let mut full_cards = Vec::new();
+    if let Some(w) = affirmation {
+        for key in ["actor", "target"] {
+            full_cards.push(format!("cards/{}", w.data[key].as_str().ok_or(BAD)?));
+        }
+        let parent = format!("{}/presence", w.path.trim_end_matches("/live/affirmations"));
+        for row in tx
+            .query(
+                "SELECT path,data FROM documents WHERE parent=$1",
+                &[&parent],
+            )
+            .await
+            .map_err(internal)?
+        {
+            docs.insert(row.get(0), row.get(1));
+        }
+    }
     let keys = paths
         .iter()
         .chain(batch.checks.keys())
         .chain(linked_cards.iter())
+        .chain(full_cards.iter())
         .cloned()
         .collect::<Vec<_>>();
     let mut versions = HashMap::new();
@@ -289,16 +310,24 @@ async fn commit(
     }
     let ms = now();
     let mut next = docs.clone();
-    for w in batch.writes {
-        let value = apply(lookup(&docs, &w.path), &w.op, w.data, ms)?;
-        if value.is_null() {
-            next.remove(&w.path);
-        } else {
-            next.insert(w.path, value);
+    if let Some(w) = affirmation {
+        paths = access
+            .affirm(&w.path, &w.data, ms, &mut next)
+            .ok_or(DENY)?
+            .into_iter()
+            .collect();
+    } else {
+        for w in batch.writes {
+            let value = apply(lookup(&docs, &w.path), &w.op, w.data, ms)?;
+            if value.is_null() {
+                next.remove(&w.path);
+            } else {
+                next.insert(w.path, value);
+            }
         }
-    }
-    if !paths.iter().all(|p| access.write(p, &next, ms)) {
-        return Err(DENY);
+        if !paths.iter().all(|p| access.write(p, &next, ms)) {
+            return Err(DENY);
+        }
     }
     let mut roots = HashSet::new();
     for p in paths.drain() {

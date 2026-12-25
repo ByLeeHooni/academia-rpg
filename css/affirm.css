@@ -1,0 +1,30 @@
+.affirm-feed{position:absolute;z-index:6;pointer-events:none;top:23%;left:3.2%;width:min(310px,32vw);display:grid;gap:8px;font:600 clamp(11px,.96vw,16px) Arial,sans-serif}
+.affirm-feed article{display:flex;align-items:center;gap:.8em;color:#fff;background:linear-gradient(105deg,#072c20fa 18%,#065c3cf2 82%,#093d27d9),url(../assets/affirmation.png) center/cover;border-left:4px solid #70ffac;box-shadow:0 5px 18px #0007,inset 0 1px #b8ffba66;padding:.6em .8em;animation:affirm-in .21s ease-out both}
+.affirm-feed img{width:3em;height:3em;object-fit:cover;object-position:top;background:#061e1a;border-radius:50%;border:2px solid #73e899}
+.affirm-feed strong,.affirm-feed small{display:block;overflow-wrap:anywhere}
+.affirm-feed small{color:#adffca;margin-top:.28em}
+@keyframes affirm-in{from{opacity:0;transform:translateX(-18px) skewX(-6deg)}}
+.hud-actions .hud-primary[data-affirm=true] span{color:#063420}
+.hud-actions .hud-primary[data-affirm=true] small{max-width:17em;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.hud-actions .hud-primary[data-affirm=true]:disabled{cursor:default;filter:saturate(.45)}
+.tribunal-app .trial-side[data-panel=master],.tribunal-app .master-settings{width:min(450px,100%);padding:0 24px 30px;background:linear-gradient(150deg,#2c0b12,#100c11 55%);border-left:2px solid #e4ab51}
+.master-banner,.trial-side[data-panel=master] .trial-room-head{margin:0 -24px 22px;padding:35px 62px 24px 24px;background:linear-gradient(95deg,#210209 4%,#870e23df,#450514b8),url(../assets/master-streaks.png) center/cover;border-bottom:2px solid #ed3447}
+.master-banner h2,.trial-side[data-panel=master] .trial-room-head h1,.trial-host-controls h2{font:1000 italic clamp(22px,2vw,30px)/1.12 Arial,sans-serif;text-transform:uppercase;overflow-wrap:anywhere;margin:.4em 0;color:white}
+.master-banner small,.trial-side[data-panel=master] .trial-kicker{color:#ffdb87;font:bold 11px Arial;letter-spacing:.18em}
+.control-summary,.control-links{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-top:16px}
+.control-summary span{font:800 12px Arial;text-transform:uppercase;padding:6px 10px;background:#16090cbd;color:#ffda88;border-left:3px solid #ffbe4f}
+.master-settings .hud-options,.trial-host-controls .trial-phase-actions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px;margin:20px 0}
+.master-settings .hud-options button,.trial-host-controls .trial-phase-actions button,.control-links button{border:1px solid #ffffff29;border-left:3px solid #d02940;border-radius:0;background:linear-gradient(105deg,#431521,#26151c);color:white;text-align:left;padding:16px 12px;font:800 italic 15px Arial;margin:0;min-height:50px;transition:background .15s}
+.master-settings .hud-options [data-tool=master],.trial-host-controls .trial-phase-actions .selected{background:linear-gradient(108deg,#fdd977,#f19a46);color:#2a0a06;border-left-color:#fff2cf}
+.master-settings .hud-options [data-tool=master]{grid-column:1/-1;font-size:19px}
+.master-settings .hud-options button:after{content:"›";float:right}
+.master-settings .hud-options button:hover,.trial-host-controls button:enabled:hover,.control-links button:hover{background:#ac1730;color:#fff}
+.tribunal-app .trial-host-controls{padding:0;background:none;border:none}
+.trial-host-controls .trial-phase-actions button:disabled{cursor:default;opacity:.55}
+.trial-host-controls .trial-turn-field{font:bold 11px Arial;color:#ffd988;margin-top:20px}
+.trial-host-controls select{height:44px;font-size:15px;background:#150e13;border-color:#ffda7b55}
+.control-links button{flex:1;text-align:center;padding:8px;font-size:14px}
+.trial-host-controls .master-back{padding:8px 0;background:none;color:#ffcf77;font:bold 14px Arial}
+.tribunal-app .trial-gear{box-shadow:0 0 0 3px #210511,0 0 0 4px #e6b468;background:#8e1227}
+@media(max-width:700px){.affirm-feed{width:min(220px,47vw);top:28%;font-size:11px}}
+@media(prefers-reduced-motion:reduce){.affirm-feed article{animation:none}}

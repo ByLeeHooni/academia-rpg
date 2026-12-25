@@ -403,6 +403,7 @@ export async function deleteTribunal(campaignId,id){
   }
   const batch=writeBatch(db);
   batch.delete(doc(room,"live","state"));
+  batch.delete(doc(room,"live","affirmations"));
   batch.delete(room);
   await batch.commit();
 }

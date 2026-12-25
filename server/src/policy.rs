@@ -31,18 +31,127 @@ impl Access<'_> {
         if self.card(suspect)["character"]["camp"] == camp {
             return true;
         }
-        let Some(slot) = suspect.strip_prefix("test-seat-").and_then(|v| v.parse::<usize>().ok()) else {
+        let Some(slot) = suspect
+            .strip_prefix("test-seat-")
+            .and_then(|v| v.parse::<usize>().ok())
+        else {
             return false;
         };
         if room["testsEnabled"] == false || slot >= 16 || suspect != format!("test-seat-{slot}") {
             return false;
         }
         // Mirror seatNumber in the arena. Memorials also occupy a seat.
-        let count = self.docs.iter()
+        let count = self
+            .docs
+            .iter()
             .filter(|(path, card)| path.starts_with("cards/") && card["character"]["camp"] == camp)
             .take(16)
             .count();
         !(0..count).any(|i| (i * 16 + count / 2) / count == slot)
+    }
+    // Use the same queue, interrupt priority and voice expiry as speakerFor.
+    fn speaker(&self, base: &str, camp: &str, now: i64) -> Option<(String, i64)> {
+        let room = get(self.docs, base);
+        let time = |v: &V| v["$ms"].as_i64().unwrap_or(0);
+        let start = time(&room["debateOpenedAt"]).max(time(&room["speakerSetAt"]));
+        let mut queue = Vec::new();
+        let mut voices = Vec::new();
+        let mut cut = 0;
+        let prefix = format!("{base}/presence/");
+        for (path, p) in self.docs {
+            let Some(id) = path.strip_prefix(&prefix) else {
+                continue;
+            };
+            let card = self.card(id);
+            if p["characterId"] != id
+                || card["character"]["camp"] != camp
+                || matches!(card["extra"]["st"].as_str(), Some("Morto" | "Executado"))
+            {
+                continue;
+            }
+            let recent = |key: &str| time(&p[key]) > now - 24000;
+            let interrupt = time(&p["interruptAt"]);
+            if interrupt >= start {
+                cut = cut.max(interrupt);
+            }
+            let q = time(&p["queueAt"]);
+            if q > 0 && q >= start && recent("queuePulse") {
+                queue.push((q, id, interrupt));
+            }
+            let at = time(&p["speechAt"]);
+            if p["speaking"] == true && at >= start && at > 0 && recent("voicePulse") {
+                voices.push((at, id));
+            }
+        }
+        queue.sort_unstable();
+        if let Some(&(t, id, _)) = queue.iter().find(|&&(t, _, i)| t == cut && i == cut) {
+            return Some((id.into(), t));
+        }
+        voices.sort_by_key(|&(t, id)| (std::cmp::Reverse(t), id));
+        if let Some(&(t, id)) = voices
+            .iter()
+            .find(|&&(t, _)| t >= cut && queue.first().is_none_or(|q| t < q.0))
+        {
+            return Some((id.into(), t));
+        }
+        queue.first().map(|&(t, id, _)| (id.into(), t))
+    }
+
+    // A single command generates both card edits. No client-supplied card patch is applied.
+    pub fn affirm(&self, path: &str, data: &V, now: i64, next: &mut Docs) -> Option<Vec<String>> {
+        let parts = path.split('/').collect::<Vec<_>>();
+        let ["campaigns", camp, "tribunals", _, "live", "affirmations"] = parts.as_slice() else {
+            return None;
+        };
+        let base = path.strip_suffix("/live/affirmations")?;
+        let room = get(self.docs, base);
+        let state = get(self.docs, &format!("{base}/live/state"));
+        let actor = data["actor"].as_str()?;
+        let target = data["target"].as_str()?;
+        if !self.trial(camp)
+            || room["phase"] != "debate"
+            || room["deleting"] == true
+            || state["kind"] == "duel"
+            || !self.can_play(&data["actor"], camp)
+            || self.card(target)["ownerUid"] == self.uid
+            || actor.contains('/')
+            || target.contains('/')
+            || ["testPulse", "judgePulse"]
+                .iter()
+                .any(|k| room[*k]["$ms"].as_i64().unwrap_or(0) > now - 24000)
+        {
+            return None;
+        }
+        let (speaker, turn) = self.speaker(base, camp, now)?;
+        let old = get(self.docs, path);
+        if speaker != target || data["turn"] != turn || old["confirmed"][self.uid] == turn {
+            return None;
+        }
+        let from = format!("cards/{actor}");
+        let to = format!("cards/{target}");
+        let balance = self.card(actor)["character"]["stamina"]["value"].as_i64()?;
+        let stamina = &self.card(target)["character"]["stamina"];
+        let current = stamina["value"].as_i64()?;
+        if balance < 1 {
+            return None;
+        }
+        let gain = i64::from(current < stamina["max"].as_i64()?);
+        next.get_mut(&from)?["character"]["stamina"]["value"] = json!(balance - 1);
+        next.get_mut(&to)?["character"]["stamina"]["value"] = json!(current + gain);
+        let mut confirmed = if old["confirmed"].is_object() {
+            old["confirmed"].clone()
+        } else {
+            json!({})
+        };
+        confirmed[self.uid] = json!(turn);
+        let mut events = old["events"].as_array().cloned().unwrap_or_default();
+        events.retain(|e| e["at"].as_i64().unwrap_or(0) > now - 5000);
+        events.push(json!({"actor":actor,"target":target,"at":now,"gain":gain,"turn":turn}));
+        next.insert(
+            path.into(),
+            json!({"turn":turn,"confirmed":confirmed,"events":events}),
+        );
+        Some(vec![path.into(), from, to])
     }
     fn master(&self, id: &str) -> bool {
         self.gm && self.camp(id)["ownerUid"] == self.uid
@@ -76,7 +185,9 @@ impl Access<'_> {
                 path.starts_with("cards/") && path.matches('/').count() == 1 && eligible(card)
             });
         }
-        actor.as_str().is_some_and(|id| !id.contains('/') && eligible(self.card(id)))
+        actor
+            .as_str()
+            .is_some_and(|id| !id.contains('/') && eligible(self.card(id)))
     }
     pub fn read(&self, path: &str, data: &V, list: bool) -> bool {
         let u = self.uid;
@@ -387,7 +498,10 @@ impl Access<'_> {
                             && changed_only(live, d, &["actor", "target", "kind", "at"])
                             && d["at"] == json!({"$ms":now})
                             && self.can_play(&d["actor"], c)
-                            && !matches!(self.card(target)["extra"]["st"].as_str(), Some("Morto" | "Executado"))
+                            && !matches!(
+                                self.card(target)["extra"]["st"].as_str(),
+                                Some("Morto" | "Executado")
+                            )
                             && actor != target
                             && self.card(target)["character"]["camp"] == *c
                             && value >= cost

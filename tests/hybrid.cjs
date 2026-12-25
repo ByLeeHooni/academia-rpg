@@ -447,13 +447,14 @@ async function main() {
     await p.getByText("Remover fundo").click();
     await second.locator(".lobby-art img").waitFor({ state: "detached" });
     await p.getByRole("button", { name: "Câmera", exact: true }).click();
-    await p.locator(".hud-options").getByText("Restaurar zoom").click();
+    assert.equal(await p.getByText("Restaurar zoom").count(),0);
+    await p.keyboard.press("Escape");
     console.log("Master gear, background sync and preparation tabs OK");
     await second.locator(".preparation nav button").nth(1).click();
     await second.locator(".archive").waitFor();
     await second.keyboard.press("Escape");
     await second.locator(".archive").waitFor({ state: "detached" });
-    await p.locator(".trial-gear").click();
+    await p.keyboard.press("m");
     await p.getByText("Controlar Tribunal").click();
     const speaker = p.locator(".trial-turn-field select").first();
     await speaker.selectOption("hero");
@@ -584,6 +585,14 @@ async function main() {
     await second.locator(".speech-line").filter({hasText:"Sair da fila"}).waitFor();
     await line(p).click();
     await focused(p,"hero");
+    await p.locator(".hud-actions button").last().click();
+    await p.locator(".hud-primary").filter({hasText:"Afirmar"}).click();
+    await second.locator(".affirm-feed article").filter({hasText:"+1 Concentração"}).waitFor();
+    await p.locator(".hud-primary:disabled").waitFor();
+    await p.locator(".hud-status meter[value='29']").waitFor();
+    await second.locator(".hud-status meter[value='22']").waitFor();
+    console.log("Shared confirmation and atomic concentration transfer OK");
+    await p.locator(".hud-actions button").first().click();
     await p.locator(".hud-actions button").first().click();
     await p.locator(".hud-primary").filter({hasText:"Interromper"}).click();
     await focused(second,"target");
@@ -650,7 +659,7 @@ async function main() {
       "Minha hipótese",
     );
     await second.keyboard.press("Escape");
-    await mutate(player, reaction("duel", 15));
+    await mutate(player, reaction("duel", 16));
     await second.locator(".live-split").waitFor();
     await second.waitForFunction(
       () =>
@@ -681,6 +690,27 @@ async function main() {
     });
     assert.deepEqual(errors, []);
     console.log("Rename, delete and live updates OK");
+    if(edge){
+      const testRoom="campaigns/confirm/tribunals/a",turn=Date.now();
+      const sheet=(u,n)=>({...hero,ownerUid:u.uid,character:{...hero.character,camp:"confirm",stamina:{value:n,max:30}}});
+      for(const [path,data] of Object.entries({
+        "campaigns/confirm":{ownerUid:master.uid,members:[player.uid,visitor.uid],tribunalEnabled:true},
+        [testRoom]:{phase:"debate"},
+        "cards/maria":sheet(master,20),"cards/pedro":sheet(player,10),"cards/ana":sheet(visitor,2),
+        [testRoom+"/presence/maria"]:{uid:master.uid,characterId:"maria",speaking:true,speechAt:{$ms:turn},voicePulse:{$ms:turn}}
+      })) assert.ok((await fetch(base+"api/seed",{method:"POST",body:JSON.stringify({path,data})})).ok);
+      const affirm=(user,actor,status=200)=>mutate(user,[set(testRoom+"/live/affirmations",{actor,target:"maria",turn})],status);
+      await Promise.all([affirm(player,"pedro"),affirm(visitor,"ana")]);
+      await affirm(player,"pedro",403);
+      await affirm(visitor,"pedro",403);
+      await affirm(master,"maria",403);
+      for(const [id,value] of [["maria",22],["pedro",9],["ana",1]]){
+        const row=(await api(master,"read",{path:"cards/"+id,list:false}))[0].data;
+        assert.equal(row.character.stamina.value,value);
+        assert.ok(row.inventory);
+      }
+      console.log("Concurrent affirmations, balances and replay prevention OK");
+    }
   } catch (e) {
     console.error(
       errors,

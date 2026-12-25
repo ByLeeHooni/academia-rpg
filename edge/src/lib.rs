@@ -79,6 +79,19 @@ fn execute(input: Input) -> Result<V, Error> {
     }
     let mut paths = HashSet::new();
     let mut next = docs.clone();
+    if let [w] = b.writes.as_slice()
+        && w.op == "set"
+        && w.path.ends_with("/live/affirmations")
+        && valid(&w.path, false)
+    {
+        let changes = access.affirm(&w.path, &w.data, ms, &mut next).ok_or(DENY)?;
+        return Ok(V::Array(
+            changes
+                .iter()
+                .map(|p| json!({"path":p,"data":lookup(&next,p),"root":root(p)}))
+                .collect(),
+        ));
+    }
     for w in b.writes {
         if !valid(&w.path, false) || !paths.insert(w.path.clone()) {
             return Err(BAD);

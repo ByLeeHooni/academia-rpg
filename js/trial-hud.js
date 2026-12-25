@@ -1,12 +1,32 @@
 import {playerSprite} from "./test-sprites.js";
-import { VoiceControls } from "./trial-voice.js?v=turn1";
+import { VoiceControls } from "./trial-voice.js?v=affirm1";
 import {OpeningTitle} from "./trial-opening.js?v=orbit1";
 import React, { useEffect, useState } from "react";
 
 const h = React.createElement;
 
-import {Stage,Wheel,Clock,Archive,VoteScreen,Chat} from "./trial-scenes.js?v=untimed1";
-import {MasterMenu,SettingsButton,sections} from "./trial-preparation.js?v=npc1";
+import {Stage,Wheel,Clock,Archive,VoteScreen,Chat} from "./trial-scenes.js?v=affirm1";
+import {MasterMenu,SettingsButton,sections} from "./trial-preparation.js?v=affirm1";
+function Affirmations({court,seats,portrait,session}){
+  const [now,tick]=useState(Date.now);
+  const events=court.confirmations?.events||[];
+  const since=session.debateOpenedAt?.toMillis?.()||0;
+  const active=events.filter(e=>e.at>=since && e.at+4500>now);
+  useEffect(()=>{
+    if(!active.length)return;
+    const id=setTimeout(()=>tick(Date.now()),Math.max(1,active[0].at+4500-Date.now()));
+    return ()=>clearTimeout(id);
+  },[active[0]?.at,now]);
+  return h("div",{className:"affirm-feed",role:"status","aria-live":"polite"},
+    ...active.slice(-4).map(e=>{
+      const actor=seats.find(p=>p.id===e.actor),target=seats.find(p=>p.id===e.target);
+      if(!actor||!target)return null;
+      return h("article",{key:e.actor+"-"+e.at},
+        h("img",{src:actor.avatar||portrait(actor),alt:""}),
+        h("div",null,h("strong",null,"✓  "+actor.name+" confirmou"),
+          h("small",null,target.name+(e.gain?"  ·  +1 Concentração":"  ·  Concentração cheia"))));
+    }));
+}
 function NpcPanel({close,session,testsEnabled,judgeUpdate,extras,seats,uid,portrait,judgeArt,npcId,controlNpc}){
   const [saving,setSaving]=useState(false);
   async function toggleTests(){
@@ -112,13 +132,17 @@ export function TrialHUD(props) {
     key:puppet?.id||selectedCard?.id||"none"});
   useEffect(()=>{
     const key=e=>{
+      if(isMaster && !props.opening && e.code==="KeyM" && !e.repeat && !e.ctrlKey && !e.altKey && !e.metaKey &&
+        !e.target.matches("input,textarea,select,[contenteditable]") && (!panel || panel==="settings")){
+        e.preventDefault();setPanel(panel?"":"settings");return;
+      }
       if(props.opening || panel || e.target.matches("input,textarea,select,button") || e.ctrlKey || e.altKey || e.metaKey)return;
       if(!puppet && e.key==="Enter" && session?.phase==="debate"){e.preventDefault();setPanel("chat")}
       if(e.key.toLowerCase()==="e" && !props.court.duel)setPanel("clues");
     };
     window.addEventListener("keydown",key);
     return ()=>window.removeEventListener("keydown",key);
-  },[panel,session?.phase,props.court.duel,props.opening,puppet?.id]);
+  },[panel,session?.phase,props.court.duel,props.opening,puppet?.id,isMaster]);
   if(props.opening && !props.display?.reduced)return h(OpeningTitle,{opening:props.opening,key:props.opening.start});
   return h(React.Fragment, null,
     session?.phase==="debate" && !props.court.duel && (!props.spectator || puppet) && (selectedCard||isMaster) && h(VoiceControls,{key:puppet?.id||(props.npcId?"npc-":"host-")+(selectedCard?.id||"judge"),line:selectedCard&&!puppet?props.line:null,publish:props.publishVoice,locked:!!panel}),
@@ -136,25 +160,28 @@ export function TrialHUD(props) {
     h("div",{className:"court-tabs"},...Object.entries(sections).map(([id,label])=>h("button",{key:id,onClick:()=>setPanel(id)},label))),
     props.spectator ? h("button",{className:"watch-trial",onClick:()=>setPanel(session.phase==="debate"?"chat":"vote")},
       "Espectador · "+(session.phase==="debate"?"Ver conversa":session.phase==="encerrado"?"Resultado":"Ver votação")) :
-      session && !(session.phase==="debate" && (puppet || props.focusedDummy)) && h(Wheel,{...props,person,key:session.phase}),
+      session?.phase==="debate" && !puppet && !props.focusedDummy && h(Wheel,{...props,person,key:session.phase}),
     faces),
+    session?.phase==="debate" && h(Affirmations,props),
     session && h(Stage,{...props,clock,faces}),
     session?.phase==="preparacao" && !panel && graphics,
     panel==="display" && h(DisplayPanel,{display:props.display,close}),
+    !panel && !props.spectator && ["votacao","encerrado"].includes(session?.phase) &&
+      h("button",{className:"watch-trial",onClick:()=>setPanel("vote")},session.phase==="votacao"?"Abrir votação":"Ver resultado"),
     isMaster && !panel && h(SettingsButton,{open:()=>setPanel("settings")}),
     panel==="chat" && h(Chat,{...props,close}),
     archive && h(Archive,{key:panel,kind:panel,clues,close,person,portrait:props.portrait,session,setPanel,message:props.message,setMessage:props.setMessage}),
     panel==="vote" && h(VoteScreen,{...props,seats:props.ring,close}),
     error && !["profile","master","activity","vote"].includes(panel) && h("div",{className:"hud-alert",role:"alert"},error),
     panel && !archive && !["vote","chat"].includes(panel) && button("", () => setPanel(""), "hud-shade"),
-    isMaster && panel==="settings" && h(MasterMenu,{session,saveArt:props.saveArt,close,setPanel}),
+    isMaster && panel==="settings" && h(MasterMenu,{session,court:props.court,saveArt:props.saveArt,close,setPanel}),
     isMaster && panel==="npcs" && h(NpcPanel,{...props,close}),
     isMaster && panel==="judge" && h(JudgePanel,{...props,close}),
     isMaster && panel==="camera" && h("aside", {className:"hud-sheet"},
       button("×", close, "hud-close"),h("h2",null,"Câmera"),
       h("div", {className:"hud-options"},
         button(closeUp?"Visão geral":"Primeiro plano",()=>{setCloseUp(!closeUp);close()}),button(autoRotate ? "Parar rotação" : "Girar automaticamente", () => { setCloseUp(false); setAutoRotate(!autoRotate); setPanel(""); }),
-        document.fullscreenEnabled && button(fullscreen?"Sair de tela cheia":"Tela cheia",toggleScreen),button("Restaurar zoom", () => { reset(); setPanel(""); }),
+        document.fullscreenEnabled && button(fullscreen?"Sair de tela cheia":"Tela cheia",toggleScreen),
         button(wireframe ? "Mostrar texturas" : "Mostrar wireframe", () => setWireframe(!wireframe)),
         button("Seguir fala", () => { setWatchId(""); setCloseUp(true); setPanel(""); }))));
 }

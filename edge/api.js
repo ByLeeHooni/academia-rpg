@@ -183,6 +183,11 @@ export class Reverie extends DurableObject {
         ],
         true,
       );
+      if(writes.length===1 && writes[0].path.endsWith("/live/affirmations") && writes[0].op==="set"){
+        const {path,data}=writes[0];
+        loadKeys([data?.actor,data?.target].filter(id=>typeof id==="string").map(id=>"cards/"+id),true);
+        load(this.sql.exec("SELECT * FROM docs WHERE parent=?",path.slice(0,-"/live/affirmations".length)+"/presence"),false);
+      }
       input.batch = payload;
     }
     const result = evaluate(input);

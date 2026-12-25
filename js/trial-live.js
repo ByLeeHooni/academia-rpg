@@ -21,6 +21,7 @@ function participants(cards, campaign) {
 
 export function useCourt({spectator,user,seats,campaign,session,campaignId,sessionId,selectedCard,isMaster,setError,busy,setBusy}){
   const [stage,setStage]=useState(null), [players,setPlayers]=useState({});
+  const [confirmations,setConfirmations]=useState(null);
   const [seconds,setSeconds]=useState(900);
   const room=db && doc(db,"campaigns",campaignId||"-","tribunals",sessionId||"-");
   const state=room && doc(room,"live","state");
@@ -30,7 +31,8 @@ export function useCourt({spectator,user,seats,campaign,session,campaignId,sessi
     const fail=e=>setError(e.message);
     const off=onSnapshot(state,s=>setStage(s.data({serverTimestamps:"estimate"})||null),fail);
     const stop=onSnapshot(collection(room,"participation"),rows=>setPlayers(Object.fromEntries(rows.docs.map(s=>[s.id,s.data()]))),fail);
-    return ()=>{off();stop()};
+    const unsubscribe=onSnapshot(doc(room,"live","affirmations"),snap=>setConfirmations(snap.data()||null),fail);
+    return ()=>{off();stop();unsubscribe()};
   },[uid,session?.id]);
   const perform=async fn=>{
     if(busy)return;
@@ -67,6 +69,20 @@ export function useCourt({spectator,user,seats,campaign,session,campaignId,sessi
     }));
   }
   const duel=session?.phase==="debate" && stage?.kind==="duel";
+  function affirm(target,turn){
+    if(spectator || !selectedCard || duel || session.phase!=="debate")return;
+    if(!target || !turn)return setError("Aguarde alguém começar a falar.");
+    if(target.ownerUid===uid)return setError("Escolha a fala de outro jogador.");
+    if(confirmations?.confirmed?.[uid]===turn)return setError("Você já confirmou esta fala.");
+    if(!(selectedCard.character?.stamina?.value>=1))return setError("Você precisa de 1 ponto de Concentração.");
+    return perform(async ()=>{
+      try{
+        await setDoc(doc(room,"live","affirmations"),{actor:selectedCard.id,target:target.id,turn});
+      }catch{
+        throw Error("Não foi possível afirmar. Confira a fala atual e sua Concentração.");
+      }
+    });
+  }
   function react(kind,target){
     if(spectator || seats.find(p=>p.id===target)?.memorial)return;
     const actor=selectedCard?.id;
@@ -99,5 +115,5 @@ export function useCourt({spectator,user,seats,campaign,session,campaignId,sessi
   }
   const key=duel?stage.at.toMillis():stage?.round||"initial";
   const entries=Object.values(players).filter(p=>(p.key?.toMillis?.()??p.key)===key);
-  return {spectator,roster,readyCount,canStart,inRoster,stage,seconds,setSeconds,phase,duel,react,participate,finish,choice:(players[uid]?.key?.toMillis?.()??players[uid]?.key)===key?players[uid].choice:"",count:c=>entries.filter(p=>p.choice===c).length};
+  return {affirm,confirmations,spectator,roster,readyCount,canStart,inRoster,stage,seconds,setSeconds,phase,duel,react,participate,finish,choice:(players[uid]?.key?.toMillis?.()??players[uid]?.key)===key?players[uid].choice:"",count:c=>entries.filter(p=>p.choice===c).length};
 }

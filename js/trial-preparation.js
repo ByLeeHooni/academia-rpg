@@ -157,7 +157,7 @@ export function Preparation({
   );
 }
 
-export function MasterMenu({ session, saveArt, close, setPanel }) {
+export function MasterMenu({ session, court, saveArt, close, setPanel }) {
   const [note, setNote] = useState(""),
     [busy, setBusy] = useState(false);
   const save = async (file) => {
@@ -183,7 +183,9 @@ export function MasterMenu({ session, saveArt, close, setPanel }) {
       { className: "hud-close", onClick: close, "aria-label": "Fechar" },
       "×",
     ),
-    h("h2", null, "Configurações do mestre"),
+    h("div",{className:"master-banner"},h("small",null,"TRIBUNAL  /  MESTRE  ·  [M]"),h("h2",null,session.title||"Painel do mestre"),
+      h("div",{className:"control-summary"},h("span",null,({preparacao:"Preparação",debate:"Debate",votacao:"Votação",encerrado:"Veredito"})[session.phase]),
+        h("span",null,court.readyCount+" / "+court.roster.length+" prontos"))),
     h(
       "div",
       { className: "hud-options" },
@@ -194,7 +196,7 @@ export function MasterMenu({ session, saveArt, close, setPanel }) {
         ["profile", "Ficha e expressões"],
         ["camera", "Câmera"],
       ].map(([key, label]) =>
-        h("button", { key, onClick: () => setPanel(key) }, label),
+        h("button", { key, "aria-label":label,"data-tool":key, onClick: () => setPanel(key) }, label),
       ),
     ),
     h("h3", null, "Fundo da preparação"),
@@ -234,7 +236,8 @@ export function SettingsButton({ open }) {
     "button",
     {
       className: "trial-gear",
-      title: "Configurações do mestre",
+      title: "Configurações do mestre (M)",
+      "aria-keyshortcuts":"M",
       "aria-label": "Configurações do mestre",
       onClick: open,
     },

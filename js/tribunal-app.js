@@ -2,7 +2,7 @@ import {labels as EXPRESSION_LABELS,playerSprite} from "./test-sprites.js";
 import {reaction} from "./trial-motion.js?v=still2";
 import {spriteBounds,portraitCrop,standLayout} from "./trial-portrait.js?v=aligned1";
 import { CourtLights, marble, fabric, useMarbleReflection } from "./trial-lighting.js?v=royal1";
-import {speakerFor} from "./trial-voice.js?v=turn1";
+import {speakerFor} from "./trial-voice.js?v=affirm1";
 import {serverTimestamp} from "./transport.js";
 import {toOptimizedSprite} from "./sprite-image.js?v=vertical1";
 import React, { useEffect, useMemo, useRef, useState } from "react";
@@ -15,8 +15,8 @@ import { Bloom, EffectComposer } from "@react-three/postprocessing";
 import { configured, db, doc, collection, query, where, getDoc, getDocs, setDoc, updateDoc, deleteDoc, onSnapshot, arrayUnion } from "./firebase/firebase.js?v=session2";
 import { watchAuth, isGM } from "./firebase/auth.js?v=session2";
 
-import { TrialHUD } from "./trial-hud.js?v=ballot3";
-import { useCourt } from "./trial-live.js?v=extras1";
+import { TrialHUD } from "./trial-hud.js?v=affirm1";
+import { useCourt } from "./trial-live.js?v=affirm1";
 import { useOpening, frameOpening, throneOffset, SEAT_RADIUS, OPENING_MS } from "./trial-opening.js?v=orbit1";
 const h = React.createElement;
 const params = new URLSearchParams(location.search);
@@ -253,20 +253,12 @@ function SpeakerCamera({ expressive, performer, voting, judgeActive, reduced, in
   const ballot=useRef({progress:0,eye:new THREE.Vector3(),aim:new THREE.Vector3(),target:new THREE.Vector3()});
   const throne=useRef(0);
   const seat=useMemo(()=>({eye:new THREE.Vector3(0,1.37,-1.52),rotation:new THREE.Quaternion()}),[]);
-  const { camera, size, gl, scene } = useThree();
-  const angle = useRef(null), zoom = useRef(1);
+  const { camera, size, scene } = useThree();
+  const angle = useRef(null);
   const openingStart=useRef(null);
   const flight=useRef({target:null,speed:0,width:0,slide:0});
   const [x, , z] = playerPosition(index, count);
   const target = Math.atan2(x, z);
-  React.useLayoutEffect(() => {
-    const wheel = e => {
-      e.preventDefault();
-      zoom.current = Math.max(0.12, Math.min(4, zoom.current * Math.exp(e.deltaY * 0.001)));
-    };
-    gl.domElement.addEventListener("wheel", wheel, { passive: false });
-    return () => gl.domElement.removeEventListener("wheel", wheel);
-  }, [gl]);
   useFrame(({clock}, dt) => {
     if (angle.current == null || reduced) angle.current = target;
     if (opening && !reduced) {
@@ -276,7 +268,6 @@ function SpeakerCamera({ expressive, performer, voting, judgeActive, reduced, in
         angle.current=target<0?target+Math.PI*2:target;
         flight.current={target:null,speed:0,width:0,slide:0};
       }
-      zoom.current=1;
       if(t<1) {
         // Follow an updated speaker even during the last part of the sweep.
         frameOpening(camera,size.width/size.height,angle.current,t);
@@ -315,7 +306,7 @@ function SpeakerCamera({ expressive, performer, voting, judgeActive, reduced, in
     const dolly=track.slide+throneOffset(yaw);
     camera.position.set(-z*dolly,.947+track.width*.066,x*dolly);
     camera.lookAt(x*SEAT_RADIUS,aim,z*SEAT_RADIUS);
-    let fov=2*Math.atan(Math.max(.222+track.width*.122,(.217+track.width*.038)*size.height/size.width)*zoom.current*1.41/SEAT_RADIUS)*180/Math.PI;
+    let fov=2*Math.atan(Math.max(.222+track.width*.122,(.217+track.width*.038)*size.height/size.width)*1.41/SEAT_RADIUS)*180/Math.PI;
     // Match the world-space height of the portrait to the HUD square.
     // Keep the same camera and shortest-arc motion used in the debate.
     const shot=ballot.current;
@@ -351,7 +342,7 @@ function SpeakerCamera({ expressive, performer, voting, judgeActive, reduced, in
     // rebuilt every frame, so a reaction cannot accumulate camera drift.
     const move=reaction(reactions.current,performer?.id,cue,seatNumber(index,count),
       clock.elapsedTime,expressive && !reduced && !opening && !performer?.memorial &&
-      !judgeActive && !voting && zoom.current===1);
+      !judgeActive && !voting);
     if(move){
       const gain=(1-throne.current)*(1-shot.progress);
       const tight=Math.max(0,move.push)*gain;
@@ -457,7 +448,7 @@ function Arena({ expressive, voting, judgeArt, judgeActive, display={}, people, 
     h(React.Suspense, { fallback: null },
       duel ? h(DuelCamera,{reduced:reducedMotion,duel,count:people.length}) : focusIndex >= 0 ? h(SpeakerCamera, { expressive, performer:people[focusIndex], voting, judgeActive, reduced:reducedMotion, key: resetSignal, opening, index: focusIndex, count: Math.max(1,people.length) }) : h(CameraRig, { controlsRef, resetSignal }),
       h(Room, { expressive:expressive&&!opening&&!duel, judgeArt, light:display.light, focusIndex, duel, reducedMotion, people, wireframe, onReady: setReady }),
-      focusIndex < 0 && h(OrbitControls, { ref: controlsRef, makeDefault: true, target: ringTarget, enablePan: false, minDistance: 0, maxDistance: Infinity, minPolarAngle: 0.25, maxPolarAngle: 1.48, dampingFactor: 0.08, enableDamping: true, autoRotate: !!autoRotate && !reducedMotion, autoRotateSpeed: 0.55 }),
+      focusIndex < 0 && h(OrbitControls, { ref: controlsRef, makeDefault: true, target: ringTarget, enablePan: false, enableZoom:false, minPolarAngle: 0.25, maxPolarAngle: 1.48, dampingFactor: 0.08, enableDamping: true, autoRotate: !!autoRotate && !reducedMotion, autoRotateSpeed: 0.55 }),
       !duel && !display.light && h(CourtEffects))));
 }
 
@@ -885,11 +876,11 @@ function App() {
           h(Arena, { expressive:session.phase==="debate", voting, judgeArt, judgeActive, display, opening, duel:duelView, people: (court.duel&&!duelView?[]:ring).map(p => { if(extras.includes(p))return p; const ownerUid = p.ownerUid || p.id, trialProfile = presence[p.id]?.characterId === p.id ? presence[p.id] : {}; return { ...p, ownerUid, name: trialProfile.name || p.name || p.player || "Estudante", trialProfile: {...trialProfile,speaking:speaker.active===p.id}, spritePack: spritePack[p.id] || {} }; }), wireframe, autoRotate, resetSignal, focusIndex: court.duel?0:(judgeActive||ring.length && (voting||opening||closeUp)) ? cameraSeat : -1 })),
         h(TrialHUD, { npcId:dummy?.id||activeNpc,ring,testsEnabled,extras,dummy,focusedDummy,poseLocked,controlNpc,candidate,setChoice,spectator, judgeActive, judgeArt, judgeFrames, judgeUpdate, packs, judgePose, display, publishVoice,interrupt:()=>requestTurn(true),
           line:{queued,toggle:queued?leaveLine:()=>requestTurn(),label:myTurn?"Encerrar fala":queued?"Sair da fila · "+(speech.waiting.indexOf(selectedCardId)+1)+"º":"Entrar na fila"},
-          activeVoice:testVoice?.id||speaker.active,opening, saveArt: async file=>{
+          voiceTurn:speaker.turn,activeVoice:testVoice?.id||speaker.active,opening, saveArt: async file=>{
             if(!isMaster)return;
             const preparationArt=file?await toOptimizedSprite(file,1920,1080):"";
             await updateDoc(doc(db,"campaigns",campaignId,"tribunals",sessionId),{preparationArt});
-          }, duelView, court, uid:user.uid, counts, myVote:savedVote, castVote, busy, send, propose:()=>{send(null,"Solicito a abertura da votação.");setPanel("chat")}, message, setMessage,
+          }, duelView, court, uid:user.uid, counts, myVote:savedVote, castVote, busy, send, message, setMessage,
           portrait:p=>playerSprite(spritePack[p.id],p.memorial?"dead":presence[p.id]?.expression), seats, focus, presence, session, phase: phaseName(session?.phase), backUrl, selectedCard, myExpression,
           expressions: EXPRESSIONS, labels: EXPRESSION_LABELS, changeExpression, panel, setPanel, isMaster, error,
           watchId, setWatchId, closeUp, setCloseUp, autoRotate, setAutoRotate, wireframe, setWireframe,
@@ -917,16 +908,18 @@ function App() {
           spriteNote && h("p", { className: "trial-hint trial-sprite-note" }, spriteNote),
           !cast?.[selectedCardId] && spritePack[selectedCardId]?.[myExpression] && h("button", { className: "trial-remove-sprite", type: "button", onClick: () => removeSprite(myExpression) }, "Remover sprite “" + EXPRESSION_LABELS[myExpression] + "”"),
         ),
-        isMaster && h("section", { className: "trial-host-controls" }, h("span", { className: "trial-kicker" }, "CONTROLE DO MESTRE"),
+        isMaster && h("section", { className: "trial-host-controls" }, h("button",{className:"master-back",onClick:()=>setPanel("settings")},"‹ Menu do mestre"),h("h2",null,"Etapas e fala"),
           h("label", { className: "trial-turn-field" }, "FALA EM PAUTA", h("select", { value: session?.currentSpeakerId || session?.currentSpeakerUid || "", disabled: busy, onChange: e => setCurrentSpeaker(e.target.value) }, h("option", { value: "" }, "Sem turno fixo"), ...people.filter(p=>!p.memorial).map(p => h("option", { key: p.id, value: p.id }, p.name || p.player || "Estudante")))),
           h("label",{className:"trial-turn-field"},"TEMPO DO DEBATE",h("select",{value:court.seconds,onChange:e=>court.setSeconds(Number(e.target.value))},...[60,180,300,600,900,1800].map(t=>h("option",{key:t,value:t},t/60+" min")))),
+          h("div",{className:"control-summary"},
+            h("span",null,phaseName(session.phase)),h("span",null,court.readyCount+" / "+court.roster.length+" prontos")),
           h("div", { className: "trial-phase-actions" },
             h("button",{disabled:busy,onClick:()=>setPhase("preparacao")},"Preparação"),
             court.duel && h("button",{disabled:busy,onClick:court.finish},"Finalizar duelo"),
             h("button", { disabled: busy || !court.canStart, title:court.canStart?"Iniciar debate":"Todos devem confirmar na preparação", className: session?.phase === "debate" ? "selected" : "", onClick: () => setPhase("debate") }, "Abrir debate"),
             h("button", { disabled: busy, className: session?.phase === "votacao" ? "selected" : "", onClick: () => setPhase("votacao") }, "Abrir votação"),
             h("button", { disabled: busy, className: session?.phase === "encerrado" ? "selected" : "", onClick: () => setPhase("encerrado") }, "Encerrar"),
-          )),
+          ),h("div",{className:"control-links"},...[["npcs","NPCs"],["judge","Monokuma"],["camera","Câmera"]].map(([id,name])=>h("button",{key:id,onClick:()=>setPanel(id)},name)))),
         h("section", { className: "trial-activity" }, h("div", { className: "trial-section-head" }, h("h2", null, session?.phase === "votacao" ? "Votação" : session?.phase === "encerrado" ? "Resultado" : "Debate"), h("span", null, String(session?.messages?.length || 0) + " mensagens")),
           h("div", { className: "trial-messages" }, ...(session?.messages || []).slice(-80).map((item, i) => {
             const person = people.find(p => item.characterId ? p.id === item.characterId : (p.ownerUid || p.id) === item.uid);

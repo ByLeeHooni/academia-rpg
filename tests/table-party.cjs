@@ -98,9 +98,10 @@ async function run() {
     await m.click('[data-card="hero"]');
     assert.equal(await m.locator("#properties").isVisible(), false);
     const hero = p.locator('[data-card="hero"]');
-    await hero.hover();
+    const corner = { position: { x: 2, y: 2 } };
+    await hero.hover(corner);
     await p.waitForSelector("#pieces img.hovered");
-    await hero.click();
+    await hero.click(corner);
     await p.mouse.move(200, 180);
     assert.ok(await hero.evaluate((el) => el.classList.contains("active")));
     if (process.env.SHOT)

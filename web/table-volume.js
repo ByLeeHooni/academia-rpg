@@ -1,6 +1,5 @@
 import * as T from "three";
 import { createOutline } from "./table-outline.js";
-import { opaque } from "../js/table-hit.js";
 import { hall } from "./table-hall.js";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import { clone } from "three/addons/utils/SkeletonUtils.js";
@@ -78,6 +77,7 @@ export function createVolume(view, url, notify) {
   lights(scene);
   let hallEnabled = false,
     walking = false,
+    immersive = false,
     room = null,
     heading = 0,
     pitch = -0.18;
@@ -98,11 +98,13 @@ export function createVolume(view, url, notify) {
 
     invalidate();
   }
-  function walk(enabled) {
+  function walk(enabled, fullscreen) {
+    const entering = enabled && !walking;
     walking = enabled;
+    immersive = fullscreen;
     if (room) room.visible = enabled && hallEnabled;
     scene.fog = enabled ? new T.FogExp2(0x52434a, 0.047) : null;
-    if (enabled) resetWalk();
+    if (entering) resetWalk();
   }
   const world = new T.Group();
   scene.add(world);
@@ -133,7 +135,7 @@ export function createVolume(view, url, notify) {
       frame = null;
       if (!canvas.hidden) {
         renderer.render(scene, camera);
-        if (!walking) outline(scene, camera, pieces, selected, hovered);
+        if (!immersive) outline(scene, camera, pieces, selected, hovered);
       }
     });
   };
@@ -198,18 +200,24 @@ export function createVolume(view, url, notify) {
       ray.ray.at(200, new T.Vector3());
     return [800 + pos.x * 100, 450 + (pos.z * 900) / depth];
   }
+  // Anchor the drag to the projected feet, even if the grab starts above the horizon.
+  function footOffset(i, e) {
+    const rect = canvas.getBoundingClientRect();
+    const feet = pieces[i].position.clone();
+    feet.y = 0;
+    feet.project(camera);
+    return {
+      x: rect.left + ((feet.x + 1) * rect.width) / 2 - e.clientX,
+      y: rect.top + ((1 - feet.y) * rect.height) / 2 - e.clientY,
+    };
+  }
   function pick(e) {
     cast(e);
     for (const hit of ray.intersectObjects(pieces, true)) {
       let node = hit.object;
       while (node && !node.userData.tablePiece) node = node.parent;
       if (!node) continue;
-      if (hit.object === node.userData.face && hit.uv) {
-        const tex = hit.object.material.map;
-        tex.updateMatrix();
-        const uv = tex.transformUv(hit.uv.clone());
-        if (!opaque(tex.image, uv.x, uv.y)) continue;
-      }
+
       return pieces.indexOf(node);
     }
   }
@@ -284,10 +292,10 @@ export function createVolume(view, url, notify) {
     g.scale.setScalar(p.size * 0.16);
     const yaw = -T.MathUtils.degToRad(p.rotation || 0);
     const pitch = T.MathUtils.degToRad(p.pitch || 0);
-    const { face, height, actor, model } = g.userData;
+    const { face, height, model } = g.userData;
     if (face) {
       face.rotation.set(pitch, yaw, 0, "YXZ");
-      const offset = actor ? 0.483 : 0.5;
+      const offset = p.slot !== undefined ? 0.483 : 0.5;
       face.position.set(
         0,
 
@@ -352,41 +360,20 @@ export function createVolume(view, url, notify) {
       world.add(g);
       pieces.push(g);
       g.userData.tablePiece = true;
-      const shadow = mesh(
-        g,
-        new T.PlaneGeometry(1.65, 1.18),
-        new T.MeshBasicMaterial({
-          map: new T.CanvasTexture(shade),
-          transparent: true,
-          depthWrite: false,
-        }),
-        0.002,
-      );
-      shadow.rotation.x = -Math.PI / 2;
-      shadow.position.x = 0.1;
-      if (p.kind === "actor") {
-        shadow.scale.set(0.96, 1.48, 1);
-        shadow.position.z = 0.09;
-        shadow.position.x = 0.025;
-        shadow.rotation.z = -0.41;
-      }
-      shadow.raycast = () => {};
-
-      if (p.kind === "actor") {
-        const contact = mesh(
+      if (p.kind === "model") {
+        const shadow = mesh(
           g,
-          new T.PlaneGeometry(1.12, 0.48),
+          new T.PlaneGeometry(1.65, 1.18),
           new T.MeshBasicMaterial({
             map: new T.CanvasTexture(shade),
             transparent: true,
             depthWrite: false,
           }),
-          0.003,
+          0.002,
         );
-        contact.rotation.x = -Math.PI / 2;
-        contact.raycast = () => {};
-      }
-      if (p.kind === "model") {
+        shadow.rotation.x = -Math.PI / 2;
+        shadow.position.x = 0.1;
+        shadow.raycast = () => {};
         model(p.file)
           .then((original) => {
             if (!g.parent) return;
@@ -413,7 +400,6 @@ export function createVolume(view, url, notify) {
           height / 2 + 0.08,
         );
         if (p.kind === "actor") {
-          g.userData.actor = true;
           if (p.slot !== undefined) {
             const tex = face.material.map;
             tex.repeat.set(0.25, 1);
@@ -466,6 +452,7 @@ export function createVolume(view, url, notify) {
       updateWalk();
     },
     point,
+    footOffset,
     pick,
     draw,
     hide,

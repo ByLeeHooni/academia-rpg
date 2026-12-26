@@ -4,7 +4,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width,initial-scale=1" />
     <title>Mesa virtual • Shattered Reverie</title>
-    <link rel="stylesheet" href="css/tabletop.css?v=rim1" />
+    <link rel="stylesheet" href="css/tabletop.css?v=aim2" />
   </head>
   <body>
     <header>
@@ -45,6 +45,19 @@
     </header>
     <div id="orbit" class="glass" hidden>
       <button id="explore">Explorar</button>
+      <button
+        id="firstPerson"
+        aria-pressed="false"
+        title="Alternar câmera em primeira pessoa (WASD)"
+      >
+        1ª pessoa
+      </button>
+      <button
+        data-aim
+        data-icon="fit"
+        title="Travar mira (L)"
+        aria-pressed="false"
+      ></button>
       <button id="left" title="Girar à esquerda">↶</button>
       <button id="up" title="Elevar câmera">↑</button>
       <button id="down" title="Baixar câmera">↓</button>
@@ -53,6 +66,12 @@
     <div id="walkbar" hidden>
       <button id="leave">← Mesa</button><button id="home">Reenquadrar</button
       ><button id="hall">Corredor</button><button id="hud">Ocultar · H</button>
+      <button
+        data-aim
+        data-icon="fit"
+        title="Travar mira (L)"
+        aria-pressed="false"
+      ></button>
     </div>
     <div id="pad" hidden>
       <button data-key="a">←</button><button data-key="w">↑</button
@@ -82,6 +101,7 @@
       </filter>
     </svg>
     <main id="viewport">
+      <div id="reticle" hidden aria-hidden="true"></div>
       <div id="board">
         <div id="grid" hidden></div>
         <svg id="ink" viewBox="0 0 1600 900"></svg>
@@ -222,9 +242,15 @@
         pelo mesmo menu. A mesa avulsa fica neste navegador.
       </p>
       <p>
-        Em 3D, escolha Explorar. Ande com W A S D, use Q e E para ajustar a
-        altura, arraste para olhar e pressione Esc para sair. H oculta os
-        controles.
+        No 3D, clique em 1ª pessoa ou use WASD para caminhar com as ferramentas
+        à vista. Q desce e E sobe. Arraste para olhar. Escolha Explorar para uma
+        vista imersiva e pressione H para ocultar os controles.
+      </p>
+      <p>
+        Use o botão de mira ou L para olhar com o mouse livremente. Na mesa,
+        clique para selecionar a peça no centro da mira. Esc solta o mouse. Com
+        o mouse livre, Esc sai da vista em primeira pessoa. No 3D, use a barra
+        de ferramentas para marcar e apagar.
       </p>
       <p>
         Em 2.5D, as imagens ficam em pé. Em 3D, arraste com o botão direito ou
@@ -251,6 +277,6 @@
       </footer>
     </dialog>
     <script src="js/sfx.js?v=cue1"></script>
-    <script type="module" src="js/tabletop.js?v=rim1"></script>
+    <script type="module" src="js/tabletop.js?v=aim2"></script>
   </body>
 </html>

@@ -161,6 +161,72 @@ server.listen(0, "127.0.0.1", async () => {
     await p.goto(base + "other");
     await p.waitForSelector("#dice button");
     assert.equal(await p.locator("#pieces img").count(), 0);
+    await p.click("#import");
+    const actorFile = p.waitForEvent("filechooser");
+    await p.click('[data-kind="actor"]');
+    await (await actorFile).setFiles("assets/investigadores.png");
+    await p.waitForSelector("#import:enabled");
+    // The middle of this atlas is the transparent gap between investigators.
+    for (const mode of ["flat", "tilt", "space"]) {
+      await p.click("#" + mode);
+      await p.waitForSelector("#" + mode + "[aria-pressed=true]");
+      await p.click("#dismiss");
+      await p.mouse.click(530, 405);
+      assert.equal(await p.locator("#properties").isVisible(), false, mode);
+      await p.mouse.click(660, 405);
+      assert.equal(await p.locator("#properties").isVisible(), true, mode);
+    }
+    await p.click("#dismiss");
+    await p.keyboard.down("w");
+    await p.waitForSelector("#firstPerson[aria-pressed=true]");
+    await p.keyboard.up("w");
+    assert.ok(await p.locator("#tools").isVisible());
+    await p.click("#fit");
+    const pose = await p.locator("#pieces img").getAttribute("style");
+    await p.click("#orbit [data-aim]");
+    await p.waitForSelector("#reticle");
+    assert.equal(
+      await p.evaluate(() => document.pointerLockElement?.id),
+      "viewport",
+    );
+    await p.mouse.down();
+    await p.mouse.up();
+    await p.waitForSelector("#properties");
+    const front = await p.screenshot();
+    await p.mouse.move(710, 431);
+    await p.waitForTimeout(200);
+    assert.ok(!front.equals(await p.screenshot()));
+    await p.keyboard.press("Escape");
+    await p.waitForSelector("#reticle", { state: "hidden" });
+    assert.equal(await p.locator("#pieces img").getAttribute("style"), pose);
+    await p.click("#fit");
+    await p.mouse.move(660, 286);
+    await p.mouse.down();
+    await p.mouse.move(690, 286, { steps: 4 });
+    await p.mouse.up();
+    const [left, top] = await p
+      .locator("#pieces img")
+      .evaluate((img) => [
+        parseFloat(img.style.left),
+        parseFloat(img.style.top),
+      ]);
+    assert.ok(
+      left > 50 && left < 52 && Math.abs(top - 50) < 0.1,
+      "drag at eye level",
+    );
+    await p.click("#explore");
+    await p.keyboard.press("l");
+    await p.waitForSelector("#reticle");
+    await p.keyboard.press("l");
+    await p.waitForSelector("#reticle", { state: "hidden" });
+    await p.click("#leave");
+    await p.waitForSelector("#firstPerson[aria-pressed=true]");
+    await p.click("#tilt");
+    await p.waitForSelector("#tilt[aria-pressed=true]");
+    assert.equal(
+      await p.locator("#firstPerson").getAttribute("aria-pressed"),
+      "false",
+    );
     assert.deepEqual(errors, []);
     console.log("Tabletop OK");
   } catch (e) {

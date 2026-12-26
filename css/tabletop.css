@@ -493,7 +493,6 @@ footer {
   cursor: grab;
   pointer-events: auto;
   transform: translate(-50%, -50%) rotate(var(--angle));
-  filter: drop-shadow(0 4px 4px #0006);
 }
 #pieces img.round {
   border-radius: 50%;
@@ -502,7 +501,7 @@ footer {
   border: 3px solid var(--gold);
 }
 #pieces img:is(.active, .hovered) {
-  filter: url(#white-rim) drop-shadow(0 3px 4px #0008);
+  filter: url(#white-rim);
 }
 #pieces img:active {
   cursor: grabbing;
@@ -626,11 +625,68 @@ footer {
   }
 }
 
-#orbit #explore {
+#orbit :is(#explore, #firstPerson) {
   width: auto;
   font-size: 14px;
+  white-space: nowrap;
+}
+#orbit #explore {
   background: var(--gold);
   color: #191925;
+}
+#reticle {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  z-index: 1;
+  transform: translate(-50%, -50%);
+  pointer-events: none;
+  width: 22px;
+  height: 22px;
+  background:
+    linear-gradient(white, white) center / 2px 100% no-repeat,
+    linear-gradient(white, white) center / 100% 2px no-repeat;
+  filter: drop-shadow(0 1px 1px #000);
+}
+#reticle::before {
+  content: "";
+  position: absolute;
+  inset: 7px;
+  border-radius: 50%;
+  background: var(--gold);
+  border: 2px solid #191925;
+}
+#reticle::after {
+  content: "Esc · Soltar mira";
+  position: absolute;
+  top: 36px;
+  left: 50%;
+  transform: translateX(-50%);
+  background: #10101cdc;
+  padding: 5px 9px;
+  border-radius: 6px;
+  font-size: 12px;
+  white-space: nowrap;
+  animation: aimHint 3s forwards;
+}
+@keyframes aimHint {
+  0%,
+  80% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+  }
+}
+@media (max-width: 440px) {
+  #orbit button {
+    width: 30px;
+    padding: 0 6px;
+  }
+  #walkbar {
+    flex-wrap: wrap;
+    max-width: calc(100vw - 12px);
+  }
 }
 #imports {
   overflow: auto;
@@ -644,8 +700,7 @@ footer {
 }
 .walking > header,
 .walking > .glass,
-.walking #orbit,
-.walking #result {
+.walking #orbit {
   display: none;
 }
 .walking #viewport {

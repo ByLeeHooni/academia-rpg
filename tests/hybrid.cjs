@@ -364,6 +364,11 @@ async function main() {
     await p.getByText("Salvar pacote").click();
     await p.waitForSelector("dialog", { state: "hidden" });
     await p.goto(base + "#campanha-school");
+    await p.locator('[data-a="tabletop"]').click();
+    await p.waitForURL(/tabletop(?:\.html)?\?campaign=school/);
+    await p.waitForSelector("#dice button");
+    await p.locator("#back").click();
+    await p.waitForURL(base + "#campanha-school");
     await p.locator(".pack-pick:has([data-assign=hero]) .dd-b").click();
     await p
       .getByText("Aventura", { exact: true })

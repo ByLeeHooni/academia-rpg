@@ -1,0 +1,149 @@
+<!doctype html>
+<html lang="pt-BR">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>Mesa virtual • Shattered Reverie</title>
+    <link rel="stylesheet" href="css/tabletop.css" />
+  </head>
+  <body>
+    <header>
+      <a
+        id="back"
+        href="./#campanhas"
+        title="Voltar às campanhas"
+        aria-label="Voltar à campanha"
+        data-icon="back"
+      ></a>
+      <div class="brand">
+        <span data-icon="d20"></span>
+        <div><strong>Tabletop</strong><small>Mesa local</small></div>
+      </div>
+      <div class="views">
+        <button id="flat" aria-pressed="true" data-icon="map">Planta</button
+        ><button id="tilt" data-icon="layers">Perspectiva</button>
+      </div>
+      <div class="actions">
+        <button id="import" class="gold" data-icon="plus">Importar</button
+        ><button id="undo" title="Desfazer (Ctrl + Z)" data-icon="undo"></button
+        ><button id="redo" title="Refazer (Ctrl + Y)" data-icon="redo"></button
+        ><button id="help" title="Como jogar" data-icon="help"></button
+        ><button id="full" title="Tela cheia" data-icon="full"></button>
+      </div>
+    </header>
+    <main id="viewport">
+      <div id="board">
+        <div id="grid" hidden></div>
+        <svg id="ink" viewBox="0 0 1600 900"></svg>
+        <div id="pieces"></div>
+      </div>
+    </main>
+    <nav id="tools" class="glass" aria-label="Ferramentas">
+      <button
+        data-tool="select"
+        data-icon="cursor"
+        title="Mover peças (V)"
+        aria-pressed="true"
+      ></button>
+      <button
+        data-tool="hand"
+        data-icon="hand"
+        title="Arrastar mapa (H)"
+      ></button>
+      <button
+        data-tool="ruler"
+        data-icon="ruler"
+        title="Medir distância (R)"
+      ></button>
+      <button data-tool="pen" data-icon="pen" title="Desenhar (P)"></button>
+      <button data-tool="ping" data-icon="pin" title="Sinalizar (S)"></button>
+      <button
+        data-tool="erase"
+        data-icon="erase"
+        title="Apagar traço (E)"
+      ></button>
+      <hr />
+      <button
+        id="lines"
+        data-icon="grid"
+        title="Grade de 1,5 m (G)"
+        aria-pressed="false"
+      ></button>
+    </nav>
+    <aside class="glass" hidden id="properties">
+      <div class="title">
+        <strong id="selectedName"></strong
+        ><button id="dismiss" title="Fechar" data-icon="close"></button>
+      </div>
+      <label
+        >Tamanho<input type="range" id="size" min="2" max="100" step=".25"
+      /></label>
+      <label
+        >Rotação<input type="range" id="rotation" min="-180" max="180"
+      /></label>
+      <div class="row">
+        <button id="duplicate">Duplicar</button
+        ><button id="remove">Remover</button>
+      </div>
+    </aside>
+    <div class="glass zoom">
+      <button id="minus" data-icon="minus" title="Afastar"></button
+      ><output id="scale">100%</output
+      ><button id="plus" data-icon="plus" title="Aproximar"></button
+      ><button id="fit" data-icon="fit" title="Centralizar (F)"></button>
+    </div>
+    <div id="tray" class="glass">
+      <div id="dice"></div>
+      <button id="roll">Rolar D20</button>
+    </div>
+    <div id="result" hidden role="status"></div>
+    <dialog id="imports">
+      <div class="title">
+        <h2>Importar</h2>
+        <button data-close data-icon="close" title="Fechar"></button>
+      </div>
+      <button data-kind="map" data-icon="map">
+        <span>Mapa<small>Define o fundo da mesa</small></span>
+      </button>
+      <button data-kind="object" data-icon="layers">
+        <span>Objetos<small>Imagens móveis com transparência</small></span>
+      </button>
+      <button data-kind="token" data-icon="users">
+        <span>Personagens<small>Retratos em peças circulares</small></span>
+      </button>
+      <p>PNG, JPG ou WebP · até 20 MB por imagem</p>
+    </dialog>
+    <input
+      type="file"
+      id="files"
+      accept="image/png,image/jpeg,image/webp"
+      hidden
+    />
+    <dialog id="guide">
+      <h2>Mesa virtual</h2>
+      <p>
+        Este protótipo guarda a mesa neste navegador. As ações ainda não são
+        compartilhadas com outros jogadores.
+      </p>
+      <p>
+        Arraste uma peça para movê-la ou o chão para deslocar a mesa. Use a roda
+        do mouse para aproximar. Clique em uma peça para girar, redimensionar,
+        duplicar ou remover.
+      </p>
+      <p>
+        Use a régua para medir, a caneta para marcar e a borracha para apagar um
+        traço. Cada quadrado da grade vale 1,5 m.
+      </p>
+      <p>
+        Selecione um dado e clique em Rolar. Esc volta ao cursor. F centraliza a
+        mesa.
+      </p>
+      <footer>
+        <button id="reset">Limpar mesa</button
+        ><button class="gold" data-close>Entendi</button>
+      </footer>
+    </dialog>
+    <script src="js/sfx.js?v=cue1"></script>
+    <script type="module" src="js/tabletop.js"></script>
+  </body>
+</html>

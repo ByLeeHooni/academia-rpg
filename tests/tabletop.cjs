@@ -1,0 +1,91 @@
+const { chromium } = require("playwright-core"),
+  assert = require("node:assert/strict"),
+  path = require("path"),
+  fs = require("fs");
+const server = require("http").createServer((req, res) => {
+  const file = path.resolve(
+    "dist",
+    "." + new URL(req.url, "http://localhost").pathname,
+  );
+  if (
+    !file.startsWith(path.resolve("dist") + path.sep) ||
+    !fs.existsSync(file)
+  ) {
+    res.writeHead(404);
+    res.end();
+    return;
+  }
+  res.setHeader(
+    "Content-Type",
+    { ".js": "text/javascript", ".html": "text/html", ".css": "text/css" }[
+      path.extname(file)
+    ] || "application/octet-stream",
+  );
+  res.end(fs.readFileSync(file));
+});
+server.listen(0, "127.0.0.1", async () => {
+  let browser;
+  try {
+    browser = await chromium.launch({
+      channel: process.env.BROWSER_CHANNEL || "msedge",
+    });
+    const p = await browser.newPage({ viewport: { width: 1320, height: 780 } });
+    const errors = [];
+    p.on("pageerror", (e) => errors.push(e.message));
+    p.setDefaultTimeout(4000);
+    const base =
+      "http://127.0.0.1:" + server.address().port + "/tabletop.html?campaign=";
+    await p.goto(base + "school");
+    await p.waitForSelector("#dice button");
+    if (process.env.SHOT) await p.screenshot({ path: "../outputs/mesa.png" });
+    assert.equal(await p.locator("#pieces img").count(), 0);
+    assert.equal(await p.locator("#grid").isVisible(), false);
+    for (const kind of ["map", "object", "token"]) {
+      await p.click("#import");
+      const chooser = p.waitForEvent("filechooser");
+      await p.click('[data-kind="' + kind + '"]');
+      await (await chooser).setFiles("assets/affirmation.png");
+      await p.waitForSelector("#imports", { state: "hidden" });
+      await p.waitForSelector("#import:enabled");
+    }
+    const piece = p.locator("img.round");
+    const box = await piece.boundingBox();
+    await p.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+    await p.mouse.down();
+    await p.mouse.move(525, 310, { steps: 6 });
+    await p.mouse.up();
+    await p.locator("#rotation").press("End");
+    await p.locator("#size").press("ArrowRight");
+    const read = () => piece.evaluate((el) => el.style.cssText);
+    const before = await read();
+    console.log(before);
+    assert.match(before, /180deg/);
+    assert.doesNotMatch(before, /left: 50%/);
+    await p.reload();
+    await piece.waitFor();
+    assert.equal(await read(), before);
+    await p.click("#tilt");
+    await p.click("#lines");
+    await p.click("#roll");
+    assert.ok(await p.locator("#result b").isVisible());
+    await p.click('[data-tool="pen"]');
+    await p.mouse.move(440, 310);
+    await p.mouse.down();
+    await p.mouse.move(550, 450, { steps: 12 });
+    await p.mouse.up();
+    assert.equal(await p.locator("polyline").count(), 1);
+    await p.click("#undo");
+    assert.equal(await p.locator("polyline").count(), 0);
+    await p.goto(base + "other");
+    await p.waitForSelector("#dice button");
+    assert.equal(await p.locator("#pieces img").count(), 0);
+    assert.deepEqual(errors, []);
+    console.log("Tabletop OK");
+  } catch (e) {
+    console.error(e);
+    process.exitCode = 1;
+  } finally {
+    await browser?.close();
+    server.close();
+  }
+});

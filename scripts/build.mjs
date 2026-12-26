@@ -1,7 +1,7 @@
 import { build } from "esbuild";
 import { cp, mkdir } from "node:fs/promises";
 await mkdir("dist", { recursive: true });
-for (const name of ["js", "css", "assets", "index.html", "tribunal.html"])
+for (const name of ["js", "css", "assets", "index.html", "tribunal.html", "tabletop.html"])
   await cp(name, "dist/" + name, { recursive: true });
 await build({
   entryPoints: { transport: "web/data.ts" },

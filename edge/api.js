@@ -1,4 +1,5 @@
 import { DurableObject } from "cloudflare:workers";
+import { tableFile, tableMessage, refreshTables } from "./table.js";
 import wasm from "./target/wasm32-unknown-unknown/release/reverie_edge.wasm";
 const encoder = new TextEncoder(),
   decoder = new TextDecoder();
@@ -96,6 +97,7 @@ export class Reverie extends DurableObject {
     if(msg.length>16000)return ws.close(1009);
     let packet;
     try{packet=JSON.parse(msg)}catch{return ws.close(1008)}
+    if(state.table || packet?.table)return tableMessage(this,ws,state,packet);
     if(!state.room && typeof packet?.join==="string" && this.voiceAccess(state.uid,packet.join)){
       state.room=packet.join;
       state.peer=crypto.randomUUID();
@@ -132,10 +134,12 @@ export class Reverie extends DurableObject {
     ws.close(1011);
   }
   broadcast(roots) {
+    if(roots.some(r=>["cards","campaigns","cast","frames"].includes(r)))refreshTables(this,roots);
     for (const ws of this.ctx.getWebSockets()) {
       try {
         const state = ws.deserializeAttachment();
         if (state.expires < Date.now()) ws.close(1000);
+        else if(state.table)continue;
         else if(state.room){
           if((roots.includes("campaigns")||roots.includes("tribunals")) && !this.voiceAccess(state.uid,state.room))ws.close(1008);
         }
@@ -311,13 +315,14 @@ export class Reverie extends DurableObject {
       ws.serializeAttachment({ expires: Date.now() + 20000 });
       return new Response(null, { status: 101, webSocket: client });
     }
-    if (req.method !== "POST" || !["/api/read", "/api/commit"].includes(path))
+    if (req.method !== "POST" || !["/api/read", "/api/commit", "/api/table"].includes(path))
       return new Response(null, { status: 404 });
-    if (+req.headers.get("Content-Length") > 10485760) return fail(413);
+    if (+req.headers.get("Content-Length") > (path==="/api/table"?33554432:10485760)) return fail(413);
     const auth = req.headers.get("Authorization");
     if (!auth?.startsWith("Bearer ")) return fail(403);
     const uid = await this.identify(auth.slice(7)).catch(() => null);
     if (!uid) return fail(401);
+    if(path==="/api/table")return tableFile(this,uid,req);
     const payload = await req.json().catch(() => null);
     if (!payload || typeof payload !== "object") return fail(400);
     try {

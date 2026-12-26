@@ -1,0 +1,186 @@
+// Campaign tabletop. Never accept a player identity or sheet contents from a client.
+const valid = (id) => typeof id === "string" && /^[\w-]{1,128}$/.test(id);
+const read = (sql, path) =>
+  JSON.parse(
+    [...sql.exec("SELECT data FROM docs WHERE path=?", path)][0]?.data ||
+      "null",
+  );
+function access(sql, id, uid) {
+  if (!valid(id)) return;
+  const c = read(sql, "campaigns/" + id);
+  if (!c) return;
+  if (c.ownerUid === uid) return "master";
+  if (Array.isArray(c.members) && c.members.includes(uid)) return "player";
+}
+function init(sql) {
+  sql.exec(
+    "CREATE TABLE IF NOT EXISTS table_players(camp TEXT,uid TEXT,pose TEXT,PRIMARY KEY(camp,uid));CREATE TABLE IF NOT EXISTS table_assets(camp TEXT,part INTEGER,data BLOB,PRIMARY KEY(camp,part))",
+  );
+}
+function roster(sql, id) {
+  const rows = sql.exec(
+    "SELECT substr(path,7) id,json_extract(data,'$.ownerUid') uid,json_extract(data,'$.character.name') name FROM docs WHERE parent='cards' AND json_extract(data,'$.character.camp')=? ORDER BY path",
+    id,
+  );
+  return Array.from(rows).filter((r) => valid(r.id));
+}
+function snapshot(sql, table) {
+  const cards = roster(sql, table);
+  const poses = [];
+  for (const row of sql.exec(
+    "SELECT uid,pose FROM table_players WHERE camp=?",
+    table,
+  )) {
+    const pose = JSON.parse(row.pose);
+    if (
+      cards.some((c) => c.uid === row.uid && c.id === pose.card) &&
+      access(sql, table, row.uid)
+    )
+      poses.push(pose);
+  }
+  return {
+    poses,
+    cards,
+    hasScene: !![
+      ...sql.exec("SELECT 1 FROM table_assets WHERE camp=? LIMIT 1", table),
+    ].length,
+  };
+}
+function publish(game, table, packet, except) {
+  const data = JSON.stringify(packet);
+  for (const peer of game.ctx.getWebSockets()) {
+    const meta = peer.deserializeAttachment();
+    if (meta?.table !== table || peer === except) continue;
+    try {
+      if (meta.expires < Date.now()) peer.close(1000);
+      else if (!access(game.sql, table, meta.uid)) peer.close(1008);
+      else peer.send(data);
+    } catch {}
+  }
+}
+export function refreshTables(game, roots) {
+  const tables = new Set(
+    game.ctx
+      .getWebSockets()
+      .map((ws) => ws.deserializeAttachment()?.table)
+      .filter(Boolean),
+  );
+  for (const table of tables)
+    publish(game, table, {
+      sync: snapshot(game.sql, table),
+      refreshArt: roots.includes("cast") || roots.includes("frames"),
+    });
+}
+export function tableMessage(game, ws, state, packet) {
+  const sql = game.sql,
+    table = state.table || packet?.table,
+    uid = state.uid;
+  const role = access(sql, table, uid);
+  if (!role || state.room) return ws.close(1008);
+  const send = (data) => ws.send(JSON.stringify(data));
+  if (!state.table) {
+    init(sql);
+    ws.serializeAttachment({ ...state, table });
+    return send({ role, sync: snapshot(sql, table) });
+  }
+  if (packet?.ping) return;
+  if (packet?.leave) {
+    sql.exec("DELETE FROM table_players WHERE camp=? AND uid=?", table, uid);
+    return publish(game, table, { sync: snapshot(sql, table) });
+  }
+  const { card, x, y, rotation, pitch, size } = packet || {};
+  if (!valid(card)) return send({ error: true });
+  const owns = [
+    ...sql.exec(
+      "SELECT 1 FROM docs WHERE path=? AND json_extract(data,'$.ownerUid')=? AND json_extract(data,'$.character.camp')=?",
+      "cards/" + card,
+      uid,
+      table,
+    ),
+  ].length;
+  if (!owns) return send({ error: true });
+  const previous = JSON.parse(
+    [
+      ...sql.exec(
+        "SELECT pose FROM table_players WHERE camp=? AND uid=?",
+        table,
+        uid,
+      ),
+    ][0]?.pose || "null",
+  );
+  const joining = packet.join === true;
+  if (!joining && previous?.card !== card) return send({ error: true });
+  if (
+    ![x, y, rotation, pitch, size].every(Number.isFinite) ||
+    x < 0 ||
+    x > 1600 ||
+    y < 0 ||
+    y > 900 ||
+    rotation < 0 ||
+    rotation > 360 ||
+    pitch < 0 ||
+    pitch > 360 ||
+    size < 2 ||
+    size > 100
+  )
+    return send({ error: true });
+  const pose = { card, x, y, rotation, pitch, size };
+  if (joining || packet.final)
+    sql.exec(
+      "INSERT OR REPLACE INTO table_players VALUES(?,?,?)",
+      table,
+      uid,
+      JSON.stringify(pose),
+    );
+  if (joining) return publish(game, table, { sync: snapshot(sql, table) });
+  publish(game, table, { pose }, ws);
+}
+export async function tableFile(game, uid, req) {
+  const sql = game.sql,
+    params = new URL(req.url).searchParams,
+    table = params.get("campaign"),
+    card = params.get("card");
+  const denied = () => new Response(null, { status: 403 });
+  const role = access(sql, table, uid);
+  if (!role) return denied();
+  init(sql);
+  if (card !== null) {
+    if (!valid(card) || !roster(sql, table).some((c) => c.id === card))
+      return denied();
+    const pack = read(sql, "campaigns/" + table + "/cast/" + card)?.pack;
+    const frame = valid(pack)
+      ? read(sql, "spritePacks/" + pack + "/frames/idle")
+      : null;
+    return Response.json({ sprite: frame?.dataUrl || null });
+  }
+  if (params.has("publish")) {
+    if (role !== "master") return denied();
+    const bytes = await req.arrayBuffer();
+    if (!bytes.byteLength || bytes.byteLength > 32 * 1024 * 1024)
+      return new Response(null, { status: 413 });
+    if (access(sql, table, uid) !== "master") return denied();
+    game.ctx.storage.transactionSync(() => {
+      sql.exec("DELETE FROM table_assets WHERE camp=?", table);
+      for (let i = 0; i < bytes.byteLength; i += 1000000)
+        sql.exec(
+          "INSERT INTO table_assets VALUES(?,?,?)",
+          table,
+          i,
+          bytes.slice(i, i + 1000000),
+        );
+    });
+    publish(game, table, { scene: true });
+    return new Response("ok");
+  }
+  const rows = sql.exec(
+    "SELECT data FROM table_assets WHERE camp=? ORDER BY part",
+    table,
+  );
+  return new Response(
+    new Blob(
+      Array.from(rows, (r) => r.data),
+      { type: "application/octet-stream" },
+    ),
+    { headers: { "Cache-Control": "no-store" } },
+  );
+}

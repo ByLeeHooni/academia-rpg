@@ -29,6 +29,7 @@ module.exports = async function start() {
       return game.fetch(r)
     }}`,
       },
+      { type:"ESModule",path:"edge/table.js",contents:fs.readFileSync("edge/table.js","utf8") },
       { type: "CompiledWasm", path: file, contents: fs.readFileSync(file) },
     ],
     durableObjects: { GAME: { className: "Local", useSQLite: true } },

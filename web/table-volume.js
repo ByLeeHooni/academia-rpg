@@ -90,7 +90,7 @@ export function createVolume(view, url, notify) {
     camera.position.copy(eye);
     camera.rotation.set(pitch, -heading, 0, "YXZ");
     camera.updateMatrixWorld();
-    pieces.forEach(orient);
+
     invalidate();
   }
   function walk(enabled) {
@@ -169,7 +169,7 @@ export function createVolume(view, url, notify) {
     camera.setViewOffset(width, height, -dx, -dy, width, height);
     camera.updateProjectionMatrix();
     camera.updateMatrixWorld();
-    pieces.forEach(orient);
+
     invalidate();
   }
   function cast(e) {
@@ -262,60 +262,31 @@ export function createVolume(view, url, notify) {
     overlay.needsUpdate = true;
     invalidate();
   }
-  // Keep cutouts facing the reader. Anchor the bottom at the base in screen space.
-  function orient(g) {
-    const face = g.userData.face;
-    if (!face) return;
-    if (g.userData.actor) {
-      face.rotation.set(
-        0,
-        flat
-          ? 0
-          : Math.atan2(
-              camera.position.x - g.position.x,
-              camera.position.z - g.position.z,
-            ),
-        0,
-      );
-      face.rotation.y += g.userData.rotation;
-      face.position.set(0, g.userData.height * 0.483, 0);
-      return;
-    }
-    face.quaternion.copy(camera.quaternion);
-    face.rotateZ(g.userData.rotation);
-    const bottom = new T.Vector3(0, 0.08, 0);
-    const localCamera = g.worldToLocal(camera.position.clone());
-    const offset = g.userData.height / 2;
-    if (flat) {
-      const up = camera.up.clone().applyQuaternion(camera.quaternion);
-      face.position
-        .copy(bottom)
-        .addScaledVector(up, offset)
-        .addScaledVector(
-          camera.getWorldDirection(new T.Vector3()),
-          (-offset * (1 - up.y)) / 0.75,
-        );
-    } else {
-      const direction = localCamera.sub(bottom);
-      const up = new T.Vector3(0, 1, 0).applyQuaternion(camera.quaternion);
-      face.position.copy(bottom).addScaledVector(up, offset);
-      // Push the cutout toward the lens along its sightline so it clears the table.
-      if (face.position.y < offset)
-        face.position.addScaledVector(
-          direction,
-          (offset - face.position.y) / Math.max(0.01, direction.y),
-        );
-    }
-  }
+  // The piece owns both angles. Camera transforms must never rewrite its pose.
   function position(i, p) {
     const g = pieces[i];
     if (!g) return;
     g.position.set((p.x - 800) / 100, 0.012, ((p.y - 450) * depth) / 900);
     g.scale.setScalar(p.size * 0.16);
-    if (p.kind === "model") g.rotation.y = -T.MathUtils.degToRad(p.rotation);
-    else {
-      g.userData.rotation = -T.MathUtils.degToRad(p.rotation);
-      orient(g);
+    const yaw = -T.MathUtils.degToRad(p.rotation || 0);
+    const pitch = T.MathUtils.degToRad(p.pitch || 0);
+    const { face, height, actor, model } = g.userData;
+    if (face) {
+      face.rotation.set(pitch, yaw, 0, "YXZ");
+      const offset = actor ? 0.483 : 0.5;
+      face.position.set(
+        0,
+        (actor ? 0 : 0.08) +
+          Math.abs(Math.cos(pitch)) * height * offset +
+          0.003,
+        0,
+      );
+    } else if (model) {
+      model.rotation.set(pitch, yaw, 0, "YXZ");
+      model.position.y = 0;
+      g.updateWorldMatrix(true, true);
+      const bounds = new T.Box3().setFromObject(model);
+      model.position.y = (g.position.y - bounds.min.y) / g.scale.y;
     }
     invalidate();
   }
@@ -417,7 +388,7 @@ export function createVolume(view, url, notify) {
             const obj = clone(original);
             g.add(obj);
             g.userData.model = obj;
-            invalidate();
+            position(i, p);
           })
           .catch(() => notify("Não foi possível ler o modelo."));
       } else {

@@ -4,7 +4,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width,initial-scale=1" />
     <title>Mesa virtual • Shattered Reverie</title>
-    <link rel="stylesheet" href="css/tabletop.css?v=walk1" />
+    <link rel="stylesheet" href="css/tabletop.css?v=party1" />
   </head>
   <body>
     <header>
@@ -33,6 +33,9 @@
         <button id="space" data-icon="d6" title="Câmera livre">3D</button>
       </div>
       <div class="actions">
+        <button id="partyOpen" title="Meu personagem" data-icon="users" hidden>
+          <span>Minha ficha</span>
+        </button>
         <button id="import" class="gold" data-icon="plus">Importar</button
         ><button id="undo" title="Desfazer (Ctrl + Z)" data-icon="undo"></button
         ><button id="redo" title="Refazer (Ctrl + Y)" data-icon="redo"></button
@@ -103,8 +106,14 @@
         >Tamanho<input type="range" id="size" min="2" max="100" step=".25"
       /></label>
       <label
-        >Rotação<input type="range" id="rotation" min="-180" max="180"
+        >Horizontal <output id="rotationValue"></output
+        ><input type="range" id="rotation" min="0" max="360"
       /></label>
+      <label
+        >Vertical <output id="pitchValue"></output
+        ><input type="range" id="pitch" min="0" max="360"
+      /></label>
+      <button id="straight">Zerar rotação</button>
       <div class="row">
         <button id="duplicate">Duplicar</button
         ><button id="remove">Remover</button>
@@ -160,11 +169,34 @@
       accept="image/png,image/jpeg,image/webp"
       hidden
     />
+    <dialog id="team">
+      <div class="title">
+        <h2>Minha ficha</h2>
+        <button data-close title="Fechar" data-icon="close"></button>
+      </div>
+      <p id="partyStatus"></p>
+      <label>Personagem da campanha<select id="sheet"></select></label>
+      <p>
+        O personagem usa o sprite Parado do pacote da ficha. Sem pacote, aparece
+        um investigador de exemplo.
+      </p>
+      <button id="take" class="gold">Controlar personagem</button>
+      <button id="leavePiece" hidden>Retirar da mesa</button>
+      <section id="publishBox" hidden>
+        <h3>Cenário do mestre</h3>
+        <p>
+          Publica uma cópia do mapa, objetos, desenhos e arquivos locais para os
+          membros da campanha. Até 32 MB.
+        </p>
+        <button id="publish">Publicar cenário</button>
+      </section>
+    </dialog>
     <dialog id="guide">
       <h2>Mesa virtual</h2>
       <p>
-        Este protótipo guarda a mesa neste navegador. As ações ainda não são
-        compartilhadas com outros jogadores.
+        Na campanha, abra Minha ficha para colocar seu personagem na mesa.
+        Posição e rotação são compartilhadas. O mestre pode publicar o cenário
+        pelo mesmo menu. A mesa avulsa fica neste navegador.
       </p>
       <p>
         Em 3D, escolha Explorar. Ande com W A S D, use Q e E para ajustar a
@@ -195,6 +227,6 @@
       </footer>
     </dialog>
     <script src="js/sfx.js?v=cue1"></script>
-    <script type="module" src="js/tabletop.js?v=walk1"></script>
+    <script type="module" src="js/tabletop.js?v=party1"></script>
   </body>
 </html>

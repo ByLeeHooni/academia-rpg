@@ -1,0 +1,354 @@
+import { auth, onAuthStateChanged } from "./firebase/firebase.js?v=session2";
+
+const $ = (id) => document.getElementById(id);
+const fields = ({ card, x, y, rotation = 0, pitch = 0, size }) => ({
+  card,
+  x,
+  y,
+  rotation,
+  pitch,
+  size,
+});
+// The master publishes a frozen copy. Sheet credentials, history and party members never enter this file.
+function pack(state) {
+  const assets = [],
+    offsets = new Map();
+  function file(blob) {
+    if (!blob) return null;
+    if (!offsets.has(blob)) {
+      offsets.set(blob, assets.length);
+      assets.push(blob);
+    }
+    return offsets.get(blob);
+  }
+  const piece = (p) => ({ ...p, file: file(p.file), preview: file(p.preview) });
+  const info = {
+    map: state.map ? piece(state.map) : null,
+    pieces: state.pieces.map(piece),
+    grid: state.grid,
+    lines: state.lines,
+    hall: !!state.hall,
+  };
+  info.files = assets.map((f) => [f.size, f.type]);
+  const header = new TextEncoder().encode(JSON.stringify(info));
+  const length = new DataView(new ArrayBuffer(4));
+  length.setUint32(0, header.length);
+  return new Blob([length, header, ...assets]);
+}
+async function unpack(blob) {
+  const length = new DataView(await blob.slice(0, 4).arrayBuffer()).getUint32(
+    0,
+  );
+  if (length > 4000000) throw Error();
+  let end = 4 + length;
+  const info = JSON.parse(await blob.slice(4, end).text());
+  const files = info.files.map(([size, mime]) => {
+    if (!Number.isSafeInteger(size) || size < 1 || end + size > blob.size)
+      throw Error();
+    const part = blob.slice(
+      end,
+      end + size,
+      ["image/png", "image/jpeg", "image/webp"].includes(mime)
+        ? mime
+        : "application/octet-stream",
+    );
+    end += size;
+    return part;
+  });
+  function piece(p) {
+    if (!files[p.file] || ![p.aspect].every(Number.isFinite) || p.aspect <= 0)
+      throw Error();
+    const { name, kind, x, y, size, pitch, rotation, aspect } = p;
+    return {
+      name,
+      kind,
+      x,
+      y,
+      size,
+      pitch,
+      rotation,
+      aspect,
+      file: files[p.file],
+      preview: files[p.preview],
+    };
+  }
+  const pieces = info.pieces.map(piece);
+  if (
+    pieces.some(
+      (p) =>
+        !["actor", "token", "model", "object"].includes(p.kind) ||
+        ![p.x, p.y, p.size, p.rotation].every(Number.isFinite),
+    )
+  )
+    throw Error();
+  if (
+    !info.lines.every(
+      (line) =>
+        Array.isArray(line) &&
+        line.every(
+          (pair) =>
+            Array.isArray(pair) &&
+            pair.length === 2 &&
+            pair.every(Number.isFinite),
+        ),
+    )
+  )
+    throw Error();
+  return {
+    map: info.map ? piece(info.map) : null,
+    pieces,
+    grid: !!info.grid,
+    lines: info.lines,
+    hall: !!info.hall,
+  };
+}
+export function connectTable(
+  id,
+  { notify, scene, party, move, showScene, focus },
+) {
+  const status = $("partyStatus"),
+    select = $("sheet");
+  let user,
+    socket,
+    role,
+    available = [],
+    loaded = false,
+    active = "",
+    roster = [],
+    epoch = 0,
+    attempt = 0,
+    revision = 0,
+    ready = false,
+    last = 0;
+  const images = new Map();
+  async function request(params, body) {
+    const r = await fetch(
+      "/api/table?campaign=" + encodeURIComponent(id) + params,
+      {
+        method: "POST",
+        headers: { Authorization: "Bearer " + (await user.getIdToken()) },
+        body,
+      },
+    );
+    if (!r.ok) throw Error();
+    return r;
+  }
+  async function image(card) {
+    const { sprite } = await (
+      await request("&card=" + encodeURIComponent(card))
+    ).json();
+    if (sprite && /^data:image\/(webp|png|jpeg);base64,/.test(sprite)) {
+      const file = await (await fetch(sprite)).blob();
+      const img = await createImageBitmap(file);
+      const aspect = img.width / img.height;
+      img.close();
+      return { file, aspect };
+    }
+    const slot = Array.from(card).reduce((n, c) => n + c.charCodeAt(0), 0) % 4;
+    const file = await (await fetch("assets/investigadores.png")).blob();
+    return { slot, file, aspect: 0.375 };
+  }
+  function art(card) {
+    if (!images.has(card))
+      images.set(
+        card,
+        image(card).catch((e) => {
+          images.delete(card);
+          throw e;
+        }),
+      );
+    return images.get(card);
+  }
+  async function loadScene() {
+    const r = ++revision;
+    try {
+      const data = await unpack(await (await request("")).blob());
+      if (r === revision && ready) {
+        loaded = true;
+        showScene(data);
+      }
+    } catch {
+      notify("Não foi possível abrir o cenário publicado.");
+    }
+  }
+  let pending = new Map();
+  async function sync({ poses, cards, hasScene }) {
+    const guard = ++epoch;
+    roster = cards;
+    available = cards.filter((c) => c.uid === user.uid);
+    const mine = poses.find((p) => available.some((c) => c.id === p.card));
+    active = mine?.card || "";
+    const prior = select.value;
+    select.replaceChildren(
+      new Option(
+        available.length ? "Escolha uma ficha" : "Sem ficha nesta campanha",
+        "",
+      ),
+    );
+    for (const card of available)
+      select.add(new Option(card.name || "Sem nome", card.id));
+    select.value = active || prior || "";
+    $("leavePiece").hidden = !active;
+    if (!select.value && available.length === 1) select.value = available[0].id;
+    $("take").disabled = !available.length;
+    $("publishBox").hidden = role !== "master";
+    $("partyOpen").hidden = false;
+    status.textContent = poses.length + " em jogo";
+    if (hasScene && !loaded && role !== "master") loadScene();
+    pending = new Map();
+    try {
+      const players = await Promise.all(
+        poses.map(async (p) => {
+          const card = cards.find((c) => c.id === p.card);
+          return {
+            ...(await art(p.card)),
+            ...p,
+            kind: "actor",
+            mine: card.uid === user.uid,
+            name: card.name || "Sem nome",
+          };
+        }),
+      );
+      if (guard === epoch)
+        party(players.map((p) => Object.assign(p, pending.get(p.card))));
+    } catch {
+      notify("Não foi possível carregar os personagens da campanha.");
+    }
+  }
+  function send(data) {
+    if (!ready || socket.readyState !== 1) {
+      notify("Aguardando conexão com a mesa.");
+      return;
+    }
+    socket.send(JSON.stringify(data));
+  }
+  function start() {
+    const ws = (socket = new WebSocket(
+      (location.protocol === "https:" ? "wss://" : "ws://") +
+        location.host +
+        "/api/live",
+    ));
+    const renew = setTimeout(
+      () => {
+        if (socket === ws) ws.close(1000);
+      },
+      27 * 60 * 1000,
+    );
+    ws.onopen = async () => {
+      try {
+        ws.send(await user.getIdToken());
+      } catch {
+        ws.close();
+      }
+    };
+    ws.onmessage = (e) => {
+      if (ws !== socket) return;
+      const msg = JSON.parse(e.data);
+      if (msg === null) {
+        ws.send(JSON.stringify({ table: id }));
+        return;
+      }
+      if (msg.role) {
+        ready = true;
+        attempt = 0;
+        role = msg.role;
+      }
+      if (msg.refreshArt) images.clear();
+      if (msg.sync) sync(msg.sync);
+      if (msg.pose) {
+        pending.set(msg.pose.card, msg.pose);
+        move(msg.pose);
+      }
+      if (msg.scene && role !== "master") loadScene();
+      if (msg.error) notify("Você só pode movimentar sua própria ficha.");
+    };
+    ws.onclose = (e) => {
+      clearTimeout(renew);
+      if (ws !== socket) return;
+      ready = false;
+      epoch++;
+      loaded = false;
+      images.clear();
+      status.textContent = "Desconectado";
+      if (e.code === 1008) {
+        party([]);
+        $("partyOpen").hidden = true;
+        notify("Sem acesso à mesa. Entre pela campanha.");
+        return;
+      }
+      setTimeout(
+        () => {
+          if (ws === socket && user) start();
+        },
+        Math.min(12000, 700 * 2 ** attempt++),
+      );
+    };
+  }
+  onAuthStateChanged(auth, (u) => {
+    const old = socket;
+    socket = null;
+    old?.close();
+    ready = false;
+    user = u;
+    epoch++;
+    images.clear();
+    if (u) start();
+    else {
+      party([]);
+      $("partyOpen").hidden = true;
+    }
+  });
+  $("partyOpen").onclick = () => $("team").showModal();
+  $("take").onclick = async () => {
+    const card = select.value;
+    if (!card) {
+      select.focus();
+      return;
+    }
+    if (active === card) {
+      $("team").close();
+      focus(card);
+      return;
+    }
+    try {
+      const { aspect } = await art(card);
+      const i = roster.findIndex((c) => c.id === card);
+      send({
+        join: true,
+        card,
+        x: 800 + [0, -1, 1, -2, 2, -3, 3][i % 7] * 95,
+        y: 450 + ((Math.floor(i / 7) % 5) - 0) * 75,
+        rotation: 0,
+        pitch: 0,
+        size: Math.min(30, Math.max(2, aspect * 11)),
+      });
+      $("team").close();
+    } catch {
+      notify("Não foi possível carregar a ficha.");
+    }
+  };
+  $("leavePiece").onclick = () => {
+    send({ leave: true });
+    $("team").close();
+  };
+  $("publish").onclick = async () => {
+    $("team").close();
+    const data = pack(scene());
+    if (data.size > 32 * 1024 * 1024) return notify("O cenário excede 32 MB.");
+    $("publish").disabled = true;
+    try {
+      await request("&publish=1", data);
+      notify("Cenário publicado para a campanha.");
+    } catch {
+      notify("Não foi possível publicar o cenário.");
+    } finally {
+      $("publish").disabled = false;
+    }
+  };
+  return (piece, final = true) => {
+    if (!piece?.mine) return;
+    if (!final && performance.now() - last < 95) return;
+    last = performance.now();
+    send({ ...fields(piece), final });
+  };
+}

@@ -1,0 +1,153 @@
+const assert = require("node:assert/strict");
+const { chromium } = require("playwright-core");
+const start = require("./edge.cjs");
+const base = "http://127.0.0.1:18787/";
+async function run() {
+  const worker = await start();
+  let browser;
+  const errors = [];
+  try {
+    for (const [path, data] of Object.entries({
+      "campaigns/a": { ownerUid: "master", members: ["player"] },
+      "cards/hero": {
+        ownerUid: "player",
+        character: { camp: "a", name: "Lia" },
+      },
+      "cards/npc": {
+        ownerUid: "master",
+        character: { camp: "a", name: "Léo" },
+      },
+      "cards/unrelated": {
+        ownerUid: "player",
+        character: { camp: "b", name: "Other" },
+      },
+    })) {
+      const r = await fetch(base + "api/seed", {
+        method: "POST",
+        body: JSON.stringify({ path, data }),
+      });
+      assert.ok(r.ok);
+    }
+    browser = await chromium.launch({
+      channel: process.env.BROWSER_CHANNEL || "msedge",
+      headless: true,
+      args: ["--enable-unsafe-swiftshader"],
+    });
+    async function tab(uid) {
+      const p = await browser.newPage({
+        viewport: { width: 1360, height: 780 },
+      });
+      p.setDefaultTimeout(15000);
+      p.on("pageerror", (e) => {
+        errors.push(e.message);
+        console.error(e.message);
+      });
+      p.on("console", (m) => {
+        if (m.type() === "error") console.log(m.text());
+      });
+      await p.route("**/js/firebase/firebase.js*", (route) =>
+        route.fulfill({
+          contentType: "text/javascript",
+          body:
+            'export const auth={currentUser:{uid:"' +
+            uid +
+            '",getIdToken:async()=>"' +
+            uid +
+            '"}};export function onAuthStateChanged(a,cb){cb(a.currentUser)}',
+        }),
+      );
+      await p.goto(base + "tabletop.html?campaign=a");
+      await p.waitForSelector("#partyOpen");
+      return p;
+    }
+    const m = await tab("master"),
+      p = await tab("player");
+    const rejected = await p.evaluate(
+      () =>
+        new Promise((resolve, reject) => {
+          const ws = new WebSocket("ws://127.0.0.1:18787/api/live");
+          const timeout = setTimeout(() => reject(Error("timeout")), 3000);
+          ws.onopen = () => ws.send("player");
+          ws.onmessage = (e) => {
+            const m = JSON.parse(e.data);
+            if (!m) return ws.send(JSON.stringify({ table: "a" }));
+            if (m.role)
+              return ws.send(
+                JSON.stringify({
+                  card: "npc",
+                  join: true,
+                  x: 450,
+                  y: 450,
+                  pitch: 0,
+                  rotation: 0,
+                  size: 10,
+                }),
+              );
+            clearTimeout(timeout);
+            ws.close();
+            resolve(m.error);
+          };
+        }),
+    );
+    assert.equal(rejected, true);
+    await p.click("#partyOpen");
+    assert.equal(await p.locator("#sheet option").count(), 2);
+    await p.selectOption("#sheet", "hero");
+    await p.click("#take");
+    await m.waitForSelector('[data-card="hero"]');
+    await m.click('[data-card="hero"]');
+    assert.equal(await m.locator("#properties").isVisible(), false);
+    await p.click('[data-card="hero"]');
+    await p.locator("#rotation").press("End");
+    await m.waitForFunction(
+      () =>
+        document
+          .querySelector('[data-card="hero"]')
+          .style.getPropertyValue("--angle") === "360deg",
+    );
+    await p.click("#space");
+    await p.waitForSelector("#orbit");
+    await p.locator("#pitch").press("PageUp");
+    const angle = await p.locator("#pitch").inputValue();
+    assert.notEqual(angle, "0");
+    await p.reload();
+    await p.click('[data-card="hero"]');
+    await p.click("#space");
+    await p.waitForSelector("#orbit");
+    assert.equal(await p.locator("#pitch").inputValue(), angle);
+    await m.click("#import");
+    const chooser = m.waitForEvent("filechooser");
+    await m.click('[data-kind="object"]');
+    await (await chooser).setFiles("assets/affirmation.png");
+    await m.waitForSelector("#import:enabled");
+    await m.click("#partyOpen");
+    await m.click("#publish");
+    await p.waitForSelector("body.shared", { state: "attached" });
+    assert.equal(await p.locator("#pieces img").count(), 2);
+    for (const [uid, query] of [
+      ["visitor", ""],
+      ["player", "&publish=1"],
+    ]) {
+      const res = await fetch(base + "api/table?campaign=a" + query, {
+        method: "POST",
+        headers: { Authorization: "Bearer " + uid },
+        body: "x",
+      });
+      assert.equal(res.status, 403);
+    }
+    await p.click("#partyOpen");
+    await p.click("#leavePiece");
+    await m.waitForSelector('[data-card="hero"]', { state: "detached" });
+    assert.deepEqual(errors, []);
+    console.log(
+      "Campaign access, own character, live rotation, persistence and scene sharing OK",
+    );
+  } finally {
+    await browser?.close();
+    await worker.dispose();
+  }
+}
+run().catch((e) => {
+  console.error(e);
+  process.exitCode = 1;
+});

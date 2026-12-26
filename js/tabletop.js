@@ -60,7 +60,7 @@ let state = empty(),
   engine;
 async function ensureVolume() {
   if (!volume) {
-    engine = await import("./table-volume.js?v=walk1");
+    engine = await import("./table-volume.js?v=party1");
     volume = engine.createVolume(view, url, notify);
   }
   return volume;
@@ -81,6 +81,11 @@ const past = [],
   future = [],
   urls = new Map(),
   clamp = (n, a, b) => Math.max(a, Math.min(n, b));
+let players = [],
+  sendPose,
+  shared = false;
+const pieces = () => [...state.pieces, ...players];
+const editable = (p) => p && (p.card ? p.mine : !shared);
 const copy = () => ({
   ...state,
   pieces: state.pieces.map((p) => ({ ...p })),
@@ -124,6 +129,7 @@ function historyButtons() {
       ...s.pieces.flatMap((p) => [p.file, p.preview]),
     ]),
   );
+  for (const p of players) assets.add(p.file);
   engine?.releaseFiles(assets);
   for (const [file, url] of urls)
     if (!assets.has(file)) {
@@ -133,7 +139,7 @@ function historyButtons() {
 }
 function save() {
   historyButtons();
-  if (db && !demo)
+  if (db && !demo && !shared)
     try {
       const tx = db.transaction("tables", "readwrite");
       tx.onabort = unavailable;
@@ -269,7 +275,7 @@ function place(el, p) {
 function select(i) {
   selected = i;
   if (board.hidden) volume.highlight(i);
-  const p = state.pieces[i];
+  const p = pieces()[i];
   $("properties").hidden = !p;
   Array.from($("pieces").children).forEach((el, j) =>
     el.classList.toggle("active", i === j),
@@ -277,12 +283,18 @@ function select(i) {
   if (p) {
     $("selectedName").textContent = p.name;
     $("size").value = p.size;
-    $("rotation").value = p.rotation;
+    for (const prop of ["rotation", "pitch"]) {
+      const n = p[prop] || 0;
+      $(prop).value = n < 0 ? n + 360 : n;
+      $(prop + "Value").value = $(prop).value + "°";
+    }
+    $("remove").hidden = $("duplicate").hidden = !!p.card;
+    $("pitch").parentElement.hidden = dimension === "flat";
   }
 }
 function render() {
   camera();
-  if (board.hidden) volume.build(state);
+  if (board.hidden) volume.build({ ...state, pieces: pieces() });
   board.classList.toggle("has-map", !!state.map);
   board.style.backgroundImage = state.map
     ? "url(" + url(state.map.file) + ")"
@@ -293,10 +305,12 @@ function render() {
   $("ink").replaceChildren();
   state.lines.forEach(stroke);
   $("pieces").replaceChildren();
-  state.pieces.forEach((p, i) => {
+  pieces().forEach((p, i) => {
     const el = new Image();
     el.src = url(p.preview || p.file);
     el.alt = p.name;
+    el.title = p.name;
+    if (p.card) el.dataset.card = p.card;
     el.draggable = false;
     el.dataset.piece = i;
     if (p.kind === "token") el.className = "round";
@@ -328,7 +342,7 @@ $("lines").onclick = () => {
 };
 $("dismiss").onclick = () => select(-1);
 $("remove").onclick = () => {
-  if (selected < 0) return;
+  if (selected < 0 || shared || selected >= state.pieces.length) return;
   remember();
   state.pieces.splice(selected, 1);
   selected = -1;
@@ -348,19 +362,34 @@ $("duplicate").onclick = () => {
   render();
   save();
 };
-for (const prop of ["size", "rotation"]) {
+$("straight").onclick = () => {
+  const p = pieces()[selected];
+  if (!editable(p)) return;
+  if (!p.card) remember();
+  p.rotation = p.pitch = 0;
+  place($("pieces").children[selected], p);
+  select(selected);
+  if (p.card) sendPose(p);
+  else save();
+};
+for (const prop of ["size", "rotation", "pitch"]) {
   const field = $(prop);
   let changing = false;
   field.oninput = () => {
-    if (!changing) remember();
+    const p = pieces()[selected];
+    if (!editable(p)) return;
+    if (!changing && !p.card) remember();
     changing = true;
-    const p = state.pieces[selected];
     p[prop] = +field.value;
+    if (prop !== "size") $(prop + "Value").value = field.value + "°";
+    if (p.card) sendPose(p, false);
     place($("pieces").children[selected], p);
   };
   field.onchange = () => {
     changing = false;
-    save();
+    const p = pieces()[selected];
+    if (p?.card) sendPose(p);
+    else save();
   };
 }
 let kind;
@@ -480,7 +509,9 @@ view.onpointerdown = (e) => {
   let action = e.button === 1 || tool === "hand" ? "pan" : tool;
   if (e.button === 2 || walking) action = "orbit";
   if (action === "select") {
-    select(i === undefined ? -1 : +i);
+    const piece = pieces()[i];
+    if (piece?.card && !piece.mine) notify(piece.name, 1400);
+    select(editable(piece) ? +i : -1);
     action = selected < 0 ? "pan" : "piece";
   }
   if (action === "ping") {
@@ -524,7 +555,7 @@ view.onpointerdown = (e) => {
     lastY: e.clientY,
     sx: e.clientX - dx,
     sy: e.clientY - dy,
-    p: state.pieces[selected],
+    p: pieces()[selected],
     points: [[x, y]],
   };
   if (action === "piece") {
@@ -548,11 +579,12 @@ view.onpointermove = (e) => {
     camera();
   }
   if (d.action === "piece") {
-    if (!d.moved) remember();
+    if (!d.moved && !d.p.card) remember();
     d.moved = true;
     d.p.x = clamp(d.ox + x - d.x, 0, 1600);
     d.p.y = clamp(d.oy + y - d.y, 0, 900);
     place($("pieces").children[selected], d.p);
+    if (d.p.card) sendPose(d.p, false);
   }
   if (d.action === "pen" || d.action === "ruler") {
     if (d.action === "pen") d.points.push([x, y]);
@@ -575,7 +607,10 @@ view.onlostpointercapture = (e) => {
     state.lines.push(d.points);
     save();
   } else d.el?.remove();
-  if (d.moved) save();
+  if (d.moved) {
+    if (d.p.card) sendPose(d.p);
+    else save();
+  }
   if (board.hidden && d.el) volume.draw(state);
 };
 let sides = 20;
@@ -680,7 +715,7 @@ function explore(on) {
   document.body.classList.toggle("walking", on);
   document.body.classList.remove("clean");
   $("walkbar").hidden = $("pad").hidden = !on;
-  $("hall").hidden = demo;
+  $("hall").hidden = demo || shared;
   $("hall").setAttribute("aria-pressed", !!state.hall);
   volume.walk(on);
   camera();
@@ -739,7 +774,7 @@ if (demo) {
         kind: "actor",
         file,
         aspect: 0.375,
-        rotation: 0,
+        rotation: [56, 23, 40, 13][slot],
         x: 800 + x * 100,
         y: 450 + z * 100,
         size: (height * 0.375) / 0.16,
@@ -755,3 +790,55 @@ mode("select");
 render();
 historyButtons();
 if (wasDemo) explore(true);
+if (id && !demo) {
+  const apply = (fn) => {
+    if (drag || document.querySelector("#properties input:active")) {
+      setTimeout(() => apply(fn), 100);
+      return;
+    }
+    fn();
+  };
+  import("./table-room.js?v=party1")
+    .then(({ connectTable }) => {
+      sendPose = connectTable(id, {
+        notify,
+        scene: () => state,
+        focus: (card) =>
+          select(pieces().findIndex((p) => p.card === card && p.mine)),
+        party: (list) =>
+          apply(() => {
+            const prev = pieces()[selected];
+            players = list;
+            selected = prev?.card
+              ? pieces().findIndex((p) => p.card === prev.card && p.mine)
+              : selected;
+            render();
+            historyButtons();
+          }),
+        move: (pose) => {
+          const i = pieces().findIndex((p) => p.card === pose.card);
+          if (i < 0) return;
+          const p = pieces()[i];
+          if (p === drag?.p) return;
+          Object.assign(p, pose);
+          place($("pieces").children[i], p);
+          if (i === selected) select(i);
+        },
+        showScene: (data) =>
+          apply(() => {
+            shared = true;
+            state = data;
+            selected = -1;
+            past.length = future.length = 0;
+            document.body.classList.add("shared");
+            document.querySelector(".brand small").textContent =
+              "Mesa da campanha";
+            mode("select");
+            render();
+            historyButtons();
+            notify("Cenário do mestre carregado.");
+          }),
+      });
+    })
+    .catch(() => notify("Mesa local · conexão com a campanha indisponível."));
+}

@@ -75,20 +75,17 @@ export function createVolume(view, url, notify) {
   view.prepend(canvas);
   const scene = new T.Scene();
   lights(scene);
-  let hallEnabled = false,
-    walking = false,
-    immersive = false,
-    room = null,
+  let inHall = false,
     heading = 0,
     pitch = -0.18;
   const eye = new T.Vector3();
   function resetWalk() {
-    heading = room?.visible ? 0.58 : 0;
-    pitch = room?.visible ? -0.255 : -0.19;
+    heading = inHall ? 0.58 : 0;
+    pitch = inHall ? -0.255 : -0.19;
     eye.set(
-      room?.visible ? -1.66 : 0,
-      room?.visible ? 1.92 : 1.68,
-      room?.visible ? 1.58 : Math.min(3.2, depth * 0.4),
+      inHall ? -1.66 : 0,
+      inHall ? 1.92 : 1.68,
+      inHall ? 1.58 : Math.min(3.2, depth * 0.4),
     );
   }
   function updateWalk() {
@@ -98,14 +95,6 @@ export function createVolume(view, url, notify) {
 
     invalidate();
   }
-  function walk(enabled, fullscreen) {
-    const entering = enabled && !walking;
-    walking = enabled;
-    immersive = fullscreen;
-    if (room) room.visible = enabled && hallEnabled;
-    scene.fog = enabled ? new T.FogExp2(0x52434a, 0.047) : null;
-    if (entering) resetWalk();
-  }
   const world = new T.Group();
   scene.add(world);
   const ray = new T.Raycaster(),
@@ -114,9 +103,6 @@ export function createVolume(view, url, notify) {
     ctx = ink.getContext("2d");
   let camera,
     depth = 9,
-    flat = false,
-    az = 0.48,
-    elevation = 0.78,
     pieces = [],
     overlay,
     frame;
@@ -135,12 +121,17 @@ export function createVolume(view, url, notify) {
       frame = null;
       if (!canvas.hidden) {
         renderer.render(scene, camera);
-        if (!immersive) outline(scene, camera, pieces, selected, hovered);
+        outline(scene, camera, pieces, selected, hovered);
       }
     });
   };
-  function resize(mode, aspect, zoom, dx, dy) {
-    flat = mode === "tilt";
+  function resize(mode, aspect, zoom, dx, dy, hallEnabled) {
+    const space = mode === "space";
+    const reset =
+      !camera?.isPerspectiveCamera ||
+      inHall !== hallEnabled ||
+      depth !== 16 / aspect;
+    inHall = space && hallEnabled;
     depth = 16 / aspect;
     const width = view.clientWidth,
       height = view.clientHeight,
@@ -150,7 +141,9 @@ export function createVolume(view, url, notify) {
       canvas.height !== Math.floor(height * renderer.getPixelRatio())
     )
       renderer.setSize(width, height, false);
-    if (walking) {
+    if (space) {
+      if (reset) resetWalk();
+      scene.fog ??= new T.FogExp2(0x52434a, 0.047);
       camera = new T.PerspectiveCamera(55, r, 0.025, 120);
       camera.zoom = zoom;
       camera.setViewOffset(width, height, -dx, -dy, width, height);
@@ -159,24 +152,22 @@ export function createVolume(view, url, notify) {
       return;
     }
     const span = Math.max(16 / r, depth);
-    camera = flat
-      ? new T.OrthographicCamera(
-          (-span * r) / 2,
-          (span * r) / 2,
-          span / 2,
-          -span / 2,
-          0.01,
-          500,
-        )
-      : new T.PerspectiveCamera(38, r, 0.02, 500);
-    const distance = flat
-      ? Math.max(40, span * 2)
-      : Math.max((Math.hypot(16, depth) / Math.min(1, r)) * 1.55, span * 1.4);
-    const a = flat ? 0 : az,
-      b = flat ? 0.85 : elevation;
-    camera.position.setFromSphericalCoords(distance, Math.PI / 2 - b, a);
+    scene.fog = null;
+    camera = new T.OrthographicCamera(
+      (-span * r) / 2,
+      (span * r) / 2,
+      span / 2,
+      -span / 2,
+      0.01,
+      500,
+    );
+    camera.position.setFromSphericalCoords(
+      Math.max(40, span * 2),
+      Math.PI / 2 - 0.85,
+      0,
+    );
     camera.lookAt(0, 0, 0);
-    camera.zoom = zoom * (flat ? 0.9 : 1);
+    camera.zoom = zoom * 0.9;
     camera.setViewOffset(width, height, -dx, -dy, width, height);
     camera.updateProjectionMatrix();
     camera.updateMatrixWorld();
@@ -248,12 +239,12 @@ export function createVolume(view, url, notify) {
     });
     hovered = -1;
     world.clear();
-    room = null;
     pieces = [];
     overlay = null;
   }
   function hide() {
     canvas.hidden = true;
+    camera = null;
     cleanup();
   }
   function draw(state, preview) {
@@ -318,11 +309,7 @@ export function createVolume(view, url, notify) {
   function build(state) {
     cleanup();
     canvas.hidden = false;
-    hallEnabled = !!state.hall;
-    if (state.hall) {
-      room = hall(world);
-      room.visible = walking;
-    }
+    if (inHall) hall(world);
     mesh(
       world,
       new T.BoxGeometry(16.09, 0.32, depth + 0.09),
@@ -444,14 +431,15 @@ export function createVolume(view, url, notify) {
   return {
     build,
     resize,
-    setHall(enabled) {
-      hallEnabled = enabled;
-      if (enabled && !room) room = hall(world);
-      if (room) room.visible = enabled;
-      resetWalk();
-      updateWalk();
-    },
     point,
+    placement() {
+      // Put new pieces within reach even if the camera looks above the horizon.
+      const distance = Math.min(3.2, eye.y / Math.max(0.01, -Math.tan(pitch)));
+      return [
+        800 + (eye.x + Math.sin(heading) * distance) * 100,
+        450 + ((eye.z - Math.cos(heading) * distance) * 900) / depth,
+      ];
+    },
     footOffset,
     pick,
     draw,
@@ -465,9 +453,8 @@ export function createVolume(view, url, notify) {
       }
     },
     preview,
-    walk,
     move(side, forward, vertical, dt) {
-      if (!walking) return;
+      if (!camera?.isPerspectiveCamera) return;
       const speed = dt * 2.65;
       eye.x = T.MathUtils.clamp(
         eye.x +
@@ -475,8 +462,8 @@ export function createVolume(view, url, notify) {
         -7.65,
         7.65,
       );
-      const near = room?.visible ? -1.4 : -depth * 0.48,
-        far = room?.visible ? 1.62 : depth * 0.48;
+      const near = inHall ? -1.4 : -depth * 0.48,
+        far = inHall ? 1.62 : depth * 0.48;
       eye.z = T.MathUtils.clamp(
         eye.z +
           (Math.sin(heading) * side - Math.cos(heading) * forward) * speed,
@@ -486,20 +473,11 @@ export function createVolume(view, url, notify) {
       eye.y = T.MathUtils.clamp(eye.y + vertical * speed * 0.65, 0.42, 3.1);
       updateWalk();
     },
-    reset() {
-      if (walking) resetWalk();
-      az = 0.48;
-      elevation = 0.78;
-    },
-    orbit(x, y) {
-      if (walking) {
-        heading -= x * 0.005;
-        pitch = T.MathUtils.clamp(pitch + y * 0.005, -1.45, 1.35);
-        updateWalk();
-        return;
-      }
-      az -= x * 0.008;
-      elevation = T.MathUtils.clamp(elevation + y * 0.008, 0.23, 1.53);
+    reset: resetWalk,
+    look(x, y) {
+      heading -= x * 0.005;
+      pitch = T.MathUtils.clamp(pitch + y * 0.005, -1.45, 1.35);
+      updateWalk();
     },
   };
 }

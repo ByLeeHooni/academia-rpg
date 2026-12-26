@@ -625,14 +625,14 @@ footer {
   }
 }
 
-#orbit :is(#explore, #firstPerson) {
+#orbit :is(#hall, #hud) {
   width: auto;
   font-size: 14px;
   white-space: nowrap;
 }
-#orbit #explore {
-  background: var(--gold);
-  color: #191925;
+#orbit [data-aim] {
+  color: var(--gold);
+  padding: 0 8px;
 }
 #reticle {
   position: absolute;
@@ -683,9 +683,12 @@ footer {
     width: 30px;
     padding: 0 6px;
   }
-  #walkbar {
-    flex-wrap: wrap;
-    max-width: calc(100vw - 12px);
+  #orbit :is(#hall, #hud) {
+    font-size: 12px;
+  }
+  #orbit {
+    max-width: calc(100vw - 8px);
+    justify-content: center;
   }
 }
 #imports {
@@ -698,16 +701,29 @@ footer {
   display: flex;
   margin-top: 12px;
 }
-.walking > header,
-.walking > .glass,
-.walking #orbit {
+.clean > header,
+.clean > .glass:not(#orbit),
+.clean #pad,
+.clean #orbit button:not(#hud) {
   display: none;
 }
-.walking #viewport {
+.clean #orbit {
+  left: auto;
+  right: 12px;
+  top: 12px;
+  transform: none;
+  opacity: 0.65;
+}
+.clean #orbit:hover {
+  opacity: 1;
+}
+.clean #viewport {
   inset: 0;
+}
+#viewport.space {
   background: #272230;
 }
-.walking #viewport:after {
+#viewport.space:after {
   content: "";
   pointer-events: none;
   position: absolute;
@@ -715,7 +731,6 @@ footer {
   box-shadow: inset 0 0 14vmin #130b1455;
   background: linear-gradient(#210e0512, #03041226);
 }
-#walkbar,
 #pad {
   position: fixed;
   display: flex;
@@ -728,19 +743,8 @@ footer {
   gap: 4px;
   backdrop-filter: blur(10px);
 }
-#walkbar {
-  left: 18px;
-  top: 18px;
-  font-size: 13px;
-}
-#walkbar button {
-  height: 30px;
-}
-#leave {
-  color: var(--gold);
-}
 #pad {
-  bottom: 16px;
+  bottom: 22px;
   right: 16px;
   touch-action: none;
 }
@@ -751,24 +755,29 @@ footer {
   background: var(--gold);
   color: #16161e;
 }
-.clean #walkbar,
-.clean #pad {
-  opacity: 0;
-}
-.clean #walkbar:hover,
-.clean #pad:hover {
-  opacity: 1;
-}
-@media (max-width: 500px) {
-  #walkbar {
-    left: 6px;
-    top: 6px;
+@media (max-width: 900px) {
+  #pad {
+    bottom: 108px;
+    right: 8px;
   }
-  #walkbar button {
-    padding: 0 7px;
+  #pad button {
+    padding: 0 8px;
   }
 }
-
+@media (max-width: 760px) {
+  .space ~ #properties {
+    top: calc(var(--top) + 56px);
+    max-height: calc(100dvh - var(--top) - 165px);
+  }
+}
+@media (max-height: 500px) {
+  .space ~ #tools {
+    top: calc(var(--top) + 72px);
+  }
+  #pad {
+    bottom: 90px;
+  }
+}
 #properties output {
   float: right;
   color: var(--gold);

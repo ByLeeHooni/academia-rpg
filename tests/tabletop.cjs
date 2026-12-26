@@ -61,7 +61,7 @@ server.listen(0, "127.0.0.1", async () => {
       assert.equal(await p.locator("#scale").textContent(), "100%");
     }
     await p.goto(base + "school&scene=corredor");
-    await p.waitForSelector("#walkbar");
+    await p.waitForSelector("#orbit");
     await p.waitForFunction(() =>
       Array.from(document.querySelectorAll("#pieces img")).every(
         (i) => i.complete,
@@ -79,7 +79,7 @@ server.listen(0, "127.0.0.1", async () => {
     await p.waitForTimeout(350);
     await p.keyboard.up("w");
     assert.ok(!first.equals(await p.screenshot({ type: "jpeg" })));
-    await p.click("#leave");
+    await p.click("#back");
     await p.waitForURL(base + "school");
     await p.waitForSelector("#dice button");
     if (process.env.SHOT) await p.screenshot({ path: "../outputs/mesa.png" });
@@ -139,8 +139,11 @@ server.listen(0, "127.0.0.1", async () => {
     assert.equal(await p.locator("#selectedName").textContent(), "memorial");
     await testZoom();
     await p.click("#left");
-    await p.click("#explore");
-    await p.waitForSelector("#walkbar");
+    assert.equal(await p.locator("#explore,#walkbar,#firstPerson").count(), 0);
+    await p.keyboard.press("h");
+    assert.ok(!(await p.locator("#tools").isVisible()));
+    await p.click("#hud");
+    assert.ok(await p.locator("#tools").isVisible());
     await p.click("#hall");
     await p.waitForSelector("#hall[aria-pressed=true]");
     await p.click("#hall");
@@ -171,14 +174,18 @@ server.listen(0, "127.0.0.1", async () => {
       await p.click("#" + mode);
       await p.waitForSelector("#" + mode + "[aria-pressed=true]");
       await p.click("#dismiss");
-      await p.mouse.click(530, 405);
+      await p.mouse.click(mode === "space" ? 300 : 530, 405);
       assert.equal(await p.locator("#properties").isVisible(), false, mode);
       await p.mouse.click(660, 405);
       assert.equal(await p.locator("#properties").isVisible(), true, mode);
     }
     await p.click("#dismiss");
+    // The first frame must already be at eye level, before any movement key.
+    await p.mouse.click(660, 286);
+    assert.ok(await p.locator("#properties").isVisible());
+    await p.click("#dismiss");
     await p.keyboard.down("w");
-    await p.waitForSelector("#firstPerson[aria-pressed=true]");
+    await p.waitForTimeout(150);
     await p.keyboard.up("w");
     assert.ok(await p.locator("#tools").isVisible());
     await p.click("#fit");
@@ -214,19 +221,17 @@ server.listen(0, "127.0.0.1", async () => {
       left > 50 && left < 52 && Math.abs(top - 50) < 0.1,
       "drag at eye level",
     );
-    await p.click("#explore");
     await p.keyboard.press("l");
     await p.waitForSelector("#reticle");
     await p.keyboard.press("l");
     await p.waitForSelector("#reticle", { state: "hidden" });
-    await p.click("#leave");
-    await p.waitForSelector("#firstPerson[aria-pressed=true]");
+    await p.keyboard.press("Escape");
+    await p.mouse.click(660, 286);
+    assert.ok(await p.locator("#properties").isVisible());
     await p.click("#tilt");
     await p.waitForSelector("#tilt[aria-pressed=true]");
-    assert.equal(
-      await p.locator("#firstPerson").getAttribute("aria-pressed"),
-      "false",
-    );
+    assert.ok(!(await p.locator("#orbit").isVisible()));
+    assert.ok(!(await p.locator("#pad").isVisible()));
     assert.deepEqual(errors, []);
     console.log("Tabletop OK");
   } catch (e) {

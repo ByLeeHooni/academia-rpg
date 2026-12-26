@@ -1,4 +1,4 @@
-import { flatPick } from "./table-hit.js?v=aim2";
+import { flatPick } from "./table-hit.js?v=walk3";
 const $ = (id) => document.getElementById(id),
   board = $("board"),
   view = $("viewport");
@@ -61,14 +61,13 @@ let state = empty(),
   engine;
 async function ensureVolume() {
   if (!volume) {
-    engine = await import("./table-volume.js?v=aim2");
+    engine = await import("./table-volume.js?v=walk3");
     volume = engine.createVolume(view, url, notify);
   }
   return volume;
 }
 function rotate(x, y) {
-  volume.orbit(x, y);
-  if (!firstPerson) camera();
+  volume.look(x, y);
 }
 for (const [id, x, y] of [
   ["left", 48, 0],
@@ -180,10 +179,11 @@ function camera() {
   $("minus").disabled = zoom <= 0.2;
   for (const id of ["flat", "tilt", "space"])
     $(id).setAttribute("aria-pressed", id === dimension);
-  $("orbit").hidden = dimension !== "space";
+  $("orbit").hidden = $("pad").hidden = dimension !== "space";
+  view.classList.toggle("space", dimension === "space");
   board.hidden = dimension !== "flat";
   if (board.hidden) {
-    volume.resize(dimension, aspect, zoom, dx, dy);
+    volume.resize(dimension, aspect, zoom, dx, dy, !!state.hall);
     return;
   }
   Object.assign(board.style, {
@@ -271,7 +271,9 @@ for (const id of ["flat", "tilt", "space"])
     if (switching || drag || dimension === id) return;
     switching = true;
     try {
-      if (firstPerson) setFirstPerson(false);
+      held.clear();
+      if (aimLocked()) document.exitPointerLock();
+      setClean(false);
       if (id !== "flat") await ensureVolume();
       else volume?.hide();
       dimension = id;
@@ -339,6 +341,13 @@ function select(i) {
 }
 function render() {
   clearHover();
+  $("hall").setAttribute("aria-pressed", !!state.hall);
+  for (const name of ["hand", "ping", "erase"]) {
+    const button = document.querySelector('[data-tool="' + name + '"]');
+    const title = button.getAttribute("aria-label");
+    button.title =
+      dimension === "space" ? title.replace(/ \([A-Z]\)$/, "") : title;
+  }
   camera();
   if (board.hidden) volume.build({ ...state, pieces: pieces() });
   board.classList.toggle("has-map", !!state.map);
@@ -489,10 +498,13 @@ $("files").onchange = async (e) => {
       dx = dy = 0;
       resetZoom();
     } else {
-      const [x, y] = point({
-        clientX: view.clientWidth / 2,
-        clientY: view.offsetTop + view.clientHeight / 2,
-      });
+      const [x, y] =
+        dimension === "space"
+          ? volume.placement()
+          : point({
+              clientX: view.clientWidth / 2,
+              clientY: view.offsetTop + view.clientHeight / 2,
+            });
       for (const [i, item] of items.entries())
         selected =
           state.pieces.push({
@@ -552,18 +564,18 @@ view.oncontextmenu = (e) => {
 view.onpointerdown = (e) => {
   if (drag || (e.button > 1 && dimension !== "space")) return;
   if (aimLocked()) {
-    if (!walking && e.button === 0) selectAt(pickAt(aimPoint()));
+    if (e.button === 0) selectAt(pickAt(aimPoint()));
     return;
   }
   stopZoom();
   clearHover();
   const [x, y] = point(e),
-    i = tool === "select" && !walking ? pickAt(e) : undefined;
+    i = tool === "select" ? pickAt(e) : undefined;
   let action = e.button === 1 || tool === "hand" ? "pan" : tool;
-  if (e.button === 2 || walking) action = "orbit";
+  if (e.button === 2) action = "orbit";
   if (action === "select") {
     selectAt(i);
-    action = selected >= 0 ? "piece" : firstPerson ? "orbit" : "pan";
+    action = selected >= 0 ? "piece" : dimension === "space" ? "orbit" : "pan";
   }
   if (action === "ping") {
     const ring = document.createElement("div");
@@ -610,7 +622,7 @@ view.onpointerdown = (e) => {
     points: [[x, y]],
   };
   if (action === "piece") {
-    if (firstPerson) {
+    if (dimension === "space") {
       held.clear();
       drag.feet = volume.footOffset(selected, e);
       drag.x = drag.p.x;
@@ -636,7 +648,7 @@ function clearHover() {
 view.onpointerleave = clearHover;
 view.onpointermove = (e) => {
   if (aimLocked()) return;
-  if (!drag && tool === "select" && !walking && e.pointerType !== "touch") {
+  if (!drag && tool === "select" && e.pointerType !== "touch") {
     const i = pickAt(e) ?? -1;
     if (board.hidden) volume.hover(i);
     else {
@@ -739,7 +751,7 @@ window.onkeydown = (e) => {
   )
     return;
   const code = e.key.toLowerCase();
-  if (walking || aimLocked() || e.defaultPrevented) return;
+  if (aimLocked() || e.defaultPrevented) return;
   if (e.ctrlKey || e.metaKey) {
     if (code === "z" || code === "y") {
       e.preventDefault();
@@ -764,15 +776,10 @@ window.onkeydown = (e) => {
   if (code === "g") $("lines").click();
   if (code === "delete") $("remove").click();
 };
-// The editor and the immersive view share a single first-person camera.
-let firstPerson = false,
-  walking = false,
-  held = new Set(),
-  loop,
-  last,
-  wasDemo = demo;
+const held = new Set();
+let loop, last;
 function step(now) {
-  if (!firstPerson || !held.size) {
+  if (dimension !== "space" || !held.size) {
     loop = 0;
     return;
   }
@@ -783,7 +790,7 @@ function step(now) {
     dir("e", "q"),
     Math.min((now - last) / 1000, 0.06),
   );
-  if (aimLocked() && !walking) volume.hover(pickAt(aimPoint()) ?? -1);
+  if (aimLocked()) volume.hover(pickAt(aimPoint()) ?? -1);
   last = now;
   loop = requestAnimationFrame(step);
 }
@@ -794,20 +801,6 @@ function press(key) {
     loop = requestAnimationFrame(step);
   }
 }
-function setFirstPerson(on) {
-  if (!on && aimLocked()) document.exitPointerLock();
-  held.clear();
-  clearHover();
-  if (firstPerson !== on) {
-    resetZoom();
-    dx = dy = 0;
-  }
-  firstPerson = on;
-  $("firstPerson").setAttribute("aria-pressed", on);
-  volume.walk(on, walking);
-  camera();
-}
-$("firstPerson").onclick = () => setFirstPerson(!firstPerson);
 const aimLocked = () => document.pointerLockElement === view;
 function aimPoint() {
   const r = view.getBoundingClientRect();
@@ -846,44 +839,33 @@ document.addEventListener("pointerlockchange", () => {
   mode("select");
   stopZoom();
   dx = dy = 0;
-  setFirstPerson(true);
-  if (!walking) volume.hover(pickAt(aimPoint()) ?? -1);
+  camera();
+  volume.hover(pickAt(aimPoint()) ?? -1);
 });
 view.addEventListener("mousemove", (e) => {
   if (!aimLocked()) return;
   const gain = 0.5 / Math.max(1, zoom);
   rotate(-e.movementX * gain, -e.movementY * gain);
-  if (!walking) volume.hover(pickAt(aimPoint()) ?? -1);
+  volume.hover(pickAt(aimPoint()) ?? -1);
 });
-let returnToFirstPerson = false;
-function explore(on) {
-  if (!on && wasDemo) {
-    location.href =
-      "tabletop.html" + (id ? "?campaign=" + encodeURIComponent(id) : "");
-    return;
-  }
-  if (on) returnToFirstPerson = firstPerson;
-  walking = on;
-  select(-1);
-  mode("select");
-  document.body.classList.toggle("walking", on);
-  document.body.classList.remove("clean");
-  $("walkbar").hidden = $("pad").hidden = !on;
-  $("hall").hidden = demo || shared;
-  $("hall").setAttribute("aria-pressed", !!state.hall);
-  setFirstPerson(on || returnToFirstPerson);
-}
 $("hall").onclick = () => {
   remember();
   state.hall = !state.hall;
-  volume.setHall(state.hall);
-  $("hall").setAttribute("aria-pressed", state.hall);
+  resetZoom();
+  dx = dy = 0;
+  render();
   save();
 };
-$("explore").onclick = () => explore(true);
-$("leave").onclick = () => explore(false);
-$("home").onclick = () => $("fit").click();
-$("hud").onclick = () => document.body.classList.toggle("clean");
+function setClean(on) {
+  document.body.classList.toggle("clean", on);
+  const label = on ? "Mostrar" : "Ocultar";
+  $("hud").textContent = label + " \u00b7 H";
+  $("hud").title = label + " controles (H)";
+}
+$("hud").onclick = () => {
+  setClean(!document.body.classList.contains("clean"));
+  camera();
+};
 addEventListener(
   "keydown",
   (e) => {
@@ -893,7 +875,7 @@ addEventListener(
       e.altKey ||
       e.metaKey ||
       document.querySelector("dialog[open]") ||
-      e.target.matches("input,select,textarea")
+      e.target.matches("input:not([type=range]),select,textarea")
     )
       return;
     const key = e.key.toLowerCase();
@@ -904,8 +886,7 @@ addEventListener(
     }
     if (key === "escape" && !e.repeat && !drag) {
       if (aimLocked()) document.exitPointerLock();
-      else if (walking) explore(false);
-      else if (firstPerson) setFirstPerson(false);
+      else if (document.body.classList.contains("clean")) $("hud").click();
       else return;
       e.preventDefault();
       return;
@@ -913,13 +894,12 @@ addEventListener(
     if (["a", "s", "d", "w", "q", "e"].includes(key)) {
       e.preventDefault();
       if (drag && drag.action !== "orbit") return;
-      if (!firstPerson) {
-        if (drag) return;
-        setFirstPerson(true);
-      }
       press(key);
     }
-    if (walking && key === "h" && !e.repeat) $("hud").click();
+    if (key === "h") {
+      e.preventDefault();
+      if (!e.repeat && !drag) $("hud").click();
+    }
   },
   true,
 );
@@ -936,6 +916,12 @@ for (const b of document.querySelectorAll("[data-key]")) {
   b.onlostpointercapture = () => held.delete(b.dataset.key);
 }
 if (demo) {
+  $("back").href =
+    "tabletop.html" + (id ? "?campaign=" + encodeURIComponent(id) : "");
+  $("back").title = "Voltar para a mesa";
+  $("back").setAttribute("aria-label", $("back").title);
+  document.querySelector(".brand small").textContent = "Exemplo sem salvamento";
+  $("demo").hidden = true;
   try {
     const res = await fetch("assets/investigadores.png");
     if (!res.ok) throw Error();
@@ -964,13 +950,11 @@ if (demo) {
     dimension = "space";
   } catch {
     notify("A cena precisa de WebGL 2 e do arquivo de personagens.");
-    wasDemo = false;
   }
 }
 mode("select");
 render();
 historyButtons();
-if (wasDemo) explore(true);
 if (id && !demo) {
   const apply = (fn) => {
     if (drag || document.querySelector("#properties input:active")) {

@@ -4,7 +4,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width,initial-scale=1" />
     <title>Mesa virtual • Shattered Reverie</title>
-    <link rel="stylesheet" href="css/tabletop.css?v=aim2" />
+    <link rel="stylesheet" href="css/tabletop.css?v=walk3" />
   </head>
   <body>
     <header>
@@ -30,7 +30,13 @@
         ><button id="tilt" data-icon="layers" title="Vista inclinada">
           2.5D
         </button>
-        <button id="space" data-icon="d6" title="Câmera livre">3D</button>
+        <button
+          id="space"
+          data-icon="d6"
+          title="Caminhar em primeira pessoa (WASD)"
+        >
+          3D
+        </button>
       </div>
       <div class="actions">
         <button id="partyOpen" title="Meu personagem" data-icon="users" hidden>
@@ -44,14 +50,7 @@
       </div>
     </header>
     <div id="orbit" class="glass" hidden>
-      <button id="explore">Explorar</button>
-      <button
-        id="firstPerson"
-        aria-pressed="false"
-        title="Alternar câmera em primeira pessoa (WASD)"
-      >
-        1ª pessoa
-      </button>
+      <button id="hall" aria-pressed="false">Corredor</button>
       <button
         data-aim
         data-icon="fit"
@@ -62,16 +61,7 @@
       <button id="up" title="Elevar câmera">↑</button>
       <button id="down" title="Baixar câmera">↓</button>
       <button id="right" title="Girar à direita">↷</button>
-    </div>
-    <div id="walkbar" hidden>
-      <button id="leave">← Mesa</button><button id="home">Reenquadrar</button
-      ><button id="hall">Corredor</button><button id="hud">Ocultar · H</button>
-      <button
-        data-aim
-        data-icon="fit"
-        title="Travar mira (L)"
-        aria-pressed="false"
-      ></button>
+      <button id="hud" title="Ocultar controles (H)">Ocultar · H</button>
     </div>
     <div id="pad" hidden>
       <button data-key="a">←</button><button data-key="w">↑</button
@@ -202,7 +192,7 @@
         >
       </button>
       <a id="demo" data-icon="layers" href="tabletop.html?scene=corredor"
-        >Explorar corredor de exemplo ↗</a
+        >Abrir corredor de exemplo em 3D ↗</a
       >
       <p>PNG, JPG ou WebP · até 20 MB por imagem</p>
     </dialog>
@@ -242,15 +232,14 @@
         pelo mesmo menu. A mesa avulsa fica neste navegador.
       </p>
       <p>
-        No 3D, clique em 1ª pessoa ou use WASD para caminhar com as ferramentas
-        à vista. Q desce e E sobe. Arraste para olhar. Escolha Explorar para uma
-        vista imersiva e pressione H para ocultar os controles.
+        Em 3D, caminhe com WASD ou com as setas de movimento. Q desce e E sobe.
+        Arraste para olhar. H oculta ou mostra os controles e F restaura a
+        câmera.
       </p>
       <p>
         Use o botão de mira ou L para olhar com o mouse livremente. Na mesa,
-        clique para selecionar a peça no centro da mira. Esc solta o mouse. Com
-        o mouse livre, Esc sai da vista em primeira pessoa. No 3D, use a barra
-        de ferramentas para marcar e apagar.
+        clique para selecionar a peça no centro da mira. Esc solta o mouse. No
+        3D, use a barra de ferramentas para marcar e apagar.
       </p>
       <p>
         Em 2.5D, as imagens ficam em pé. Em 3D, arraste com o botão direito ou
@@ -258,10 +247,10 @@
         todos os lados.
       </p>
       <p>
-        Arraste uma peça para movê-la ou o chão para deslocar a mesa. Use a roda
-        do mouse para aproximar sob o cursor ou afastar até 20%. Pressione F
-        para voltar a 100%. Clique em uma peça para girar, redimensionar,
-        duplicar ou remover.
+        Arraste uma peça para movê-la ou use a ferramenta de mão para deslocar a
+        mesa. Use a roda do mouse para aproximar sob o cursor ou afastar até
+        20%. Pressione F para voltar a 100%. Clique em uma peça para girar,
+        redimensionar, duplicar ou remover.
       </p>
       <p>
         Use a régua para medir, a caneta para marcar e a borracha para apagar um
@@ -277,6 +266,6 @@
       </footer>
     </dialog>
     <script src="js/sfx.js?v=cue1"></script>
-    <script type="module" src="js/tabletop.js?v=aim2"></script>
+    <script type="module" src="js/tabletop.js?v=walk3"></script>
   </body>
 </html>

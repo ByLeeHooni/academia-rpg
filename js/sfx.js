@@ -1,7 +1,7 @@
 // Local playback only. Never route UI sounds through the voice graph.
 (() => {
-  const key = "dsrf.sfx.v1", buffers = new Map(), last = new Map(), listeners = new Set();
-  let context, output, generation = 0;
+  const key = "dsrf.sfx.v1", listeners = new Set();
+  let context, output, dice, generation = 0, last = -Infinity;
   function read() {
     try {
       const value = Number(localStorage.getItem(key));
@@ -37,28 +37,27 @@
   }
   addEventListener("storage", e => { if (e.key === key || !e.key) set(read(), false); });
 
-  async function play(name) {
+  async function roll() {
     if (!volume || !output || document.hidden) return;
     const now = performance.now(), id = generation;
-    if (now - (last.get(name) ?? -Infinity) < (name === "salvar" ? 3500 : 95)) return;
-    last.set(name, now);
+    if (now - last < 95) return;
+    last = now;
     try {
-      if (!buffers.has(name)) buffers.set(name,
-        fetch("assets/sons/" + name + ".wav").then(r => {
-          if (!r.ok) throw Error(name);
+      dice ??= fetch("assets/sons/dados.wav").then(r => {
+          if (!r.ok) throw Error("dados");
           return r.arrayBuffer();
-        }).then(data => context.decodeAudioData(data)));
-      const buffer = await buffers.get(name);
+        }).then(data => context.decodeAudioData(data));
+      const buffer = await dice;
       if (id !== generation || !volume || document.hidden || context.state !== "running" ||
-          last.get(name) !== now || performance.now() - now > 1200) return;
+          last !== now || performance.now() - now > 1200) return;
       const source = context.createBufferSource();
       source.buffer = buffer;
       source.connect(output);
       source.start();
-    } catch { buffers.delete(name); }
+    } catch { dice = null; }
   }
   window.DsrfSound = {
-    play, set, volume: () => volume,
+    roll, set, volume: () => volume,
     subscribe(fn) { listeners.add(fn); return () => listeners.delete(fn); }
   };
 })();

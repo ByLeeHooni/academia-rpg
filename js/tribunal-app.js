@@ -15,7 +15,7 @@ import { Bloom, EffectComposer } from "@react-three/postprocessing";
 import { configured, db, doc, collection, query, where, getDoc, getDocs, setDoc, updateDoc, deleteDoc, onSnapshot, arrayUnion } from "./firebase/firebase.js?v=session2";
 import { watchAuth, isGM } from "./firebase/auth.js?v=session2";
 
-import { TrialHUD } from "./trial-hud.js?v=se1";
+import { TrialHUD } from "./trial-hud.js?v=untimed3";
 import { useCourt } from "./trial-live.js?v=untimed3";
 import { useOpening, frameOpening, throneOffset, SEAT_RADIUS, OPENING_MS } from "./trial-opening.js?v=orbit1";
 const h = React.createElement;
@@ -653,29 +653,6 @@ function App() {
     setPanel(["votacao","encerrado"].includes(session?.phase)?"vote":"");
     setWatchId("");
   },[session?.phase,court.duel]);
-  const lastPhase=useRef(null);
-  useEffect(()=>{
-    const phase=session?.phase;
-    const cue={debate:"debate",votacao:"votacao",encerrado:"veredito"}[phase];
-    if(cue && lastPhase.current && lastPhase.current!==phase) window.DsrfSound.play(cue);
-    lastPhase.current=phase;
-  },[session?.phase]);
-  useEffect(()=>{
-    if(panel==="clues") window.DsrfSound.play("municao");
-  },[panel]);
-  // Ignore history on entry and repeated snapshots of the same action.
-  const heard=useRef({afirmar:Date.now(),interromper:Date.now()});
-  useEffect(()=>{
-    const latest={
-      afirmar:Math.max(0,...(court.confirmations?.events||[]).map(e=>e.at)),
-      interromper:Math.max(0,...Object.values(presence).map(p=>p.interruptAt?.toMillis?.()||0))
-    };
-    for(const [name,at] of Object.entries(latest)){
-      if(at<=heard.current[name])continue;
-      heard.current[name]=at;
-      if(session?.phase==="debate" && Date.now()-at<3000)window.DsrfSound.play(name);
-    }
-  },[court.confirmations,presence,session?.phase]);
   const selectedCharacter = selectedCard?.character || {};
   const selectedPublicCard = people.find(card => card.id === selectedCardId);
   const myProfile = presence[selectedCardId] || {};
@@ -858,7 +835,7 @@ function App() {
   const castVote = async suspectId => {
     if (spectator || !selectedCard || !user || !session || session.phase !== "votacao" || busy) return;
     setBusy(true); setError("");
-    try { const ballot = { uid: user.uid, characterId:selectedCardId, suspectId, createdAt: Date.now() }; await setDoc(doc(db, "campaigns", campaignId, "tribunals", sessionId, "votes", user.uid), ballot); setMyVote(ballot); window.DsrfSound.play("voto"); }
+    try { const ballot = { uid: user.uid, characterId:selectedCardId, suspectId, createdAt: Date.now() }; await setDoc(doc(db, "campaigns", campaignId, "tribunals", sessionId, "votes", user.uid), ballot); setMyVote(ballot); }
     catch (err) { setError(err.message || "Falha ao registrar voto."); } finally { setBusy(false); }
   };
   const voteStart=court.stage?.voteStart?.toMillis()||0;

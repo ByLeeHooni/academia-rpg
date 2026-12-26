@@ -19,7 +19,9 @@ function enh(root){root.querySelectorAll("select:not([data-enh])").forEach(sel=>
   w.append(m);w.classList.add("open");paint();const r=b.getBoundingClientRect(),wd=Math.max(r.width,150);m.style.minWidth=wd+"px";m.style.left=Math.max(8,Math.min(r.left,innerWidth-wd-8))+"px";
   m.style.top=(r.bottom+m.offsetHeight+12>innerHeight?Math.max(8,r.top-m.offsetHeight-4):r.bottom+4)+"px";
   document.addEventListener("mousedown",out,true);document.addEventListener("keydown",key,true);addEventListener("scroll",close,true);addEventListener("resize",close)}})}
-const toast=(title,sub,rolls,mod,total,ico,tag)=>{let box=$("#toasts");if(!box){box=document.createElement("div");box.id="toasts";document.body.append(box)}
+const toast=(title,sub,rolls,mod,total,ico,tag)=>{
+ if(rolls?.length)DsrfSound.roll();
+ let box=$("#toasts");if(!box){box=document.createElement("div");box.id="toasts";document.body.append(box)}
  const el=document.createElement("div");el.className="toast";
  el.innerHTML=`<div class="hx"><span>${esc(ico||"")}</span></div><div class="tb"><div class="tt">${esc(title)}${tag?`<em>${esc(tag)}</em>`:""}</div><div class="ts">${esc(sub||"")}</div>${total!=null?`<div class="tr2"><small>${esc(`[${rolls.join(", ")}]`+(mod?(mod>0?" + ":" − ")+Math.abs(mod):""))}</small><b>= ${total}</b></div>`:""}</div><button class="tx" aria-label="Fechar">✕</button>`;
  const close=()=>{el.classList.add("out");setTimeout(()=>el.remove(),300)};el.querySelector(".tx").onclick=close;box.append(el);{const t=[...box.children].filter(x=>!x.dataset.pid);while(t.length>4)t.shift().remove()}setTimeout(close,5000)};

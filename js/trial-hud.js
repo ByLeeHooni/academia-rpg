@@ -112,17 +112,8 @@ function DisplayPanel({display,close,voice,audio,session,canSpeak}){
       h("button",{className:"hud-close",onClick:close,"aria-label":"Fechar ajustes"},icon("close"))),
     h("div",{className:"audio-tabs",role:"group","aria-label":"Seção"},...tabs.map(([id,label])=>
       h("button",{key:id,"aria-pressed":tab===id,onClick:()=>pick(id)},icon(id),label))),
-    h(SoundLevel),
     tab==="video"?h("div",{className:"mix-body video-body"},h(DisplayOptions,{display})):
       h(VoicePanel,{audio,session,canSpeak,effects:tab==="effects"}));
-}
-function SoundLevel(){
-  const sound=window.DsrfSound;
-  const volume=React.useSyncExternalStore(sound.subscribe,sound.volume);
-  return h("label",{className:"sfx-level"},"Efeitos sonoros",
-    h("input",{type:"range",min:0,max:100,value:volume,"aria-label":"Efeitos sonoros",
-      onChange:e=>sound.set(e.target.value),onPointerUp:()=>sound.play("click"),onKeyUp:()=>sound.play("click")}),
-    h("span",null,volume?volume+"%":"Mudo"));
 }
 function DisplayOptions({display}){
   return h(React.Fragment,null,

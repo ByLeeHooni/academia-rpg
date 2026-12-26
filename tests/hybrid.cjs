@@ -306,11 +306,6 @@ async function main() {
       };
     });
     await second.locator("#snd").click();
-    await second.waitForFunction(()=>window.plays===1);
-    await second.locator("#snd").click();
-    await second.evaluate(()=>window.DsrfSound.play("dados"));
-    assert.equal(await second.evaluate(()=>window.plays),1);
-    await second.locator("#snd").click();
     const cards = second.locator(".card.ag");
     const count = await cards.count();
     await second.locator('[data-a="newcard"]').click();
@@ -329,6 +324,15 @@ async function main() {
     console.log("Card naming, cancel and confirm removal OK");
     await second.getByText("Acessar Ficha").click();
     await second.waitForSelector("#vitals input");
+    assert.equal(await second.evaluate(()=>window.plays),0);
+    await second.locator('[data-a="rt"][data-k="combate"]').click();
+    const die=second.locator('[data-a="roll"][data-d="20"]');
+    await die.click();
+    await second.waitForFunction(()=>window.plays===1);
+    await second.locator("#snd").click();
+    await die.click();
+    assert.equal(await second.evaluate(()=>window.plays),1);
+    console.log("Only dice rolls play audio and mute works");
     await second.locator('[data-k="desc"] + [data-k="tribunal"]').waitFor();
     await p.goto(base + "#biblioteca");
     await p.locator('[data-k="sprites"]').first().click();
@@ -395,15 +399,6 @@ async function main() {
     await second.locator(".trial-loading").waitFor({ state: "detached" });
     await second.locator(".display-button").click();
     const graphics=second.locator(".display-panel");
-    const volume=graphics.getByRole("slider",{name:"Efeitos sonoros"});
-    assert.equal(await volume.inputValue(),"55");
-    await volume.press("ArrowLeft");
-    assert.equal(await second.evaluate(()=>localStorage.getItem("dsrf.sfx.v1")),"54");
-    await second.evaluate(()=>{
-      const play=window.DsrfSound.play;
-      window.cues=[];
-      window.DsrfSound.play=name=>{window.cues.push(name);return play(name)};
-    });
     await graphics.getByText("Leve",{exact:false}).first().click();
     await second.waitForFunction(()=>document.querySelector(".trial-arena canvas")?.width===1280);
     await graphics.getByRole("checkbox").check();
@@ -626,8 +621,6 @@ async function main() {
     await focused(p,"hero");
     await line(second).click();
     await p.locator(".speech-line").filter({hasText:"Entrar na fila"}).waitFor();
-    await second.waitForFunction(()=>window.cues.includes("interromper"));
-    assert.deepEqual(await second.evaluate(()=>window.cues.filter(c=>["afirmar","interromper"].includes(c))),["afirmar","interromper"]);
     console.log("Shared queue, turn handoff and interruption without duel OK");
     await line(second).blur();
     const hold = p.locator(".hold-voice");

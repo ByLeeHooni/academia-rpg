@@ -26,7 +26,7 @@ const palette = ["#f04b68", "#32d4d7", "#edb83f", "#a77bfa", "#78d18b", "#ff8a43
 const initials = text => String(text || "?").trim().split(/\s+/).slice(0, 2).map(v => v[0] || "").join("").toUpperCase();
 const esc = text => String(text ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 const phaseName = phase => ({ preparacao: "Preparação", debate: "Debate", votacao: "Votação", encerrado: "Encerrado" }[phase] || phase || "Carregando");
-const poseSounds={happy:"024",angry:"025",thinking:"026",point:"026",idle:"026",
+const poseSounds={happy:"024",angry:"025",talking:"026",thinking:"026",point:"026",idle:"026",
   shock:"027",hurt:"027",confused:"028",despair:"029",sad:"037"};
 const EXPRESSIONS = Object.keys(EXPRESSION_LABELS).filter(k=>k!=="dead");
 const expressionFromFile = name => {

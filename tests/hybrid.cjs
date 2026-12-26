@@ -620,7 +620,7 @@ async function main() {
     await second.locator(".speech-line").filter({hasText:"Sair da fila"}).waitFor();
     await line(p).click();
     await focused(p,"hero");
-    await second.locator('.face-slot button[title="Pensando"]').click();
+    await second.locator('.face-slot button[title="Falando"]').click();
     await second.waitForFunction(()=>window.cues.includes("026"));
     await p.waitForFunction(()=>window.cues.includes("026"));
     await p.waitForFunction(()=>performance.getEntriesByType("resource").some(e=>e.name.endsWith("/sons/026.wav")));
@@ -659,7 +659,7 @@ async function main() {
     await focused(second,"target");
     assert.equal(await second.locator('.face-slot img[data-test-sprite=true]').count(),9);
     assert.equal(await second.locator('.face-slot img[data-test-sprite=false]').count(),2);
-    const happyCount=await second.evaluate(()=>window.cues.filter(x=>x==="024").length);
+    const poseCount=await second.evaluate(()=>window.cues.filter(x=>["024","026"].includes(x)).length);
     await second.locator('.face-slot button[title="Feliz"]').click();
     await second.locator('.face-slot button[title="Feliz"][aria-pressed=true]').waitFor();
     await second.locator('.face-slot button[title="Falando"]').click();
@@ -667,7 +667,7 @@ async function main() {
     await p.waitForTimeout(450);
     assert.equal(await p.locator(".hud-name").getAttribute("data-focus"),"target");
     await second.locator('.face-slot button[title="Falando"]').blur();
-    assert.equal(await second.evaluate(()=>window.cues.filter(x=>x==="024").length),happyCount);
+    assert.equal(await second.evaluate(()=>window.cues.filter(x=>["024","026"].includes(x)).length),poseCount);
     console.log("Talking expression keeps the speaker unchanged and background changes are silent");
     // Synthetic, silent input. The test never requests access to a real microphone.
     await p.evaluate(() => {

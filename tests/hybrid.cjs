@@ -114,7 +114,7 @@ async function main() {
     },
     inventory: [],
     skills: [],
-    extra: { rit: [], powers: [], rewards: [], bonds: [] },
+    extra: { rit: [], powers: [{name:"Pista especial"}], rewards: [], bonds: [] },
   };
   for (const [path, data] of Object.entries({
     ["profiles/" + master.uid]: { name: "Mestre", handle: "mestre" },
@@ -265,6 +265,7 @@ async function main() {
   const errors = [];
   async function page(user) {
     const p = await browser.newPage({ viewport: { width: 1050, height: 780 } });
+    await p.addInitScript(()=>performance.setResourceTimingBufferSize(5000));
     p.setDefaultTimeout(12000);
     p.on("pageerror", (e) => errors.push(e.message));
     p.on("response", (r) => {
@@ -399,6 +400,11 @@ async function main() {
     await second.locator(".trial-loading").waitFor({ state: "detached" });
     await second.locator(".display-button").click();
     const graphics=second.locator(".display-panel");
+    await second.evaluate(()=>{
+      const play=window.DsrfSound.play;
+      window.cues=[];
+      window.DsrfSound.play=(name,...args)=>{window.cues.push(name);return play(name,...args)};
+    });
     await graphics.getByText("Leve",{exact:false}).first().click();
     await second.waitForFunction(()=>document.querySelector(".trial-arena canvas")?.width===1280);
     await graphics.getByRole("checkbox").check();
@@ -423,10 +429,18 @@ async function main() {
       .locator(".archive header")
       .filter({ hasText: "Talentos" })
       .waitFor();
+    await second.locator(".archive nav button").first().click();
     await second.keyboard.press("Escape");
+    await second.waitForFunction(()=>window.cues.at(-1)==="004");
+    assert.deepEqual(await second.evaluate(()=>window.cues),["001","004","001","005","004"]);
     await p.goto(
       base + "tribunal.html?campaign=school&session=room&card=target",
     );
+    await p.evaluate(()=>{
+      window.cues=[];
+      const play=window.DsrfSound.play;
+      window.DsrfSound.play=(name,...args)=>{window.cues.push(name);return play(name,...args)};
+    });
     const start = p.locator(".start-trial");
     const readyButton = page => page.locator(".lobby footer button");
     await start.waitFor();
@@ -454,6 +468,7 @@ async function main() {
     await p.locator(".start-trial:disabled").waitFor();
     await readyButton(second).click();
     await p.locator(".start-trial:enabled").waitFor();
+    await second.waitForFunction(()=>window.cues.slice(-3).join()==="001,004,001");
     console.log("Waiting list, cancellation and master-only start OK");
     await p.locator(".trial-gear").click();
     await p.locator(".backdrop-upload input").setInputFiles({
@@ -605,12 +620,18 @@ async function main() {
     await second.locator(".speech-line").filter({hasText:"Sair da fila"}).waitFor();
     await line(p).click();
     await focused(p,"hero");
+    await second.locator('.face-slot button[title="Pensando"]').click();
+    await second.waitForFunction(()=>window.cues.includes("026"));
+    await p.waitForFunction(()=>window.cues.includes("026"));
+    await p.waitForFunction(()=>performance.getEntriesByType("resource").some(e=>e.name.endsWith("/sons/026.wav")));
     await p.locator(".hud-actions button").last().click();
     await p.locator(".hud-primary").filter({hasText:"Afirmar"}).click();
     await second.locator(".affirm-feed article").filter({hasText:"+1 Concentração"}).waitFor();
     await p.locator(".hud-primary:enabled").waitFor();
     await p.locator(".hud-status meter[value='29']").waitFor();
     await second.locator(".hud-status meter[value='22']").waitFor();
+    assert.equal(await second.evaluate(()=>window.cues.filter(x=>x==="021").length),1);
+    assert.ok(await p.evaluate(()=>performance.getEntriesByType("resource").some(e=>e.name.endsWith("/sons/018.wav"))));
     console.log("Shared confirmation and atomic concentration transfer OK");
     await p.locator(".hud-actions button").first().click();
     await p.locator(".hud-actions button").first().click();
@@ -638,6 +659,7 @@ async function main() {
     await focused(second,"target");
     assert.equal(await second.locator('.face-slot img[data-test-sprite=true]').count(),9);
     assert.equal(await second.locator('.face-slot img[data-test-sprite=false]').count(),2);
+    const happyCount=await second.evaluate(()=>window.cues.filter(x=>x==="024").length);
     await second.locator('.face-slot button[title="Feliz"]').click();
     await second.locator('.face-slot button[title="Feliz"][aria-pressed=true]').waitFor();
     await second.locator('.face-slot button[title="Falando"]').click();
@@ -645,7 +667,8 @@ async function main() {
     await p.waitForTimeout(450);
     assert.equal(await p.locator(".hud-name").getAttribute("data-focus"),"target");
     await second.locator('.face-slot button[title="Falando"]').blur();
-    console.log("Talking expression keeps the speaker unchanged");
+    assert.equal(await second.evaluate(()=>window.cues.filter(x=>x==="024").length),happyCount);
+    console.log("Talking expression keeps the speaker unchanged and background changes are silent");
     // Synthetic, silent input. The test never requests access to a real microphone.
     await p.evaluate(() => {
       navigator.mediaDevices.getUserMedia = async () => {

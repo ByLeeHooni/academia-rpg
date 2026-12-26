@@ -29,7 +29,16 @@ export function useCourt({spectator,user,seats,campaign,session,campaignId,sessi
     const fail=e=>setError(e.message);
     const off=onSnapshot(state,s=>setStage(s.data({serverTimestamps:"estimate"})||null),fail);
     const stop=onSnapshot(collection(room,"participation"),rows=>setPlayers(Object.fromEntries(rows.docs.map(s=>[s.id,s.data()]))),fail);
-    const unsubscribe=onSnapshot(doc(room,"live","affirmations"),snap=>setConfirmations(snap.data()||null),fail);
+    // The first snapshot is history. Later snapshots can repeat the same events.
+    let seen;
+    const unsubscribe=onSnapshot(doc(room,"live","affirmations"),snap=>{
+      const data=snap.data()||null,events=data?.events||[];
+      const ids=events.map(e=>[e.at,e.turn,e.actor,e.target].join("/"));
+      if(seen && ids.some((id,i)=>!seen.has(id) && Date.now()-events[i].at<4500))
+        window.DsrfSound.play("021","affirm");
+      seen=new Set(ids);
+      setConfirmations(data);
+    },fail);
     return ()=>{off();stop();unsubscribe()};
   },[uid,session?.id]);
   const perform=async fn=>{
@@ -99,7 +108,10 @@ export function useCourt({spectator,user,seats,campaign,session,campaignId,sessi
   function participate(choice){
     if(!inRoster || !selectedCard)return;
     const key=duel?stage.at:stage?.round||"initial";
-    return perform(()=>setDoc(doc(room,"participation",uid),{choice,key,characterId:selectedCard.id}));
+    return perform(async()=>{
+      await setDoc(doc(room,"participation",uid),{choice,key,characterId:selectedCard.id});
+      if(choice==="ready" || choice==="wait")window.DsrfSound.play(choice==="ready"?"001":"004");
+    });
   }
   function finish(){
     if(!isMaster || !duel)return;

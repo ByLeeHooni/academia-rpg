@@ -6,7 +6,7 @@ import React, { useEffect, useState } from "react";
 
 const h = React.createElement;
 
-import {Stage,Wheel,Archive,VoteScreen,Chat} from "./trial-scenes.js?v=untimed3";
+import {Stage,Wheel,Archive,VoteScreen,Chat} from "./trial-scenes.js?v=cue1";
 import {MasterMenu,SettingsButton,sections} from "./trial-preparation.js?v=untimed3";
 function Affirmations({court,seats,portrait,session}){
   const [now,tick]=useState(Date.now);
@@ -112,8 +112,17 @@ function DisplayPanel({display,close,voice,audio,session,canSpeak}){
       h("button",{className:"hud-close",onClick:close,"aria-label":"Fechar ajustes"},icon("close"))),
     h("div",{className:"audio-tabs",role:"group","aria-label":"Seção"},...tabs.map(([id,label])=>
       h("button",{key:id,"aria-pressed":tab===id,onClick:()=>pick(id)},icon(id),label))),
+    h(SoundLevel),
     tab==="video"?h("div",{className:"mix-body video-body"},h(DisplayOptions,{display})):
       h(VoicePanel,{audio,session,canSpeak,effects:tab==="effects"}));
+}
+function SoundLevel(){
+  const sound=window.DsrfSound;
+  const volume=React.useSyncExternalStore(sound.subscribe,sound.volume);
+  return h("label",{className:"sfx-level"},"Efeitos sonoros",
+    h("input",{type:"range",min:0,max:100,value:volume,"aria-label":"Efeitos sonoros",
+      onChange:e=>sound.set(e.target.value)}),
+    h("span",null,volume?volume+"%":"Mudo"));
 }
 function DisplayOptions({display}){
   return h(React.Fragment,null,
@@ -136,6 +145,12 @@ export function TrialHUD(props) {
   const stat = selectedCard?.character?.stamina;
   const extra=selectedCard?.extra||{};
   const archive=Object.hasOwn(sections,panel);
+  const inArchive=React.useRef(false);
+  useEffect(()=>{
+    const preparing=session?.phase==="preparacao";
+    if(preparing && archive!==inArchive.current)window.DsrfSound.play(archive?"001":"004");
+    inArchive.current=preparing && archive;
+  },[archive,session?.phase]);
   const clues=panel==="talents"?extra.powers||[]:panel==="argument"?extra.trial||[]:extra.rit||[];
   const button = (label, action, cls = "") => h("button", { className:cls, onClick:action }, label);
   const choose = id => { setWatchId(id); setCloseUp(true); };

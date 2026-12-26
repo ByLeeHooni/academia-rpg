@@ -15,8 +15,8 @@ import { Bloom, EffectComposer } from "@react-three/postprocessing";
 import { configured, db, doc, collection, query, where, getDoc, getDocs, setDoc, updateDoc, deleteDoc, onSnapshot, arrayUnion } from "./firebase/firebase.js?v=session2";
 import { watchAuth, isGM } from "./firebase/auth.js?v=session2";
 
-import { TrialHUD } from "./trial-hud.js?v=untimed3";
-import { useCourt } from "./trial-live.js?v=untimed3";
+import { TrialHUD } from "./trial-hud.js?v=cue1";
+import { useCourt } from "./trial-live.js?v=cue1";
 import { useOpening, frameOpening, throneOffset, SEAT_RADIUS, OPENING_MS } from "./trial-opening.js?v=orbit1";
 const h = React.createElement;
 const params = new URLSearchParams(location.search);
@@ -26,6 +26,8 @@ const palette = ["#f04b68", "#32d4d7", "#edb83f", "#a77bfa", "#78d18b", "#ff8a43
 const initials = text => String(text || "?").trim().split(/\s+/).slice(0, 2).map(v => v[0] || "").join("").toUpperCase();
 const esc = text => String(text ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 const phaseName = phase => ({ preparacao: "Preparação", debate: "Debate", votacao: "Votação", encerrado: "Encerrado" }[phase] || phase || "Carregando");
+const poseSounds={happy:"024",angry:"025",thinking:"026",point:"026",idle:"026",
+  shock:"027",hurt:"027",confused:"028",despair:"029",sad:"037"};
 const EXPRESSIONS = Object.keys(EXPRESSION_LABELS).filter(k=>k!=="dead");
 const expressionFromFile = name => {
   const key = String(name || "").split(/[\\/]/).pop().replace(/\.[^.]+$/, "").toLowerCase().replace(/[ _-]/g, "");
@@ -723,8 +725,21 @@ function App() {
   const testVoice=session?.phase==="debate" && !court.duel && testPulse>0 &&
     testPulse>=(session.debateOpenedAt?.toMillis?.()||0) && voiceNow-testPulse<24000 &&
     extras.find(p=>p.id===session.testSpeaker);
-  const judgeActive=!watched && !testVoice && session?.phase==="debate" && !court.duel &&
+  const judgeSpeaking=!testVoice && session?.phase==="debate" && !court.duel &&
     (masterTalking || (pulse>=(session.debateOpenedAt?.toMillis?.()||0) && voiceNow-pulse<24000 && pulse>0));
+  const judgeActive=!watched && judgeSpeaking;
+  // Local camera selection and the last speaker do not grant a speaking turn.
+  const turnId=court.duel ? null : testVoice?.id || (judgeSpeaking?"judge":speech.active);
+  const pose=testVoice?.trialProfile?.expression || (judgeSpeaking?judgePose:presence[turnId]?.expression || "idle");
+  const previousPose=useRef({});
+  useEffect(()=>{
+    const sound=window.DsrfSound;
+    const before=previousPose.current;
+    previousPose.current={turnId,pose};
+    if(turnId!==before.turnId || pose!==before.pose)sound.stop("pose");
+    if(turnId && turnId===before.turnId && before.pose && pose!==before.pose && poseSounds[pose])
+      sound.play(poseSounds[pose],"pose");
+  },[turnId,pose]);
   const judgeUpdate=patch=>{
     if(!isMaster || (patch.judgeExpression && !takePose()))return;
     return updateDoc(doc(db,"campaigns",campaignId,"tribunals",sessionId),patch)

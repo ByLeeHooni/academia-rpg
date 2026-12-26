@@ -456,6 +456,8 @@ async function main() {
     await second.locator(".archive").waitFor({ state: "detached" });
     await p.keyboard.press("m");
     await p.getByText("Controlar Tribunal").click();
+    assert.equal(await p.locator(".trial-turn-field select").count(),1);
+    assert.equal(await p.locator(".ready-count,.lobby time").count(),0);
     const speaker = p.locator(".trial-turn-field select").first();
     await speaker.selectOption("hero");
     await p.waitForFunction(
@@ -727,6 +729,7 @@ async function main() {
     await second.keyboard.press("Escape");
     await mutate(player, reaction("duel", 16));
     await second.locator(".live-split").waitFor();
+    assert.equal(await second.locator(".live-split time,.hud-status time").count(),0);
     await second.waitForFunction(
       () =>
         !!document
@@ -778,6 +781,12 @@ async function main() {
         assert.ok(row.inventory);
       }
       console.log("Concurrent affirmations, balances and zero balance protection OK");
+      const oldTurn={$ms:Date.now()-3600000};
+      assert.ok((await fetch(base+"api/seed",{method:"POST",body:JSON.stringify({
+        path:testRoom+"/live/state",data:{kind:"duel",actor:"maria",target:"pedro",at:oldTurn,duration:90}
+      })})).ok);
+      await mutate(visitor,[set(testRoom+"/participation/"+visitor.uid,{characterId:"ana",key:oldTurn,choice:"left"})]);
+      console.log("Support still accepted after an hour in a legacy duel");
     }
   } catch (e) {
     console.error(

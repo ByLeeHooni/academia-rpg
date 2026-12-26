@@ -15,8 +15,8 @@ import { Bloom, EffectComposer } from "@react-three/postprocessing";
 import { configured, db, doc, collection, query, where, getDoc, getDocs, setDoc, updateDoc, deleteDoc, onSnapshot, arrayUnion } from "./firebase/firebase.js?v=session2";
 import { watchAuth, isGM } from "./firebase/auth.js?v=session2";
 
-import { TrialHUD } from "./trial-hud.js?v=mix1";
-import { useCourt } from "./trial-live.js?v=sound2";
+import { TrialHUD } from "./trial-hud.js?v=untimed3";
+import { useCourt } from "./trial-live.js?v=untimed3";
 import { useOpening, frameOpening, throneOffset, SEAT_RADIUS, OPENING_MS } from "./trial-opening.js?v=orbit1";
 const h = React.createElement;
 const params = new URLSearchParams(location.search);
@@ -910,7 +910,6 @@ function App() {
         ),
         isMaster && h("section", { className: "trial-host-controls" }, h("button",{className:"master-back",onClick:()=>setPanel("settings")},"‹ Menu do mestre"),h("h2",null,"Etapas e fala"),
           h("label", { className: "trial-turn-field" }, "FALA EM PAUTA", h("select", { value: session?.currentSpeakerId || session?.currentSpeakerUid || "", disabled: busy, onChange: e => setCurrentSpeaker(e.target.value) }, h("option", { value: "" }, "Sem turno fixo"), ...people.filter(p=>!p.memorial).map(p => h("option", { key: p.id, value: p.id }, p.name || p.player || "Estudante")))),
-          h("label",{className:"trial-turn-field"},"TEMPO DO DEBATE",h("select",{value:court.seconds,onChange:e=>court.setSeconds(Number(e.target.value))},...[60,180,300,600,900,1800].map(t=>h("option",{key:t,value:t},t/60+" min")))),
           h("div",{className:"control-summary"},
             h("span",null,phaseName(session.phase)),h("span",null,court.readyCount+" / "+court.roster.length+" prontos")),
           h("div", { className: "trial-phase-actions" },

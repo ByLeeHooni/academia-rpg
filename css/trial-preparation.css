@@ -20,8 +20,6 @@
 .lobby>p{margin:1.75vh var(--gutter);display:flex;align-items:center;gap:1.4vw;max-width:72%;font-size:clamp(14px,1.6vw,50px);font-weight:400}
 .lobby>p a{font-size:1em;padding:0;font-style:italic;letter-spacing:-.02em;text-transform:none}
 .lobby>p span{white-space:nowrap;text-overflow:ellipsis;overflow:hidden}
-.lobby .ready-count{position:absolute;right:9vw;top:32%;margin:0;display:grid;place-items:center;aspect-ratio:1;width:clamp(42px,4.7vw,110px);font:900 clamp(16px,1.8vw,48px) Arial;letter-spacing:-.04em;color:var(--sun);background:#100400aa;border-radius:50%}
-.ready-count:before{content:"";position:absolute;inset:0;background:conic-gradient(var(--sun) var(--remaining),#c49f5840 0);border-radius:50%;mask:radial-gradient(transparent 60%,#fff 62%)}
 .lobby nav{position:absolute;top:39%;left:4.65vw;width:min(47vw,95vh);gap:2.3vh}
 .lobby nav:before{content:"";position:absolute;left:0;top:-22vh;bottom:-22vh;width:1px;background:linear-gradient(transparent,#ffdeac64,transparent)}
 .lobby nav button{position:relative;height:8.6vh;border:0;border-left:.35vw solid #f6e7d375;padding:0 2.15vw;margin:0;background:transparent;color:#e4dcd3b8;font:700 clamp(15px,1.65vw,48px)/1 Arial;letter-spacing:0;text-transform:none;transition:color .18s,padding .2s,border-color .2s;isolation:isolate;animation:menu-in .42s backwards}
@@ -70,7 +68,6 @@
 @keyframes ready-glint{0%,73%{translate:-120%}100%{translate:120%}}
 @keyframes count-up{from{opacity:.2;scale:1.28}}
 @media(max-width:850px),(max-height:530px){
-.lobby .ready-count{right:11vw;top:12%}
 .trial-arena:has(.trial-gear) .hud-status{right:calc(2vw + 42px)}
 .trial-arena .trial-gear{top:1.7vh}
 .lobby nav{width:62vw}
@@ -80,7 +77,6 @@
 }
 @media(max-aspect-ratio:3/4){
 .lobby h1{font-size:5vw;max-width:62%;line-height:1.08}
-.lobby .ready-count{right:15vw;top:26%}
 .lobby>p{max-width:92%;font-size:13px}
 .lobby-art{mask-image:linear-gradient(transparent,#000 29%)}.lobby .lobby-sight{width:82vw;right:-43vw;top:calc(34% - 41vw)}
 .lobby nav{width:85%;top:37%;gap:1.4vh}

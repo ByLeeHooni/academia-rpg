@@ -1,4 +1,4 @@
-import {Preparation,sections} from "./trial-preparation.js?v=gallery1";
+import {Preparation,sections} from "./trial-preparation.js?v=untimed3";
 import React, { useEffect, useState, useRef } from "react";
 const h = React.createElement;
 export function Archive({kind,clues,close,person,portrait,session,setPanel,message,setMessage}) {
@@ -95,22 +95,7 @@ export function Chat({spectator,seats,session,send,message,setMessage,busy,close
     !spectator && h("form",{onSubmit:send},h("input",{autoFocus:true,value:message,onChange:e=>setMessage(e.target.value),maxLength:500,placeholder:"Escreva um argumento…"}),h("button",{disabled:busy||!message.trim()},"Enviar")));
 }
 
-export function Clock({court,session}){
-  const {stage,duel}=court;
-  const [now,tick]=useState(Date.now);
-  useEffect(()=>{
-    const t=setInterval(()=>tick(Date.now()),50);
-    return ()=>clearInterval(t);
-  },[]);
-  const start=duel?stage.at.toMillis():stage?.start?.toMillis();
-  const limit=duel?90:stage?.duration;
-  const ms=start?Math.min(limit*1000,Math.max(0,start+limit*1000+(duel?0:stage.introMs||0)-now)):Math.max(0,now-(session?.updatedAt||now));
-  const digits=[Math.floor(ms/60000),Math.floor(ms/1000)%60,Math.floor(ms/10)%100].map(n=>String(n).padStart(2,"0")).join(":");
-  if(!start||!limit)return null;
-  return h("time",{className:ms<=10000?"urgent":""},ms<=10000?"⚠ ":"",digits);
-}
-
-export function Stage({panel,duelView,court,session,seats,portrait,isMaster,uid,busy,setPanel,clock,selectedCard,faces,backUrl}){
+export function Stage({panel,duelView,court,session,seats,portrait,isMaster,uid,busy,setPanel,selectedCard,faces,backUrl}){
   const {stage,duel,count,choice,participate}=court;
   const actor=seats.find(p=>p.id===stage?.actor), target=seats.find(p=>p.id===stage?.target);
   const [all,showAll]=useState(false);
@@ -121,19 +106,18 @@ export function Stage({panel,duelView,court,session,seats,portrait,isMaster,uid,
   const controls=h("div",{className:"stage-tools"},h("button",{onClick:()=>setPanel("chat")},"Chat"),h("a",{href:backUrl},"‹ Campanha"));
   if(session?.phase==="preparacao")return h(Preparation,{isMaster,uid,court,session,seats,selectedCard,busy,backUrl,setPanel,panel});
   if(duel){
-    const left=count("left"),right=count("right"),done=now-at>=90000;
+    const left=count("left"),right=count("right");
     const playing=[actor,target].some(p=>p && (p.ownerUid||p.id)===uid);
     const split=50+25*(left-right)/Math.max(1,left+right);
     return h("section",{className:"court-screen versus"+(duelView?" live-split":""),style:{"--split":split+"%"}},
       ...[actor,target].map((p,i)=>h("article",{key:i,className:i?"blue":"red"},
         h("header",null,h("strong",null,i?right:left),p?.name||"Participante"),
         p&&!duelView&&h("img",{src:portrait(p),alt:p.name}))),
-      h("div",{className:"seam"}),h("div",{className:"duel-time"},clock,
-        done&&h("b",null,left===right?"Empate":(left>right?actor:target)?.name),
-        isMaster&&h("button",{disabled:busy,onClick:court.finish},"Finalizar")),
+      h("div",{className:"seam"}),isMaster&&h("div",{className:"duel-controls"},
+        h("button",{disabled:busy,onClick:court.finish},"Finalizar")),
       controls,
       court.spectator?null:playing?h("footer",null,React.cloneElement(faces,{favoritesOnly:!all}),h("button",{onClick:()=>showAll(!all)},all?"Favoritas":"Todas as expressões")):
-        h("footer",null,...["left","right"].map((side,i)=>h("button",{key:side,disabled:done||busy,"aria-pressed":choice===side,onClick:()=>participate(side)},choice===side?"Apoiado ✓":"Apoiar "+([actor,target][i]?.name||"")))),
+        h("footer",null,...["left","right"].map((side,i)=>h("button",{key:side,disabled:busy,"aria-pressed":choice===side,onClick:()=>participate(side)},choice===side?"Apoiado ✓":"Apoiar "+([actor,target][i]?.name||"")))),
       recent && h("div",{className:"impact",key:at},"Objeção!"));
   }
   if(!recent || (session.phase==="debate" && stage.kind==="phase" && session.debateOpenedAt))return null;

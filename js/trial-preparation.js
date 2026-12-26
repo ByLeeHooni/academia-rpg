@@ -6,26 +6,6 @@ export const sections = {
   argument: "Argumento",
 };
 
-function Countdown({ stage }) {
-  const [time, tick] = useState(Date.now);
-  const start = stage?.start?.toMillis?.();
-  useEffect(() => {
-    if (!start) return;
-    const t = setInterval(() => tick(Date.now()), 250);
-    return () => clearInterval(t);
-  }, [start]);
-  if (!start || !stage.duration) return null;
-  const left = Math.max(0, Math.ceil(stage.duration - (time - start) / 1000));
-  return h(
-    "time",
-    {
-      className: "ready-count",
-      "aria-label": left + " segundos",
-      style: { "--remaining": (left / stage.duration) * 360 + "deg" },
-    },
-    left,
-  );
-}
 export function Preparation({
   court,
   session,
@@ -87,7 +67,6 @@ export function Preparation({
       "header",
       null,
       h("h1", null, "Preparação do Tribunal"),
-      h(Countdown, { stage: court.stage }),
     ),
     h(
       "p",

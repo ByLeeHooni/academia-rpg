@@ -11,7 +11,6 @@
 .hud-status{width:min(26vw,620px)}
 .hud-status b{font-size:1.08em;font-weight:1000}
 .hud-status meter{height:clamp(7px,.62vw,14px);margin:1.6vh 0 1.9vh;box-shadow:0 0 10px #10000288}
-.hud-status time{display:inline-block;padding:0 .6em;background:linear-gradient(105deg,transparent,#17040899 23% 80%,transparent);font:800 clamp(20px,2.8vw,65px)/1.15 Arial;letter-spacing:-.05em}
 .court-tools{display:flex;justify-content:flex-end;align-items:stretch;margin-top:1.25vh;gap:2px}
 .court-tools button{margin:0;font-size:clamp(10px,.7vw,16px);border:0;border-bottom:1px solid #fff5;background:#0f0608a6;padding:.66em .81em;white-space:nowrap}
 .court-tools button:hover,.court-tools button:focus-visible{background:#750414cc;border-color:var(--gold)}
@@ -33,7 +32,6 @@
 .court-screen>header{font-size:clamp(18px,2.6vw,66px);letter-spacing:-.035em}
 .court-screen>header button{border-color:#efc461;transform:skew(-11deg);font-size:.65em;padding:.12em .6em}
 .court-screen>header span{color:white;letter-spacing:0;font-size:1em}
-.court-screen>header time{letter-spacing:-.03em}
 .preparation,.ballot-screen{background:linear-gradient(112deg,#0c0104f7 0%,#360006ed 40%,#600309ec 70%,#ad0c1ee8),repeating-linear-gradient(128deg,#14000642 0 1px,transparent 1px 6px)}
 .court-screen.preparation:before{width:47vw;right:-21%;top:-8vw;opacity:.9}
 .preparation>header{position:relative;z-index:1;font-size:clamp(18px,3vw,70px);border-bottom:2px solid #bd1727}
@@ -82,7 +80,6 @@
 .versus footer .hud-faces{right:0;width:100%;bottom:93%;max-height:17vh}
 .versus footer .hud-faces>*{width:min(5.5vw,9vh)}
 .versus:has(.hud-faces) article header{bottom:31%}
-.duel-time time{background:#08030ac4;font-size:clamp(19px,2.4vw,60px);padding:.4em .7em;border-bottom:2px solid #ffe2a2}
 @media(max-width:850px),(max-height:530px){
 .hud-status{width:43vw}.hud-name{max-width:45vw}.court-tools{flex-wrap:wrap;margin-top:4px}.court-tools button{font-size:10px;padding:.6em}
 
@@ -99,5 +96,5 @@
 .preparation>header{font-size:16px;padding-inline:3vw}.preparation nav{width:72%}.ready-cast{inset:12% 0 0 20%}.ready-cast img:not(:last-child){display:none}.ready-cast img:last-child{width:115%;left:-3%;top:12%}
 .preparation>footer{justify-content:space-between}.preparation footer strong{max-width:40%;font-size:10px}
 .ballot-body{grid-template-columns:40% 60%}.ballot-body>div{padding-inline:3vw}.ballot-body nav{gap:4px}.ballot-body h3{font-size:11px}
-.versus footer>button{font-size:10px;white-space:normal}.duel-time{top:2%}
+.versus footer>button{font-size:10px;white-space:normal}.duel-controls{top:2%}
 }

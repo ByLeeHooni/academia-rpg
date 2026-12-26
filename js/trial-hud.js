@@ -6,8 +6,8 @@ import React, { useEffect, useState } from "react";
 
 const h = React.createElement;
 
-import {Stage,Wheel,Clock,Archive,VoteScreen,Chat} from "./trial-scenes.js?v=sound2";
-import {MasterMenu,SettingsButton,sections} from "./trial-preparation.js?v=sound2";
+import {Stage,Wheel,Archive,VoteScreen,Chat} from "./trial-scenes.js?v=untimed3";
+import {MasterMenu,SettingsButton,sections} from "./trial-preparation.js?v=untimed3";
 function Affirmations({court,seats,portrait,session}){
   const [now,tick]=useState(Date.now);
   const events=court.confirmations?.events||[];
@@ -139,7 +139,6 @@ export function TrialHUD(props) {
   const clues=panel==="talents"?extra.powers||[]:panel==="argument"?extra.trial||[]:extra.rit||[];
   const button = (label, action, cls = "") => h("button", { className:cls, onClick:action }, label);
   const choose = id => { setWatchId(id); setCloseUp(true); };
-  const clock=session?.phase==="debate" && h(Clock,{court:props.court,session});
   const close=()=>setPanel("");
   const [fullscreen,setFullscreen]=useState(!!document.fullscreenElement);
   useEffect(()=>{
@@ -181,14 +180,14 @@ export function TrialHUD(props) {
     h("div", { className:"hud-status" },
       stat?.max > 0 && h(React.Fragment, null, h("b", null, (stat.name || "Concentração") + "  " + stat.value + "/" + stat.max),
         h("meter", { min:0, max:stat.max, value:stat.value, "aria-label":stat.name || "Concentração" })),
-      clock, h("div",{className:"court-tools"},isMaster && h("button",{className:"npc-switch",title:"Controle de NPCs",onClick:()=>setPanel("npcs")},puppet?.name || (props.npcId?"NPC · "+selectedCard?.character.name:"NPCs")),graphics,document.fullscreenEnabled && h("button",{title:fullscreen?"Sair de tela cheia":"Tela cheia",onClick:toggleScreen,"aria-label":"Tela cheia","aria-pressed":fullscreen},fullscreen?"↙":"⛶"))),
+      h("div",{className:"court-tools"},isMaster && h("button",{className:"npc-switch",title:"Controle de NPCs",onClick:()=>setPanel("npcs")},puppet?.name || (props.npcId?"NPC · "+selectedCard?.character.name:"NPCs")),graphics,document.fullscreenEnabled && h("button",{title:fullscreen?"Sair de tela cheia":"Tela cheia",onClick:toggleScreen,"aria-label":"Tela cheia","aria-pressed":fullscreen},fullscreen?"↙":"⛶"))),
     h("div",{className:"court-tabs"},...Object.entries(sections).map(([id,label])=>h("button",{key:id,"data-section":id,onClick:()=>setPanel(id)},h("span",null,label)))),
     props.spectator ? h("button",{className:"watch-trial",onClick:()=>setPanel(session.phase==="debate"?"chat":"vote")},
       "Espectador · "+(session.phase==="debate"?"Ver conversa":session.phase==="encerrado"?"Resultado":"Ver votação")) :
       session?.phase==="debate" && !puppet && !props.focusedDummy && h(Wheel,{...props,person,key:session.phase}),
     faces),
     session?.phase==="debate" && h(Affirmations,props),
-    session && h(Stage,{...props,clock,faces}),
+    session && h(Stage,{...props,faces}),
     session?.phase==="preparacao" && !panel && graphics,
     ["display","voice"].includes(panel) && h(DisplayPanel,{display:props.display,close,voice:panel==="voice",audio,session,canSpeak:!props.spectator||puppet}),
     !panel && !props.spectator && ["votacao","encerrado"].includes(session?.phase) &&

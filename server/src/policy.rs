@@ -464,7 +464,6 @@ impl Access<'_> {
                                 || (r["phase"] == "debate"
                                     && live["kind"] == "duel"
                                     && d["key"] == live["at"]
-                                    && now < live["at"]["$ms"].as_i64().unwrap_or(0) + 90000
                                     && !self.mine(&live["actor"], c)
                                     && !self.mine(&live["target"], c)
                                     && matches!(d["choice"].as_str(), Some("left" | "right"))))

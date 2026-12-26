@@ -17,7 +17,6 @@
 .hud-status meter{appearance:none;display:block;width:100%;height:10px;background:#453e43;transform:skew(-25deg);margin:9px 0}
 .hud-status meter::-webkit-meter-bar{background:#443e40;border:none;border-radius:0}
 .hud-status meter::-webkit-meter-optimum-value{background:#96ff81}
-.hud-status time{display:block;font:900 italic clamp(22px,3vw,60px) Arial,sans-serif;font-variant-numeric:tabular-nums;letter-spacing:-.04em}
 .hud-status button{font-size:clamp(10px,.76vw,14px);background:#090406a8;margin:4px 0 0 4px;border-bottom:2px solid #ffc859}
 .trial-arena .hud-clue{top:48%;transform:translateY(-50%);writing-mode:vertical-rl;left:0;padding:32px 12px;font-size:clamp(13px,1.3vw,24px);background:linear-gradient(90deg,#57000c,#bf101e);clip-path:polygon(0 0,100% 10%,100% 90%,0 100%);border-right:2px solid #ffb677}
 
@@ -51,8 +50,6 @@
 /* Tribunal · controles sobre a cena */
 .hud-alert{z-index:15}
 .hud-status meter{direction:rtl}
-.hud-status time,.court-screen time{font-variant-numeric:tabular-nums}
-time.urgent{color:#ff4747;text-shadow:0 0 16px #d40000}
 
 .hud-faces{right:4%;grid-template-columns:repeat(3,clamp(42px,min(5.5vw,9.3vh),110px));gap:.6vw;scrollbar-width:thin;scrollbar-color:#e5b74d #ffffff30}
 .face-slot{position:relative}
@@ -65,7 +62,6 @@ time.urgent{color:#ff4747;text-shadow:0 0 16px #d40000}
 .court-screen:not(.versus):before{content:"";position:absolute;z-index:-1;width:52vw;aspect-ratio:1;right:-4%;top:4%;border-radius:50%;opacity:.45;border:2px solid #eebb59;background:repeating-radial-gradient(circle,transparent 0 23%,#fcd76588 23% 23.25%,transparent 23.25% 44%),repeating-conic-gradient(from 30deg,#ffcb6680 0 .25deg,transparent .25deg 60deg)}
 .court-screen header,.court-screen footer,.court-screen h3,.court-screen strong,.ballot-body b{font-weight:1000;text-transform:uppercase;font-style:italic}
 .court-screen>header,.court-screen>footer{height:14%;display:flex;align-items:center;gap:16px;padding:0 5%;background:#090506b5;border-block:1px solid #ffffff40;font-size:clamp(17px,3vw,55px)}
-.court-screen header time{margin-left:auto;font-size:.85em}
 .court-screen header span{font-size:.65em;color:var(--gold)}
 .court-screen>footer{position:absolute;bottom:0;width:100%;font-size:.86em;white-space:pre-wrap}
 .court-screen button{border:1px solid #fff5;background:#0007;padding:.6em 1.1em;font-style:italic}
@@ -110,8 +106,7 @@ time.urgent{color:#ff4747;text-shadow:0 0 16px #d40000}
 .versus .blue strong{background:#243aff99}
 .versus article img{width:100%;height:100%;object-fit:contain;object-position:center top;transform:scale(1.37);transform-origin:center 0;filter:drop-shadow(0 0 10px #0009)}
 .seam{position:absolute;left:var(--split);width:18px;inset-block:0;transform:translateX(-50%);transition:left .45s cubic-bezier(.2,.8,.25,1);background:conic-gradient(from 45deg,#b91418 25%,#240f52 0 50%,#b91418 0 75%,#240f52 0) 0 0/18px 18px}
-.duel-time{position:absolute;top:0;left:50%;transform:translateX(-50%);text-align:center;display:grid;justify-items:center}
-.duel-time time{font:italic 1000 clamp(18px,2.5vw,48px) Arial;padding:.65em 1em;background:linear-gradient(110deg,#7a0105,#1e144a)}
+.duel-controls{position:absolute;top:0;left:50%;transform:translateX(-50%);text-align:center;display:grid;justify-items:center}
 .versus footer{justify-content:space-around}
 .versus footer>button{min-width:20%;font-size:1.05em}
 .versus footer>button[aria-pressed=true]{background:#bb1226;color:white}
@@ -135,7 +130,7 @@ time.urgent{color:#ff4747;text-shadow:0 0 16px #d40000}
 .archive-body{grid-template-columns:42% 58%}.archive-body strong{display:none}
 .ballot-body nav{grid-template-columns:repeat(2,1fr)}.ballot-body article :is(strong,b){font-size:1em}
 .versus header{flex-direction:column;justify-content:center;gap:2px!important}.versus .blue header{flex-direction:column}
-.versus article header{font-size:10px;padding-inline:3px}.duel-time{top:13%}.duel-time time{font-size:15px}
+.versus article header{font-size:10px;padding-inline:3px}.duel-controls{top:13%}
 .preparation>header{font-size:15px}.preparation>p{margin-top:12vh}.stage-tools{left:1%}
 }
 @media(prefers-reduced-motion:reduce){.impact{animation:none}.versus article,.seam,.hud-dial{transition:none}}

@@ -293,9 +293,8 @@ service cloud.firestore {
         allow create, update: if available() && canReadTribunal(campaignId)
           && (request.resource.data.kind in ['phase','resume']
             ? (campaignOwner(campaignId) && request.resource.data.start == request.time
-              && request.resource.data.keys().hasOnly(['kind','round','start','duration','voteStart'])
+              && request.resource.data.keys().hasOnly(['kind','round','start','voteStart'])
               && (request.resource.data.get('voteStart', null) == null || request.resource.data.voteStart is timestamp)
-              && request.resource.data.duration is number && request.resource.data.duration >= 0
               && request.resource.data.round is string)
             : (validReaction(request.resource.data)
               && ((!exists(livePath()) && request.resource.data.keys().hasOnly(['actor','target','kind','at']))
@@ -311,7 +310,6 @@ service cloud.firestore {
             && request.resource.data.key == (exists(livePath()) ? get(livePath()).data.round : 'initial'))
           || (tribunalPhase(campaignId, tribunalId) == 'debate' && duelActive()
             && request.resource.data.key == get(livePath()).data.at
-            && request.time < get(livePath()).data.at + duration.value(90,'s')
             && request.resource.data.choice in ['left','right']
             && get(/databases/$(database)/documents/pub/$(get(livePath()).data.actor)).data.ownerUid != participant
             && get(/databases/$(database)/documents/pub/$(get(livePath()).data.target)).data.ownerUid != participant));

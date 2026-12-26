@@ -1,4 +1,3 @@
-import {OPENING_MS} from "./trial-opening.js?v=orbit1";
 import {useEffect,useState} from "react";
 import {db,doc,collection,onSnapshot,setDoc} from "./firebase/firebase.js?v=session2";
 import {runTransaction,serverTimestamp} from "./transport.js";
@@ -22,7 +21,6 @@ function participants(cards, campaign) {
 export function useCourt({spectator,user,seats,campaign,session,campaignId,sessionId,selectedCard,isMaster,setError,busy,setBusy}){
   const [stage,setStage]=useState(null), [players,setPlayers]=useState({});
   const [confirmations,setConfirmations]=useState(null);
-  const [seconds,setSeconds]=useState(900);
   const room=db && doc(db,"campaigns",campaignId||"-","tribunals",sessionId||"-");
   const state=room && doc(room,"live","state");
   const uid=user?.uid;
@@ -65,7 +63,7 @@ export function useCourt({spectator,user,seats,campaign,session,campaignId,sessi
       batch.update(room,{phase:next,updatedAt:Date.now(),
         currentSpeakerId:opening?(session.currentSpeakerId??session.currentSpeakerUid??""):"",
         debateOpenedAt:opening?serverTimestamp():null});
-      batch.set(state,{introMs:opening?OPENING_MS:0,voteStart:next==="votacao"?serverTimestamp():stage?.voteStart||null,round:crypto.randomUUID(),start:serverTimestamp(),duration:next==="debate"?seconds:next==="preparacao"?30:0,kind:"phase"});
+      batch.set(state,{voteStart:next==="votacao"?serverTimestamp():stage?.voteStart||null,round:crypto.randomUUID(),start:serverTimestamp(),kind:"phase"});
     }));
   }
   const duel=session?.phase==="debate" && stage?.kind==="duel";
@@ -108,11 +106,10 @@ export function useCourt({spectator,user,seats,campaign,session,campaignId,sessi
     return perform(()=>runTransaction(db,async tx=>{
       const s=(await tx.get(state)).data();
       if(s?.kind!=="duel" || !s.at.isEqual(stage.at))throw Error("Duelo já encerrado.");
-      const elapsed=s.start?Math.max(0,(s.at.toMillis()-s.start.toMillis()-(s.introMs||0))/1000):0;
-      tx.set(state,{round:crypto.randomUUID(),kind:"resume",start:serverTimestamp(),duration:Math.max(0,Math.ceil((s.duration??seconds)-elapsed))});
+      tx.set(state,{round:crypto.randomUUID(),kind:"resume",start:serverTimestamp()});
     }));
   }
   const key=duel?stage.at.toMillis():stage?.round||"initial";
   const entries=Object.values(players).filter(p=>(p.key?.toMillis?.()??p.key)===key);
-  return {affirm,confirmations,spectator,roster,readyCount,canStart,inRoster,stage,seconds,setSeconds,phase,duel,react,participate,finish,choice:(players[uid]?.key?.toMillis?.()??players[uid]?.key)===key?players[uid].choice:"",count:c=>entries.filter(p=>p.choice===c).length};
+  return {affirm,confirmations,spectator,roster,readyCount,canStart,inRoster,stage,phase,duel,react,participate,finish,choice:(players[uid]?.key?.toMillis?.()??players[uid]?.key)===key?players[uid].choice:"",count:c=>entries.filter(p=>p.choice===c).length};
 }

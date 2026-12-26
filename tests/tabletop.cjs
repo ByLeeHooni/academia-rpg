@@ -37,7 +37,27 @@ server.listen(0, "127.0.0.1", async () => {
 
     const base =
       "http://127.0.0.1:" + server.address().port + "/tabletop.html?campaign=";
-    await p.goto(base + "school");
+    p.on("pageerror", (e) => console.log(e.message));
+    await p.goto(base + "school&scene=corredor");
+    await p.waitForSelector("#walkbar");
+    await p.waitForFunction(() =>
+      Array.from(document.querySelectorAll("#pieces img")).every(
+        (i) => i.complete,
+      ),
+    );
+    await p.waitForTimeout(850);
+    const first = await p.screenshot(
+      process.env.SHOT
+        ? { path: "../outputs/corredor.jpg", type: "jpeg" }
+        : { type: "jpeg" },
+    );
+    if (process.env.ONLY_HALL) return;
+    await p.keyboard.down("w");
+    await p.waitForTimeout(350);
+    await p.keyboard.up("w");
+    assert.ok(!first.equals(await p.screenshot({ type: "jpeg" })));
+    await p.click("#leave");
+    await p.waitForURL(base + "school");
     await p.waitForSelector("#dice button");
     if (process.env.SHOT) await p.screenshot({ path: "../outputs/mesa.png" });
     assert.equal(await p.locator("#pieces img").count(), 0);
@@ -90,6 +110,13 @@ server.listen(0, "127.0.0.1", async () => {
     await p.waitForSelector("#import:enabled");
     assert.equal(await p.locator("#selectedName").textContent(), "memorial");
     await p.click("#left");
+    await p.click("#explore");
+    await p.waitForSelector("#walkbar");
+    await p.click("#hall");
+    await p.waitForSelector("#hall[aria-pressed=true]");
+    await p.click("#hall");
+    await p.keyboard.press("Escape");
+    await p.waitForSelector("#orbit");
     await p.mouse.move(660, 420);
     await p.mouse.down({ button: "right" });
     await p.mouse.move(760, 450, { steps: 4 });

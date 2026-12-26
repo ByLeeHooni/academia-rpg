@@ -41,6 +41,8 @@ for (const el of document.querySelectorAll("[data-icon]")) {
 const id = new URLSearchParams(location.search).get("campaign");
 if (id) $("back").href = "./#campanha-" + encodeURIComponent(id);
 
+const demo = new URLSearchParams(location.search).get("scene") === "corredor";
+if (id) $("demo").href += "&campaign=" + encodeURIComponent(id);
 const key = JSON.stringify(id),
   empty = () => ({ map: null, pieces: [], lines: [], grid: false });
 let state = empty(),
@@ -58,14 +60,14 @@ let state = empty(),
   engine;
 async function ensureVolume() {
   if (!volume) {
-    engine = await import("./table-volume.js?v=dim1");
+    engine = await import("./table-volume.js?v=walk1");
     volume = engine.createVolume(view, url, notify);
   }
   return volume;
 }
 function rotate(x, y) {
   volume.orbit(x, y);
-  camera();
+  if (!walking) camera();
 }
 for (const [id, x, y] of [
   ["left", 48, 0],
@@ -103,11 +105,12 @@ try {
     req.onsuccess = () => resolve(req.result);
     req.onerror = reject;
   });
-  state = await new Promise((resolve, reject) => {
-    const req = db.transaction("tables").objectStore("tables").get(key);
-    req.onsuccess = () => resolve(req.result || empty());
-    req.onerror = reject;
-  });
+  if (!demo)
+    state = await new Promise((resolve, reject) => {
+      const req = db.transaction("tables").objectStore("tables").get(key);
+      req.onsuccess = () => resolve(req.result || empty());
+      req.onerror = reject;
+    });
 } catch {
   db = null;
   unavailable();
@@ -130,7 +133,7 @@ function historyButtons() {
 }
 function save() {
   historyButtons();
-  if (db)
+  if (db && !demo)
     try {
       const tx = db.transaction("tables", "readwrite");
       tx.onabort = unavailable;
@@ -192,7 +195,7 @@ function changeZoom(f, e) {
   const cx = view.clientWidth / 2,
     cy = view.offsetTop + view.clientHeight / 2;
   const [x, y] = point(e || { clientX: cx, clientY: cy });
-  zoom = clamp(zoom * f, 0.45, 5);
+  zoom = walking ? clamp(zoom * f, 0.75, 2.2) : clamp(zoom * f, 0.45, 5);
   camera();
   if (board.hidden) return;
   const py = ((y - 450) * h) / 900;
@@ -297,6 +300,11 @@ function render() {
     el.draggable = false;
     el.dataset.piece = i;
     if (p.kind === "token") el.className = "round";
+    if (p.slot !== undefined) {
+      el.style.aspectRatio = "384 / 1024";
+      el.style.objectFit = "cover";
+      el.style.objectPosition = (p.slot * 100) / 3 + "% 50%";
+    }
     place(el, p);
     $("pieces").append(el);
   });
@@ -401,6 +409,7 @@ $("files").onchange = async (e) => {
     selected = -1;
     if (type === "map") {
       state.map = items[0];
+      state.hall = false;
       dx = dy = 0;
       zoom = 1;
     } else {
@@ -416,7 +425,11 @@ $("files").onchange = async (e) => {
             x: clamp(x + (i % 5) * 105, 50, 1550),
             y: clamp(y + Math.floor(i / 5) * 110, 50, 850),
             size:
-              type === "token" ? 6 : clamp((26 * item.aspect * h) / w, 2, 16),
+              type === "actor"
+                ? clamp(11 * item.aspect, 2, 30)
+                : type === "token"
+                  ? 6
+                  : clamp((26 * item.aspect * h) / w, 2, 16),
             rotation: 0,
           }) - 1;
     }
@@ -465,7 +478,7 @@ view.onpointerdown = (e) => {
   const [x, y] = point(e),
     i = board.hidden ? volume.pick(e) : e.target.dataset.piece;
   let action = e.button === 1 || tool === "hand" ? "pan" : tool;
-  if (e.button === 2) action = "orbit";
+  if (e.button === 2 || walking) action = "orbit";
   if (action === "select") {
     select(i === undefined ? -1 : +i);
     action = selected < 0 ? "pan" : "piece";
@@ -601,6 +614,7 @@ window.onkeydown = (e) => {
   )
     return;
   const code = e.key.toLowerCase();
+  if (walking) return;
   if (e.ctrlKey || e.metaKey) {
     if (code === "z" || code === "y") {
       e.preventDefault();
@@ -625,6 +639,119 @@ window.onkeydown = (e) => {
   if (code === "g") $("lines").click();
   if (code === "delete") $("remove").click();
 };
+let walking = false,
+  held = new Set(),
+  loop,
+  last,
+  wasDemo = demo;
+function step(now) {
+  if (!walking || !held.size) {
+    loop = 0;
+    return;
+  }
+  const dir = (a, b) => Number(held.has(a)) - Number(held.has(b));
+  volume.move(
+    dir("d", "a"),
+    dir("w", "s"),
+    dir("e", "q"),
+    Math.min((now - last) / 1000, 0.06),
+  );
+  last = now;
+  loop = requestAnimationFrame(step);
+}
+function press(key) {
+  held.add(key);
+  if (!loop) {
+    last = performance.now();
+    loop = requestAnimationFrame(step);
+  }
+}
+function explore(on) {
+  if (!on && wasDemo) {
+    location.href =
+      "tabletop.html" + (id ? "?campaign=" + encodeURIComponent(id) : "");
+    return;
+  }
+  walking = on;
+  held.clear();
+  select(-1);
+  mode("select");
+  zoom = 1;
+  document.body.classList.toggle("walking", on);
+  document.body.classList.remove("clean");
+  $("walkbar").hidden = $("pad").hidden = !on;
+  $("hall").hidden = demo;
+  $("hall").setAttribute("aria-pressed", !!state.hall);
+  volume.walk(on);
+  camera();
+}
+$("hall").onclick = () => {
+  remember();
+  state.hall = !state.hall;
+  volume.setHall(state.hall);
+  $("hall").setAttribute("aria-pressed", state.hall);
+  save();
+};
+$("explore").onclick = () => explore(true);
+$("leave").onclick = () => explore(false);
+$("home").onclick = () => $("fit").click();
+$("hud").onclick = () => document.body.classList.toggle("clean");
+addEventListener(
+  "keydown",
+  (e) => {
+    if (!walking || e.ctrlKey || e.altKey || e.metaKey) return;
+    const key = e.key.toLowerCase();
+    if (["a", "s", "d", "w", "q", "e"].includes(key)) {
+      e.preventDefault();
+      press(key);
+    }
+    if (key === "escape" && !e.repeat) explore(false);
+    if (key === "h" && !e.repeat) $("hud").click();
+  },
+  true,
+);
+addEventListener("keyup", (e) => held.delete(e.key.toLowerCase()));
+addEventListener("blur", () => held.clear());
+for (const b of document.querySelectorAll("[data-key]")) {
+  b.onpointerdown = (e) => {
+    b.setPointerCapture(e.pointerId);
+    press(b.dataset.key);
+  };
+  b.onlostpointercapture = () => held.delete(b.dataset.key);
+}
+if (demo) {
+  try {
+    const res = await fetch("assets/investigadores.png");
+    if (!res.ok) throw Error();
+    const file = await res.blob();
+    await ensureVolume();
+    state = {
+      ...empty(),
+      hall: true,
+      pieces: [
+        ["Ravi", 0.38, 0.22, 1.78],
+        ["Nina", -0.54, -1.09, 1.68],
+        ["Otávio", 0.57, -1.04, 1.87],
+        ["Eva", -1.22, -0.39, 1.7],
+      ].map(([name, x, z, height], slot) => ({
+        name,
+        slot,
+        kind: "actor",
+        file,
+        aspect: 0.375,
+        rotation: 0,
+        x: 800 + x * 100,
+        y: 450 + z * 100,
+        size: (height * 0.375) / 0.16,
+      })),
+    };
+    dimension = "space";
+  } catch {
+    notify("A cena precisa de WebGL 2 e do arquivo de personagens.");
+    wasDemo = false;
+  }
+}
 mode("select");
 render();
 historyButtons();
+if (wasDemo) explore(true);

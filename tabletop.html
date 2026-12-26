@@ -4,7 +4,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width,initial-scale=1" />
     <title>Mesa virtual • Shattered Reverie</title>
-    <link rel="stylesheet" href="css/tabletop.css?v=dim1" />
+    <link rel="stylesheet" href="css/tabletop.css?v=walk1" />
   </head>
   <body>
     <header>
@@ -41,10 +41,19 @@
       </div>
     </header>
     <div id="orbit" class="glass" hidden>
+      <button id="explore">Explorar</button>
       <button id="left" title="Girar à esquerda">↶</button>
       <button id="up" title="Elevar câmera">↑</button>
       <button id="down" title="Baixar câmera">↓</button>
       <button id="right" title="Girar à direita">↷</button>
+    </div>
+    <div id="walkbar" hidden>
+      <button id="leave">← Mesa</button><button id="home">Reenquadrar</button
+      ><button id="hall">Corredor</button><button id="hud">Ocultar · H</button>
+    </div>
+    <div id="pad" hidden>
+      <button data-key="a">←</button><button data-key="w">↑</button
+      ><button data-key="s">↓</button><button data-key="d">→</button>
     </div>
     <main id="viewport">
       <div id="board">
@@ -123,6 +132,13 @@
       <button data-kind="object" data-icon="layers">
         <span>Objetos<small>Imagens móveis com transparência</small></span>
       </button>
+      <button data-kind="actor" data-icon="users">
+        <span
+          >Corpo inteiro<small
+            >Sprite em pé sem base · PNG transparente</small
+          ></span
+        >
+      </button>
       <button data-kind="token" data-icon="users">
         <span>Personagens<small>Retratos em peças circulares</small></span>
       </button>
@@ -133,6 +149,9 @@
           ></span
         >
       </button>
+      <a id="demo" data-icon="layers" href="tabletop.html?scene=corredor"
+        >Explorar corredor de exemplo ↗</a
+      >
       <p>PNG, JPG ou WebP · até 20 MB por imagem</p>
     </dialog>
     <input
@@ -146,6 +165,11 @@
       <p>
         Este protótipo guarda a mesa neste navegador. As ações ainda não são
         compartilhadas com outros jogadores.
+      </p>
+      <p>
+        Em 3D, escolha Explorar. Ande com W A S D, use Q e E para ajustar a
+        altura, arraste para olhar e pressione Esc para sair. H oculta os
+        controles.
       </p>
       <p>
         Em 2.5D, as imagens ficam em pé. Em 3D, arraste com o botão direito ou
@@ -171,6 +195,6 @@
       </footer>
     </dialog>
     <script src="js/sfx.js?v=cue1"></script>
-    <script type="module" src="js/tabletop.js?v=dim1"></script>
+    <script type="module" src="js/tabletop.js?v=walk1"></script>
   </body>
 </html>

@@ -1,4 +1,5 @@
 import * as T from "three";
+import { hall } from "./table-hall.js";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import { clone } from "three/addons/utils/SkeletonUtils.js";
 
@@ -70,6 +71,34 @@ export function createVolume(view, url, notify) {
   view.prepend(canvas);
   const scene = new T.Scene();
   lights(scene);
+  let hallEnabled = false,
+    walking = false,
+    room = null,
+    heading = 0,
+    pitch = -0.18;
+  const eye = new T.Vector3();
+  function resetWalk() {
+    heading = room?.visible ? 0.58 : 0;
+    pitch = room?.visible ? -0.255 : -0.19;
+    eye.set(
+      room?.visible ? -1.66 : 0,
+      room?.visible ? 1.92 : 1.68,
+      room?.visible ? 1.58 : Math.min(3.2, depth * 0.4),
+    );
+  }
+  function updateWalk() {
+    camera.position.copy(eye);
+    camera.rotation.set(pitch, -heading, 0, "YXZ");
+    camera.updateMatrixWorld();
+    pieces.forEach(orient);
+    invalidate();
+  }
+  function walk(enabled) {
+    walking = enabled;
+    if (room) room.visible = enabled && hallEnabled;
+    scene.fog = enabled ? new T.FogExp2(0x52434a, 0.047) : null;
+    if (enabled) resetWalk();
+  }
   const world = new T.Group();
   scene.add(world);
   const ray = new T.Raycaster(),
@@ -111,6 +140,13 @@ export function createVolume(view, url, notify) {
       canvas.height !== Math.floor(height * renderer.getPixelRatio())
     )
       renderer.setSize(width, height, false);
+    if (walking) {
+      camera = new T.PerspectiveCamera(55, r, 0.025, 120);
+      camera.zoom = zoom;
+      camera.updateProjectionMatrix();
+      updateWalk();
+      return;
+    }
     const span = Math.max(16 / r, depth);
     camera = flat
       ? new T.OrthographicCamera(
@@ -190,6 +226,7 @@ export function createVolume(view, url, notify) {
       o.material?.dispose();
     });
     world.clear();
+    room = null;
     pieces = [];
     overlay = null;
   }
@@ -229,6 +266,21 @@ export function createVolume(view, url, notify) {
   function orient(g) {
     const face = g.userData.face;
     if (!face) return;
+    if (g.userData.actor) {
+      face.rotation.set(
+        0,
+        flat
+          ? 0
+          : Math.atan2(
+              camera.position.x - g.position.x,
+              camera.position.z - g.position.z,
+            ),
+        0,
+      );
+      face.rotation.y += g.userData.rotation;
+      face.position.set(0, g.userData.height * 0.483, 0);
+      return;
+    }
     face.quaternion.copy(camera.quaternion);
     face.rotateZ(g.userData.rotation);
     const bottom = new T.Vector3(0, 0.08, 0);
@@ -274,6 +326,11 @@ export function createVolume(view, url, notify) {
   function build(state) {
     cleanup();
     canvas.hidden = false;
+    hallEnabled = !!state.hall;
+    if (state.hall) {
+      room = hall(world);
+      room.visible = walking;
+    }
     mesh(
       world,
       new T.BoxGeometry(16.09, 0.32, depth + 0.09),
@@ -289,7 +346,8 @@ export function createVolume(view, url, notify) {
     const top = state.map
       ? new T.MeshBasicMaterial({ map: texture(state.map.file) })
       : new T.MeshStandardMaterial({ color: 0x374056, roughness: 1 });
-    mesh(world, new T.PlaneGeometry(16, depth), top).rotation.x = -Math.PI / 2;
+    const surface = mesh(world, new T.PlaneGeometry(16, depth), top);
+    surface.rotation.x = -Math.PI / 2;
     ink.width = 1600;
     ink.height = Math.max(1, Math.min(4096, Math.round(depth * 100)));
     overlay = new T.CanvasTexture(ink);
@@ -322,6 +380,12 @@ export function createVolume(view, url, notify) {
       );
       shadow.rotation.x = -Math.PI / 2;
       shadow.position.x = 0.1;
+      if (p.kind === "actor") {
+        shadow.scale.set(0.96, 1.48, 1);
+        shadow.position.z = 0.09;
+        shadow.position.x = 0.025;
+        shadow.rotation.z = -0.41;
+      }
       shadow.raycast = () => {};
       const ring = mesh(
         g,
@@ -332,6 +396,20 @@ export function createVolume(view, url, notify) {
       ring.raycast = () => {};
       ring.rotation.x = -Math.PI / 2;
       g.userData.ring = ring;
+      if (p.kind === "actor") {
+        const contact = mesh(
+          g,
+          new T.PlaneGeometry(1.12, 0.48),
+          new T.MeshBasicMaterial({
+            map: new T.CanvasTexture(shade),
+            transparent: true,
+            depthWrite: false,
+          }),
+          0.003,
+        );
+        contact.rotation.x = -Math.PI / 2;
+        contact.raycast = () => {};
+      }
       if (p.kind === "model") {
         model(p.file)
           .then((original) => {
@@ -358,6 +436,15 @@ export function createVolume(view, url, notify) {
           }),
           height / 2 + 0.08,
         );
+        if (p.kind === "actor") {
+          g.userData.actor = true;
+          if (p.slot !== undefined) {
+            const tex = face.material.map;
+            tex.repeat.set(0.25, 1);
+            tex.offset.x = p.slot * 0.25;
+          }
+          face.material.color.set(0xe5d8ce);
+        }
         g.userData.face = face;
         g.userData.height = height;
         if (token) {
@@ -370,18 +457,20 @@ export function createVolume(view, url, notify) {
             new T.MeshStandardMaterial({ color: 0xf7c572, metalness: 0.35 }),
           );
         }
-        mesh(
-          g,
-          new T.CylinderGeometry(0.33, 0.4, 0.08, 40),
-          new T.MeshStandardMaterial({ color: 0x202435 }),
-          0.04,
-        );
-        mesh(
-          g,
-          new T.CylinderGeometry(0.36, 0.36, 0.018, 40),
-          new T.MeshStandardMaterial({ color: 0xdabc7b }),
-          0.062,
-        );
+        if (p.kind !== "actor") {
+          mesh(
+            g,
+            new T.CylinderGeometry(0.33, 0.4, 0.08, 40),
+            new T.MeshStandardMaterial({ color: 0x202435 }),
+            0.04,
+          );
+          mesh(
+            g,
+            new T.CylinderGeometry(0.36, 0.36, 0.018, 40),
+            new T.MeshStandardMaterial({ color: 0xdabc7b }),
+            0.062,
+          );
+        }
       }
       position(i, p);
     });
@@ -407,6 +496,13 @@ export function createVolume(view, url, notify) {
   return {
     build,
     resize,
+    setHall(enabled) {
+      hallEnabled = enabled;
+      if (enabled && !room) room = hall(world);
+      if (room) room.visible = enabled;
+      resetWalk();
+      updateWalk();
+    },
     point,
     pick,
     draw,
@@ -414,11 +510,39 @@ export function createVolume(view, url, notify) {
     position,
     highlight,
     preview,
+    walk,
+    move(side, forward, vertical, dt) {
+      if (!walking) return;
+      const speed = dt * 2.65;
+      eye.x = T.MathUtils.clamp(
+        eye.x +
+          (Math.cos(heading) * side + Math.sin(heading) * forward) * speed,
+        -7.65,
+        7.65,
+      );
+      const near = room?.visible ? -1.4 : -depth * 0.48,
+        far = room?.visible ? 1.62 : depth * 0.48;
+      eye.z = T.MathUtils.clamp(
+        eye.z +
+          (Math.sin(heading) * side - Math.cos(heading) * forward) * speed,
+        near,
+        far,
+      );
+      eye.y = T.MathUtils.clamp(eye.y + vertical * speed * 0.65, 0.42, 3.1);
+      updateWalk();
+    },
     reset() {
+      if (walking) resetWalk();
       az = 0.48;
       elevation = 0.78;
     },
     orbit(x, y) {
+      if (walking) {
+        heading -= x * 0.005;
+        pitch = T.MathUtils.clamp(pitch + y * 0.005, -1.45, 1.35);
+        updateWalk();
+        return;
+      }
       az -= x * 0.008;
       elevation = T.MathUtils.clamp(elevation + y * 0.008, 0.23, 1.53);
     },

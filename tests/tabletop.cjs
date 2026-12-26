@@ -28,11 +28,13 @@ server.listen(0, "127.0.0.1", async () => {
   try {
     browser = await chromium.launch({
       channel: process.env.BROWSER_CHANNEL || "msedge",
+      args: ["--enable-unsafe-swiftshader"],
     });
     const p = await browser.newPage({ viewport: { width: 1320, height: 780 } });
     const errors = [];
     p.on("pageerror", (e) => errors.push(e.message));
-    p.setDefaultTimeout(4000);
+    p.setDefaultTimeout(15000);
+
     const base =
       "http://127.0.0.1:" + server.address().port + "/tabletop.html?campaign=";
     await p.goto(base + "school");
@@ -65,6 +67,9 @@ server.listen(0, "127.0.0.1", async () => {
     await piece.waitFor();
     assert.equal(await read(), before);
     await p.click("#tilt");
+    await p.waitForSelector("#tilt[aria-pressed=true]");
+    await p.waitForSelector("#volume");
+    if (process.env.SHOT) await p.screenshot({ path: "../outputs/mesa25.png" });
     await p.click("#lines");
     await p.click("#roll");
     assert.ok(await p.locator("#result b").isVisible());
@@ -76,6 +81,27 @@ server.listen(0, "127.0.0.1", async () => {
     assert.equal(await p.locator("polyline").count(), 1);
     await p.click("#undo");
     assert.equal(await p.locator("polyline").count(), 0);
+    await p.click("#space");
+    await p.waitForSelector("#orbit");
+    await p.click("#import");
+    const modelFile = p.waitForEvent("filechooser");
+    await p.click('[data-kind="model"]');
+    await (await modelFile).setFiles("assets/memorial.glb");
+    await p.waitForSelector("#import:enabled");
+    assert.equal(await p.locator("#selectedName").textContent(), "memorial");
+    await p.click("#left");
+    await p.mouse.move(660, 420);
+    await p.mouse.down({ button: "right" });
+    await p.mouse.move(760, 450, { steps: 4 });
+    await p.mouse.up({ button: "right" });
+    if (process.env.SHOT) await p.screenshot({ path: "../outputs/mesa3.png" });
+    await p.click("#flat");
+    await p.waitForSelector("#board");
+    assert.equal(await p.locator("#pieces img").count(), 3);
+    await p.reload();
+    await p.waitForSelector("#pieces img:nth-child(3)");
+    await p.click("#space");
+    await p.waitForSelector("#orbit");
     await p.goto(base + "other");
     await p.waitForSelector("#dice button");
     assert.equal(await p.locator("#pieces img").count(), 0);

@@ -4,7 +4,7 @@ await mkdir("dist", { recursive: true });
 for (const name of ["js", "css", "assets", "index.html", "tribunal.html", "tabletop.html"])
   await cp(name, "dist/" + name, { recursive: true });
 await build({
-  entryPoints: { transport: "web/data.ts" },
+  entryPoints: { transport: "web/data.ts", "table-volume": "web/table-volume.js" },
   bundle: true,
   format: "esm",
   target: "es2022",

@@ -579,3 +579,48 @@ footer {
     transform: none;
   }
 }
+
+#volume {
+  display: block;
+  position: absolute;
+  inset: 0;
+  touch-action: none;
+}
+#orbit {
+  left: 50%;
+  transform: translateX(-50%);
+  top: calc(var(--top) + 10px);
+  padding: 3px;
+  z-index: 1;
+}
+#orbit button {
+  font-size: 20px;
+  width: 38px;
+  height: 33px;
+}
+@media (max-width: 900px) {
+  .views button {
+    font-size: 13px;
+    width: 46px;
+  }
+  .views svg:not(#ink) {
+    display: none;
+  }
+}
+@media (max-width: 440px) {
+  .actions #import {
+    font-size: 12px;
+    padding: 0 6px;
+    gap: 3px;
+  }
+  .actions #import svg {
+    width: 14px;
+  }
+  .views button {
+    width: 40px;
+  }
+  .actions button,
+  #back {
+    width: 32px;
+  }
+}

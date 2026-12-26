@@ -53,9 +53,28 @@ let state = empty(),
   dy = 0,
   w,
   h,
-  tilt = false,
-  cos,
-  k;
+  dimension = "flat",
+  volume,
+  engine;
+async function ensureVolume() {
+  if (!volume) {
+    engine = await import("./table-volume.js?v=dim1");
+    volume = engine.createVolume(view, url, notify);
+  }
+  return volume;
+}
+function rotate(x, y) {
+  volume.orbit(x, y);
+  camera();
+}
+for (const [id, x, y] of [
+  ["left", 48, 0],
+  ["right", -48, 0],
+  ["up", 0, 30],
+  ["down", 0, -30],
+]) {
+  $(id).onclick = () => rotate(x, y);
+}
 const past = [],
   future = [],
   urls = new Map(),
@@ -99,9 +118,10 @@ function historyButtons() {
   const assets = new Set(
     [state, ...past, ...future].flatMap((s) => [
       s.map?.file,
-      ...s.pieces.map((p) => p.file),
+      ...s.pieces.flatMap((p) => [p.file, p.preview]),
     ]),
   );
+  engine?.releaseFiles(assets);
   for (const [file, url] of urls)
     if (!assets.has(file)) {
       URL.revokeObjectURL(url);
@@ -138,39 +158,35 @@ function camera() {
   const vw = view.clientWidth,
     vh = view.clientHeight,
     aspect = state.map?.aspect || 16 / 9;
-  w = zoom * Math.min(vw, vh * aspect) * (tilt ? 0.86 : 1);
+  w = zoom * Math.min(vw, vh * aspect);
   h = w / aspect;
-  cos = tilt ? 0.77 : 1;
-  k = tilt ? 0.36 / h : 0;
+
   dx = clamp(dx, -w * 0.55, w * 0.55);
   dy = clamp(dy, -h * 0.55, h * 0.55);
+  $("scale").value = Math.round(zoom * 100) + "%";
+  for (const id of ["flat", "tilt", "space"])
+    $(id).setAttribute("aria-pressed", id === dimension);
+  $("orbit").hidden = dimension !== "space";
+  board.hidden = dimension !== "flat";
+  if (board.hidden) {
+    volume.resize(dimension, aspect, zoom, dx, dy);
+    return;
+  }
   Object.assign(board.style, {
     width: w + "px",
     height: h + "px",
     left: (vw - w) / 2 + dx + "px",
     top: (vh - h) / 2 + dy + "px",
-    transform: tilt
-      ? "perspective(" +
-        Math.sqrt(1 - cos * cos) / k +
-        "px) rotateX(" +
-        Math.acos(cos) +
-        "rad)"
-      : "none",
   });
   $("grid").style.backgroundSize = "3.125% " + w / 32 + "px";
-  $("scale").value = Math.round(zoom * 100) + "%";
-  $("flat").setAttribute("aria-pressed", !tilt);
-  $("tilt").setAttribute("aria-pressed", tilt);
 }
 // Invert the perspective projection before moving pieces or measuring.
 function point(e) {
+  if (board.hidden) return volume.point(e);
   const sx = e.clientX - view.clientWidth / 2 - dx,
     sy = e.clientY - view.offsetTop - view.clientHeight / 2 - dy;
-  const y = sy / Math.max(0.1, cos + k * sy);
-  return [
-    Math.round(800 + (sx * (1 - k * y) * 1600) / w),
-    Math.round(450 + (y * 900) / h),
-  ];
+  const y = sy;
+  return [Math.round(800 + (sx * 1600) / w), Math.round(450 + (y * 900) / h)];
 }
 function changeZoom(f, e) {
   const cx = view.clientWidth / 2,
@@ -178,9 +194,10 @@ function changeZoom(f, e) {
   const [x, y] = point(e || { clientX: cx, clientY: cy });
   zoom = clamp(zoom * f, 0.45, 5);
   camera();
+  if (board.hidden) return;
   const py = ((y - 450) * h) / 900;
-  dx = (e ? e.clientX - cx : 0) - ((x - 800) * w) / 1600 / (1 - k * py);
-  dy = (e ? e.clientY - cy : 0) - (py * cos) / (1 - k * py);
+  dx = (e ? e.clientX - cx : 0) - ((x - 800) * w) / 1600;
+  dy = (e ? e.clientY - cy : 0) - py;
   camera();
 }
 view.onwheel = (e) => {
@@ -192,16 +209,32 @@ $("minus").onclick = () => changeZoom(1 / 1.2);
 $("fit").onclick = () => {
   dx = dy = 0;
   zoom = 1;
+  volume?.reset();
   camera();
 };
-$("flat").onclick = () => {
-  tilt = false;
-  $("fit").click();
-};
-$("tilt").onclick = () => {
-  tilt = true;
-  $("fit").click();
-};
+let switching = false;
+for (const id of ["flat", "tilt", "space"])
+  $(id).onclick = async () => {
+    if (switching || drag || dimension === id) return;
+    switching = true;
+    try {
+      if (id !== "flat") await ensureVolume();
+      else volume?.hide();
+      dimension = id;
+      zoom = 1;
+      dx = dy = 0;
+      volume?.reset();
+      render();
+    } catch (error) {
+      dimension = "flat";
+      volume?.hide();
+      render();
+      notify("A vista 3D precisa de WebGL 2. Verifique a aceleração gráfica.");
+      console.error(error);
+    } finally {
+      switching = false;
+    }
+  };
 window.onresize = camera;
 function url(file) {
   if (!urls.has(file)) urls.set(file, URL.createObjectURL(file));
@@ -223,6 +256,8 @@ function stroke(points) {
   return el;
 }
 function place(el, p) {
+  if (!el) return;
+  if (board.hidden) volume.position(+el.dataset.piece, p);
   el.style.left = p.x / 16 + "%";
   el.style.top = p.y / 9 + "%";
   el.style.width = p.size + "%";
@@ -230,6 +265,7 @@ function place(el, p) {
 }
 function select(i) {
   selected = i;
+  if (board.hidden) volume.highlight(i);
   const p = state.pieces[i];
   $("properties").hidden = !p;
   Array.from($("pieces").children).forEach((el, j) =>
@@ -243,6 +279,7 @@ function select(i) {
 }
 function render() {
   camera();
+  if (board.hidden) volume.build(state);
   board.classList.toggle("has-map", !!state.map);
   board.style.backgroundImage = state.map
     ? "url(" + url(state.map.file) + ")"
@@ -255,7 +292,7 @@ function render() {
   $("pieces").replaceChildren();
   state.pieces.forEach((p, i) => {
     const el = new Image();
-    el.src = url(p.file);
+    el.src = url(p.preview || p.file);
     el.alt = p.name;
     el.draggable = false;
     el.dataset.piece = i;
@@ -323,6 +360,8 @@ $("import").onclick = () => $("imports").showModal();
 for (const b of document.querySelectorAll("[data-kind]"))
   b.onclick = () => {
     kind = b.dataset.kind;
+    $("files").accept =
+      kind === "model" ? ".glb" : "image/png,image/jpeg,image/webp";
     $("files").multiple = kind !== "map";
     $("files").click();
   };
@@ -336,6 +375,13 @@ $("files").onchange = async (e) => {
   try {
     const items = [];
     for (const file of files) {
+      if (type === "model") {
+        if (!/\.glb$/i.test(file.name) || file.size > 30 * 1024 * 1024)
+          throw Error();
+        const preview = await (await ensureVolume()).preview(file);
+        items.push({ file, preview, aspect: 1, name: file.name.slice(0, -4) });
+        continue;
+      }
       if (
         file.size > 20 * 1024 * 1024 ||
         !["image/png", "image/jpeg", "image/webp"].includes(file.type)
@@ -374,10 +420,19 @@ $("files").onchange = async (e) => {
             rotation: 0,
           }) - 1;
     }
+    if (type === "model" && dimension === "flat") {
+      dimension = "space";
+      dx = dy = 0;
+      zoom = 1;
+    }
     render();
     save();
   } catch {
-    notify("Use imagens PNG, JPG ou WebP de até 20 MB.");
+    notify(
+      type === "model"
+        ? "Use um GLB autônomo de até 30 MB, sem compressão Draco ou Meshopt."
+        : "Use imagens PNG, JPG ou WebP de até 20 MB.",
+    );
     historyButtons();
   } finally {
     $("import").disabled = false;
@@ -402,11 +457,15 @@ $("full").onclick = () =>
     : document.documentElement.requestFullscreen();
 if (!document.fullscreenEnabled) $("full").hidden = true;
 
+view.oncontextmenu = (e) => {
+  if (dimension === "space") e.preventDefault();
+};
 view.onpointerdown = (e) => {
-  if (drag || e.button > 1) return;
+  if (drag || (e.button > 1 && dimension !== "space")) return;
   const [x, y] = point(e),
-    i = e.target.dataset.piece;
+    i = board.hidden ? volume.pick(e) : e.target.dataset.piece;
   let action = e.button === 1 || tool === "hand" ? "pan" : tool;
+  if (e.button === 2) action = "orbit";
   if (action === "select") {
     select(i === undefined ? -1 : +i);
     action = selected < 0 ? "pan" : "piece";
@@ -448,6 +507,8 @@ view.onpointerdown = (e) => {
     id: e.pointerId,
     x,
     y,
+    lastX: e.clientX,
+    lastY: e.clientY,
     sx: e.clientX - dx,
     sy: e.clientY - dy,
     p: state.pieces[selected],
@@ -463,6 +524,11 @@ view.onpointermove = (e) => {
   const d = drag;
   if (!d || d.id !== e.pointerId) return;
   const [x, y] = point(e);
+  if (d.action === "orbit") {
+    rotate(e.clientX - d.lastX, e.clientY - d.lastY);
+    d.lastX = e.clientX;
+    d.lastY = e.clientY;
+  }
   if (d.action === "pan") {
     dx = e.clientX - d.sx;
     dy = e.clientY - d.sy;
@@ -484,6 +550,7 @@ view.onpointermove = (e) => {
       notify(meters.toFixed(1).replace(".", ",") + " m");
     }
     d.el.setAttribute("points", d.points.join(" "));
+    if (board.hidden) volume.draw(state, d.points);
   }
 };
 view.onlostpointercapture = (e) => {
@@ -496,6 +563,7 @@ view.onlostpointercapture = (e) => {
     save();
   } else d.el?.remove();
   if (d.moved) save();
+  if (board.hidden && d.el) volume.draw(state);
 };
 let sides = 20;
 for (const n of [4, 6, 8, 10, 12, 20]) {

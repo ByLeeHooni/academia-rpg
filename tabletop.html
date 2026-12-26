@@ -4,7 +4,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width,initial-scale=1" />
     <title>Mesa virtual • Shattered Reverie</title>
-    <link rel="stylesheet" href="css/tabletop.css" />
+    <link rel="stylesheet" href="css/tabletop.css?v=dim1" />
   </head>
   <body>
     <header>
@@ -20,8 +20,17 @@
         <div><strong>Tabletop</strong><small>Mesa local</small></div>
       </div>
       <div class="views">
-        <button id="flat" aria-pressed="true" data-icon="map">Planta</button
-        ><button id="tilt" data-icon="layers">Perspectiva</button>
+        <button
+          id="flat"
+          aria-pressed="true"
+          data-icon="map"
+          title="Vista superior"
+        >
+          2D</button
+        ><button id="tilt" data-icon="layers" title="Vista inclinada">
+          2.5D
+        </button>
+        <button id="space" data-icon="d6" title="Câmera livre">3D</button>
       </div>
       <div class="actions">
         <button id="import" class="gold" data-icon="plus">Importar</button
@@ -31,6 +40,12 @@
         ><button id="full" title="Tela cheia" data-icon="full"></button>
       </div>
     </header>
+    <div id="orbit" class="glass" hidden>
+      <button id="left" title="Girar à esquerda">↶</button>
+      <button id="up" title="Elevar câmera">↑</button>
+      <button id="down" title="Baixar câmera">↓</button>
+      <button id="right" title="Girar à direita">↷</button>
+    </div>
     <main id="viewport">
       <div id="board">
         <div id="grid" hidden></div>
@@ -111,6 +126,13 @@
       <button data-kind="token" data-icon="users">
         <span>Personagens<small>Retratos em peças circulares</small></span>
       </button>
+      <button data-kind="model" data-icon="d6">
+        <span
+          >Modelo 3D<small
+            >GLB com texturas incorporadas · até 30 MB</small
+          ></span
+        >
+      </button>
       <p>PNG, JPG ou WebP · até 20 MB por imagem</p>
     </dialog>
     <input
@@ -124,6 +146,11 @@
       <p>
         Este protótipo guarda a mesa neste navegador. As ações ainda não são
         compartilhadas com outros jogadores.
+      </p>
+      <p>
+        Em 2.5D, as imagens ficam em pé. Em 3D, arraste com o botão direito ou
+        use as setas para girar a câmera. Importe um GLB para ver o objeto de
+        todos os lados.
       </p>
       <p>
         Arraste uma peça para movê-la ou o chão para deslocar a mesa. Use a roda
@@ -144,6 +171,6 @@
       </footer>
     </dialog>
     <script src="js/sfx.js?v=cue1"></script>
-    <script type="module" src="js/tabletop.js"></script>
+    <script type="module" src="js/tabletop.js?v=dim1"></script>
   </body>
 </html>

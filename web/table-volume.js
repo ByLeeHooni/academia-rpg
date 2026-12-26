@@ -1,4 +1,6 @@
 import * as T from "three";
+import { createOutline } from "./table-outline.js";
+import { opaque } from "../js/table-hit.js";
 import { hall } from "./table-hall.js";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import { clone } from "three/addons/utils/SkeletonUtils.js";
@@ -66,6 +68,9 @@ export function createVolume(view, url, notify) {
   const renderer = new T.WebGLRenderer({ antialias: true, alpha: true });
   renderer.setPixelRatio(Math.min(2, devicePixelRatio));
   const canvas = renderer.domElement;
+  const outline = createOutline(renderer);
+  let selected = -1,
+    hovered = -1;
   canvas.id = "volume";
   canvas.hidden = true;
   view.prepend(canvas);
@@ -126,7 +131,10 @@ export function createVolume(view, url, notify) {
     if (frame || canvas.hidden) return;
     frame = requestAnimationFrame(() => {
       frame = null;
-      if (!canvas.hidden) renderer.render(scene, camera);
+      if (!canvas.hidden) {
+        renderer.render(scene, camera);
+        if (!walking) outline(scene, camera, pieces, selected, hovered);
+      }
     });
   };
   function resize(mode, aspect, zoom, dx, dy) {
@@ -143,6 +151,7 @@ export function createVolume(view, url, notify) {
     if (walking) {
       camera = new T.PerspectiveCamera(55, r, 0.025, 120);
       camera.zoom = zoom;
+      camera.setViewOffset(width, height, -dx, -dy, width, height);
       camera.updateProjectionMatrix();
       updateWalk();
       return;
@@ -187,17 +196,21 @@ export function createVolume(view, url, notify) {
     const pos =
       ray.ray.intersectPlane(floor, new T.Vector3()) ||
       ray.ray.at(200, new T.Vector3());
-    return [
-      Math.round(800 + pos.x * 100),
-      Math.round(450 + (pos.z * 900) / depth),
-    ];
+    return [800 + pos.x * 100, 450 + (pos.z * 900) / depth];
   }
   function pick(e) {
     cast(e);
     for (const hit of ray.intersectObjects(pieces, true)) {
       let node = hit.object;
       while (node && !node.userData.tablePiece) node = node.parent;
-      if (node) return pieces.indexOf(node);
+      if (!node) continue;
+      if (hit.object === node.userData.face && hit.uv) {
+        const tex = hit.object.material.map;
+        tex.updateMatrix();
+        const uv = tex.transformUv(hit.uv.clone());
+        if (!opaque(tex.image, uv.x, uv.y)) continue;
+      }
+      return pieces.indexOf(node);
     }
   }
   function mesh(parent, geometry, material, y = 0) {
@@ -225,6 +238,7 @@ export function createVolume(view, url, notify) {
       o.material?.map?.dispose();
       o.material?.dispose();
     });
+    hovered = -1;
     world.clear();
     room = null;
     pieces = [];
@@ -276,9 +290,8 @@ export function createVolume(view, url, notify) {
       const offset = actor ? 0.483 : 0.5;
       face.position.set(
         0,
-        (actor ? 0 : 0.08) +
-          Math.abs(Math.cos(pitch)) * height * offset +
-          0.003,
+
+        Math.abs(Math.cos(pitch)) * height * offset + 0.003,
         0,
       );
     } else if (model) {
@@ -291,7 +304,7 @@ export function createVolume(view, url, notify) {
     invalidate();
   }
   function highlight(i) {
-    pieces.forEach((g, j) => (g.userData.ring.visible = j === i));
+    selected = i;
     invalidate();
   }
   function build(state) {
@@ -358,15 +371,7 @@ export function createVolume(view, url, notify) {
         shadow.rotation.z = -0.41;
       }
       shadow.raycast = () => {};
-      const ring = mesh(
-        g,
-        new T.RingGeometry(0.54, 0.575, 64),
-        new T.MeshBasicMaterial({ color: 0xffcc64 }),
-        0.01,
-      );
-      ring.raycast = () => {};
-      ring.rotation.x = -Math.PI / 2;
-      g.userData.ring = ring;
+
       if (p.kind === "actor") {
         const contact = mesh(
           g,
@@ -428,20 +433,6 @@ export function createVolume(view, url, notify) {
             new T.MeshStandardMaterial({ color: 0xf7c572, metalness: 0.35 }),
           );
         }
-        if (p.kind !== "actor") {
-          mesh(
-            g,
-            new T.CylinderGeometry(0.33, 0.4, 0.08, 40),
-            new T.MeshStandardMaterial({ color: 0x202435 }),
-            0.04,
-          );
-          mesh(
-            g,
-            new T.CylinderGeometry(0.36, 0.36, 0.018, 40),
-            new T.MeshStandardMaterial({ color: 0xdabc7b }),
-            0.062,
-          );
-        }
       }
       position(i, p);
     });
@@ -480,6 +471,12 @@ export function createVolume(view, url, notify) {
     hide,
     position,
     highlight,
+    hover(i) {
+      if (hovered !== i) {
+        hovered = i;
+        invalidate();
+      }
+    },
     preview,
     walk,
     move(side, forward, vertical, dt) {

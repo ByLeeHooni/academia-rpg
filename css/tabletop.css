@@ -223,7 +223,9 @@ aside.glass {
   font-weight: 600;
 }
 #scale {
-  width: 45px;
+  min-width: 50px;
+  font-variant-numeric: tabular-nums;
+  padding: 0 4px;
   text-align: center;
 }
 #tray,
@@ -499,9 +501,8 @@ footer {
   object-fit: cover;
   border: 3px solid var(--gold);
 }
-#pieces img.active {
-  outline: 2px dashed var(--gold);
-  outline-offset: 5px;
+#pieces img:is(.active, .hovered) {
+  filter: url(#white-rim) drop-shadow(0 3px 4px #0008);
 }
 #pieces img:active {
   cursor: grabbing;

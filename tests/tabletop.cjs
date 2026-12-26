@@ -38,6 +38,28 @@ server.listen(0, "127.0.0.1", async () => {
     const base =
       "http://127.0.0.1:" + server.address().port + "/tabletop.html?campaign=";
     p.on("pageerror", (e) => console.log(e.message));
+    async function testZoom() {
+      const wheel = async (deltaY, n) =>
+        p.evaluate(
+          ([deltaY, n]) => {
+            const view = document.querySelector("#viewport");
+            for (let i = 0; i < n; i++)
+              view.dispatchEvent(
+                new WheelEvent("wheel", { clientX: 620, clientY: 396, deltaY }),
+              );
+          },
+          [deltaY, n],
+        );
+      await wheel(-300, 6);
+      await p.waitForFunction(
+        () => parseFloat(document.querySelector("#scale").value) > 1500,
+      );
+      await wheel(300, 14);
+      await p.waitForFunction(() => document.querySelector("#minus").disabled);
+      assert.equal(await p.locator("#scale").textContent(), "20%");
+      await p.evaluate(() => document.querySelector("#fit").click());
+      assert.equal(await p.locator("#scale").textContent(), "100%");
+    }
     await p.goto(base + "school&scene=corredor");
     await p.waitForSelector("#walkbar");
     await p.waitForFunction(() =>
@@ -52,6 +74,7 @@ server.listen(0, "127.0.0.1", async () => {
         : { type: "jpeg" },
     );
     if (process.env.ONLY_HALL) return;
+    await testZoom();
     await p.keyboard.down("w");
     await p.waitForTimeout(350);
     await p.keyboard.up("w");
@@ -87,12 +110,14 @@ server.listen(0, "127.0.0.1", async () => {
     await piece.waitFor();
     assert.equal(await read(), before);
     await piece.click();
+    await testZoom();
     await p.click("#tilt");
     await p.waitForSelector("#tilt[aria-pressed=true]");
     await p.waitForSelector("#volume");
     if (process.env.SHOT) await p.screenshot({ path: "../outputs/mesa25.png" });
     await p.locator("#pitch").press("End");
-    assert.equal(await p.locator("#pitchValue").textContent(),"360°");
+    assert.equal(await p.locator("#pitchValue").textContent(), "360°");
+    await testZoom();
     await p.click("#lines");
     await p.click("#roll");
     assert.ok(await p.locator("#result b").isVisible());
@@ -112,6 +137,7 @@ server.listen(0, "127.0.0.1", async () => {
     await (await modelFile).setFiles("assets/memorial.glb");
     await p.waitForSelector("#import:enabled");
     assert.equal(await p.locator("#selectedName").textContent(), "memorial");
+    await testZoom();
     await p.click("#left");
     await p.click("#explore");
     await p.waitForSelector("#walkbar");

@@ -97,7 +97,17 @@ async function run() {
     await m.waitForSelector('[data-card="hero"]');
     await m.click('[data-card="hero"]');
     assert.equal(await m.locator("#properties").isVisible(), false);
-    await p.click('[data-card="hero"]');
+    const hero = p.locator('[data-card="hero"]');
+    await hero.hover();
+    await p.waitForSelector("#pieces img.hovered");
+    await hero.click();
+    await p.mouse.move(200, 180);
+    assert.ok(await hero.evaluate((el) => el.classList.contains("active")));
+    if (process.env.SHOT)
+      await p.screenshot({
+        path: "../outputs/outline2.png",
+        clip: { x: 540, y: 300, width: 270, height: 260 },
+      });
     await p.locator("#rotation").press("End");
     await m.waitForFunction(
       () =>
@@ -107,6 +117,13 @@ async function run() {
     );
     await p.click("#space");
     await p.waitForSelector("#orbit");
+    if (process.env.SHOT) {
+      await p.waitForTimeout(600);
+      await p.screenshot({
+        path: "../outputs/outline3.png",
+        clip: { x: 540, y: 300, width: 270, height: 260 },
+      });
+    }
     await p.locator("#pitch").press("PageUp");
     const angle = await p.locator("#pitch").inputValue();
     assert.notEqual(angle, "0");

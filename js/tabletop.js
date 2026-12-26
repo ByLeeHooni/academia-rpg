@@ -1,3 +1,4 @@
+import { flatPick } from "./table-hit.js?v=rim1";
 const $ = (id) => document.getElementById(id),
   board = $("board"),
   view = $("viewport");
@@ -60,7 +61,7 @@ let state = empty(),
   engine;
 async function ensureVolume() {
   if (!volume) {
-    engine = await import("./table-volume.js?v=party1");
+    engine = await import("./table-volume.js?v=rim1");
     volume = engine.createVolume(view, url, notify);
   }
   return volume;
@@ -172,7 +173,11 @@ function camera() {
 
   dx = clamp(dx, -w * 0.55, w * 0.55);
   dy = clamp(dy, -h * 0.55, h * 0.55);
-  $("scale").value = Math.round(zoom * 100) + "%";
+  $("scale").value =
+    zoom < 10000
+      ? Math.round(zoom * 100) + "%"
+      : (zoom * 100).toExponential(2) + "%";
+  $("minus").disabled = zoom <= 0.2;
   for (const id of ["flat", "tilt", "space"])
     $(id).setAttribute("aria-pressed", id === dimension);
   $("orbit").hidden = dimension !== "space";
@@ -195,29 +200,68 @@ function point(e) {
   const sx = e.clientX - view.clientWidth / 2 - dx,
     sy = e.clientY - view.offsetTop - view.clientHeight / 2 - dy;
   const y = sy;
-  return [Math.round(800 + (sx * 1600) / w), Math.round(450 + (y * 900) / h)];
+  return [800 + (sx * 1600) / w, 450 + (y * 900) / h];
+}
+let zoomFrame = 0,
+  targetZoom = 1,
+  anchorX = 0,
+  anchorY = 0,
+  previousTime = 0;
+function stopZoom() {
+  cancelAnimationFrame(zoomFrame);
+  zoomFrame = 0;
+  targetZoom = zoom;
+}
+function resetZoom() {
+  stopZoom();
+  zoom = targetZoom = 1;
+}
+function advanceZoom(time) {
+  const dt = clamp(time - previousTime, 1, 64);
+  previousTime = time;
+  const distance = Math.log(targetZoom / zoom);
+  const next =
+    Math.abs(distance) < 0.001
+      ? targetZoom
+      : zoom * Math.exp(distance * (1 - Math.exp(-dt / 54)));
+  const ratio = next / zoom;
+  // Pan in screen coordinates so both perspective and planar views keep the same anchor.
+  dx = anchorX + (dx - anchorX) * ratio;
+  dy = anchorY + (dy - anchorY) * ratio;
+  zoom = next;
+  camera();
+  zoomFrame = zoom === targetZoom ? 0 : requestAnimationFrame(advanceZoom);
 }
 function changeZoom(f, e) {
-  const cx = view.clientWidth / 2,
-    cy = view.offsetTop + view.clientHeight / 2;
-  const [x, y] = point(e || { clientX: cx, clientY: cy });
-  zoom = walking ? clamp(zoom * f, 0.75, 2.2) : clamp(zoom * f, 0.45, 5);
-  camera();
-  if (board.hidden) return;
-  const py = ((y - 450) * h) / 900;
-  dx = (e ? e.clientX - cx : 0) - ((x - 800) * w) / 1600;
-  dy = (e ? e.clientY - cy : 0) - py;
-  camera();
+  if (!e) clearHover();
+  const r = view.getBoundingClientRect();
+  anchorX = e ? e.clientX - r.left - r.width / 2 : 0;
+  anchorY = e ? e.clientY - r.top - r.height / 2 : 0;
+  const next = Math.max(0.2, targetZoom * f);
+  if (!Number.isFinite(next)) return;
+  targetZoom = next;
+  if (!zoomFrame) {
+    previousTime = performance.now();
+    if (matchMedia("(prefers-reduced-motion: reduce)").matches) {
+      dx = anchorX + ((dx - anchorX) * next) / zoom;
+      dy = anchorY + ((dy - anchorY) * next) / zoom;
+      zoom = next;
+      camera();
+    } else zoomFrame = requestAnimationFrame(advanceZoom);
+  }
 }
 view.onwheel = (e) => {
   e.preventDefault();
-  if (!drag) changeZoom(Math.exp(clamp(-e.deltaY * 0.0015, -0.4, 0.4)), e);
+  const unit =
+    e.deltaMode === 1 ? 16 : e.deltaMode === 2 ? view.clientHeight : 1;
+  if (!drag)
+    changeZoom(Math.exp(clamp(-e.deltaY * unit * 0.00165, -0.5, 0.5)), e);
 };
 $("plus").onclick = () => changeZoom(1.2);
 $("minus").onclick = () => changeZoom(1 / 1.2);
 $("fit").onclick = () => {
   dx = dy = 0;
-  zoom = 1;
+  resetZoom();
   volume?.reset();
   camera();
 };
@@ -230,7 +274,7 @@ for (const id of ["flat", "tilt", "space"])
       if (id !== "flat") await ensureVolume();
       else volume?.hide();
       dimension = id;
-      zoom = 1;
+      resetZoom();
       dx = dy = 0;
       volume?.reset();
       render();
@@ -293,6 +337,7 @@ function select(i) {
   }
 }
 function render() {
+  clearHover();
   camera();
   if (board.hidden) volume.build({ ...state, pieces: pieces() });
   board.classList.toggle("has-map", !!state.map);
@@ -315,6 +360,7 @@ function render() {
     el.dataset.piece = i;
     if (p.kind === "token") el.className = "round";
     if (p.slot !== undefined) {
+      el.dataset.slot = p.slot;
       el.style.aspectRatio = "384 / 1024";
       el.style.objectFit = "cover";
       el.style.objectPosition = (p.slot * 100) / 3 + "% 50%";
@@ -325,6 +371,7 @@ function render() {
   select(selected);
 }
 function mode(t) {
+  clearHover();
   tool = t;
   for (const b of document.querySelectorAll("[data-tool]"))
     b.setAttribute("aria-pressed", b.dataset.tool === t);
@@ -440,7 +487,7 @@ $("files").onchange = async (e) => {
       state.map = items[0];
       state.hall = false;
       dx = dy = 0;
-      zoom = 1;
+      resetZoom();
     } else {
       const [x, y] = point({
         clientX: view.clientWidth / 2,
@@ -465,7 +512,7 @@ $("files").onchange = async (e) => {
     if (type === "model" && dimension === "flat") {
       dimension = "space";
       dx = dy = 0;
-      zoom = 1;
+      resetZoom();
     }
     render();
     save();
@@ -504,8 +551,10 @@ view.oncontextmenu = (e) => {
 };
 view.onpointerdown = (e) => {
   if (drag || (e.button > 1 && dimension !== "space")) return;
+  stopZoom();
+  clearHover();
   const [x, y] = point(e),
-    i = board.hidden ? volume.pick(e) : e.target.dataset.piece;
+    i = tool === "select" && !walking ? pickAt(e) : undefined;
   let action = e.button === 1 || tool === "hand" ? "pan" : tool;
   if (e.button === 2 || walking) action = "orbit";
   if (action === "select") {
@@ -564,7 +613,27 @@ view.onpointerdown = (e) => {
   }
   if (action === "pen" || action === "ruler") drag.el = stroke(drag.points);
 };
+function pickAt(e) {
+  return board.hidden ? volume.pick(e) : flatPick($("pieces"), e);
+}
+function clearHover() {
+  volume?.hover(-1);
+  $("pieces").querySelector(".hovered")?.classList.remove("hovered");
+}
+view.onpointerleave = clearHover;
 view.onpointermove = (e) => {
+  if (!drag && tool === "select" && !walking && e.pointerType !== "touch") {
+    const i = pickAt(e) ?? -1;
+    if (board.hidden) volume.hover(i);
+    else {
+      const next = $("pieces").children[i];
+      const old = $("pieces").querySelector(".hovered");
+      if (next !== old) {
+        old?.classList.remove("hovered");
+        next?.classList.add("hovered");
+      }
+    }
+  }
   const d = drag;
   if (!d || d.id !== e.pointerId) return;
   const [x, y] = point(e);
@@ -711,12 +780,13 @@ function explore(on) {
   held.clear();
   select(-1);
   mode("select");
-  zoom = 1;
+  resetZoom();
   document.body.classList.toggle("walking", on);
   document.body.classList.remove("clean");
   $("walkbar").hidden = $("pad").hidden = !on;
   $("hall").hidden = demo || shared;
   $("hall").setAttribute("aria-pressed", !!state.hall);
+  dx = dy = 0;
   volume.walk(on);
   camera();
 }

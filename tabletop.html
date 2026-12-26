@@ -4,7 +4,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width,initial-scale=1" />
     <title>Mesa virtual • Shattered Reverie</title>
-    <link rel="stylesheet" href="css/tabletop.css?v=party1" />
+    <link rel="stylesheet" href="css/tabletop.css?v=rim1" />
   </head>
   <body>
     <header>
@@ -58,6 +58,29 @@
       <button data-key="a">←</button><button data-key="w">↑</button
       ><button data-key="s">↓</button><button data-key="d">→</button>
     </div>
+    <svg width="0" height="0" style="position: absolute" aria-hidden="true">
+      <filter
+        id="white-rim"
+        x="-30%"
+        y="-30%"
+        width="160%"
+        height="160%"
+        color-interpolation-filters="sRGB"
+      >
+        <feMorphology
+          in="SourceAlpha"
+          operator="dilate"
+          radius="2"
+          result="expanded"
+        />
+        <feFlood flood-color="white" />
+        <feComposite in2="expanded" operator="in" />
+        <feMerge>
+          <feMergeNode />
+          <feMergeNode in="SourceGraphic" />
+        </feMerge>
+      </filter>
+    </svg>
     <main id="viewport">
       <div id="board">
         <div id="grid" hidden></div>
@@ -210,7 +233,8 @@
       </p>
       <p>
         Arraste uma peça para movê-la ou o chão para deslocar a mesa. Use a roda
-        do mouse para aproximar. Clique em uma peça para girar, redimensionar,
+        do mouse para aproximar sob o cursor ou afastar até 20%. Pressione F
+        para voltar a 100%. Clique em uma peça para girar, redimensionar,
         duplicar ou remover.
       </p>
       <p>
@@ -227,6 +251,6 @@
       </footer>
     </dialog>
     <script src="js/sfx.js?v=cue1"></script>
-    <script type="module" src="js/tabletop.js?v=party1"></script>
+    <script type="module" src="js/tabletop.js?v=rim1"></script>
   </body>
 </html>

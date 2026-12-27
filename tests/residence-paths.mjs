@@ -28,7 +28,9 @@ for (const [kind, total] of [
   ["dorm_bed", 14],
   ["nightstand", 14],
   ["seat", 14],
-  ["chair_1", 18],
+  ["banquet", 18],
+  ["china", 18],
+  ["opaline", 3],
   ["washer", 4],
   ["pendant", 14],
 ]) {

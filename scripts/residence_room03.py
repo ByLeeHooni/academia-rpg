@@ -290,7 +290,7 @@ def detailing(box, face, paint, disk, models):
             turned(hx,11.74,[(25.74,.34,brass),(26.67,.35,gold),(26.91,.41,brass),
                 (30.88,.41,"482525"),(31.1,.4,brass),(32.1,.35,gold)],16)
 
-    def seat():
+    def seat(blue=blue,navy=navy,piping="31558b",top="345789"):
         for k in (-1,1):
             for m in (-1,1):
                 x,y=5.34*k,4.82*m
@@ -306,8 +306,8 @@ def detailing(box, face, paint, disk, models):
             (10.84,6.62,6,1.5,brass),(11.06,6.62,6,1.5,gold),
             (11.39,6.42,5.86,1.36,walnut),(11.53,6.05,5.53,1.07,navy),
             (11.97,6.15,5.62,1.16,blue),(12.08,6.11,5.6,1.17,"c39b65"),
-            (12.65,5.88,5.4,1.21,"31558b"),(13.01,5.4,4.96,1.36,blue),
-            (13.26,4.45,4.14,1.34,"345789")])
+            (12.65,5.88,5.4,1.21,piping),(13.01,5.4,4.96,1.36,blue),
+            (13.26,4.45,4.14,1.34,top)])
         for j in range(3):
             h=15.8+4*j
             d=5.7+j*.54
@@ -525,5 +525,5 @@ def detailing(box, face, paint, disk, models):
         for h in [30.2,62.45]:
             box(-57.2,2,h,.62,30.12,.51,brass)
 
-    return SimpleNamespace(planter=planter, pendant=pendant, lining=lining, window=window, parquet=parquet, carpet=carpet,
+    return SimpleNamespace(turned=turned, planter=planter, pendant=pendant, lining=lining, window=window, parquet=parquet, carpet=carpet,
                            wardrobe=wardrobe, seat=seat, vessel=vessel, tea_table=tea_table, writing_desk=writing_desk, lounge=lounge, finish=finish)

@@ -108,6 +108,8 @@ from residence_props import fixtures
 models=fixtures(face,box,disk,paint)
 from residence_room03 import detailing
 suite=detailing(box,face,paint,disk,models)
+from residence_dining import salon
+dining=salon(box,face,models,suite)
 from residence_gallery import details
 gallery=details(face,box,disk,models)
 sconces=[]
@@ -225,6 +227,15 @@ def wallskin(w):
                         sign(0,3.47,34,'ALA '+sector,2.82)
                     frame(*saved)
         else:
+            if zone=='Refeitorio':
+                for h in (24,44,74):
+                    box(0,1.44*k,h,w,.67,1.32,wood)
+                    box(0,1.84*k,h+.67,w,.33,.35,gold)
+                bays=max(1,round(w/46))
+                for j in range(1,bays):
+                    px=w*(j/bays-.5)
+                    box(px,1.55*k,24,2.2,.71,51,trim)
+                    box(px,1.98*k,24,.34,.27,51,gold)
             art(tex,0,y,24,w*k,52,w/(39 if guest else 57),1.34 if guest else 1,[.74,.74,1,1])
             art('135_15',0,k*1.26,4,w*k,17,w/34,1,[.72,.72,.34,.34])
 def dorm_panel(tex, name, half, side):
@@ -517,7 +528,7 @@ for zone,(poly,c,tile) in rooms.items():
     for p,q in segments(poly.boundary.difference(doorCuts)):
         obstacles.append([p,q])
     frame(0,0)
-    if zone!='Galeria' and not zone.startswith('Quarto'):
+    if zone not in ('Galeria','Refeitorio') and not zone.startswith('Quarto'):
         x,y=poly.centroid.coords[0]
         lamps.append((x,y,79.5,0,32,11,'room'))
         box(x,y,80,35,14,2,trim,'Ceiling')
@@ -562,7 +573,22 @@ for idx,(x,y,r,w) in enumerate(windows):
     for u in [-.5,-.25,0,.25,.5]:box(u*w,0,21,1.5,3,50,trim)
     box(0,0,58,w,3,1.1,trim)
     for k in [-1,1]:
+        if (x,y) in [(1245,160),(1075,269)]:
+            place(dining.drape,k*w*.5,5,0,0,k,w)
+            continue
         for j in range(5):box((w/2-1.4*j)*k,2+(j%2),10,1.6,1.8,63,'f7edd8' if j%2 else 'd5bbaa')
+    if (x,y) in [(1245,160),(1075,269)]:
+        box(0,5,70,w+6,6,4,wood)
+        box(0,8.1,73,w+7,.44,.68,gold)
+        count=5 if w>100 else 2
+        for j in range(count):
+            for i in range(24):
+                def edge(t,d):
+                    return (-w/2+w*(j+t)/count,8.15+sin(t*tau*5)*.48,69-6*sin(t*pi)+d)
+                a,b=i/24,(i+1)/24
+                for start,end,c in [(0,.61,gold),(.61,8,'85142c')]:
+                    face([edge(a,start),edge(b,start),edge(b,end),edge(a,end)],c,.79+.21*cos(i*1.31))
+        continue
     box(0,2,70,w+6,5,3,wood)
 for zone,x,y,r in beds:
     frame(x,y,r)
@@ -667,16 +693,19 @@ for x,zone in [(221,'Vest_M'),(456,'Vest_F')]:
     furniture(x+41,873,18,57)
 zone='Refeitorio'
 for x in [1126,1217,1308]:
-    table(x,242,65,26)
-    paint('135_15',[(x-32,229,19.45),(x+32,229,19.45),(x+32,255,19.45),(x-32,255,19.45)],[(0,0),(2,0),(2,1),(0,1)])
-    for j in range(3):
-        for k in [-1,1]:
-            place(models.chair,x+21*(j-1),242+k*23,0,0 if k==1 else pi,1)
-            disk(x+21*(j-1),242+k*7,19.5,4.5,white,.35)
-            box(x+21*(j-1)+6,242+k*7,19.5,.7,6,.25,steel)
-            disk(x+21*(j-1)-6,242+k*4,19.5,1.7,teal,3.8)
-    disk(x,242,64,10,gold,6);disk(x,242,63,8,cream,1);disk(x,242,70,1,trim,13)
-leafy(1108,319);leafy(1342,319)
+    furniture(x,242,65,26)
+    place(dining.refectory,x,242)
+    place(dining.bouquet,x,242,19.7)
+    place(dining.opaline,x,242)
+    lamps.append((x,242,57,0,16,16,'pendant'))
+    for dx in (-21,0,21):
+        for k in (-1,1):
+            r=0 if k==1 else pi
+            place(dining.banquet,x+dx,242+k*23,0,r)
+            place(dining.china,x+dx,242+k*8,19.55,r)
+place(dining.service,1218,346,0,pi)
+place(dining.chime,1296,346,0,pi)
+for x in (1108,1342):place(dining.palm,x,319)
 place(models.menu,1306,325,0,pi)
 camera(1107,200);camera(1328,182)
 dial(1125,177,48);monitor(1352,168,36)
@@ -876,6 +905,7 @@ for name,(vs,fs,cs) in batches.items():
         obj.location=point(x+pivot*cos(r)+.86*sin(r),y+pivot*sin(r)-.86*cos(r),0)
         mesh.transform(Matrix.Translation(-obj.location))
         cx,cy,_=point(x,y,0)
+        obj['doorEnds']=[[(x+t*cos(r)-origin[0])/1708,(y+t*sin(r)-origin[1])/1708] for t in (-w/2,w/2)]
         obj['centerX']=cx;obj['centerZ']=-cy
         obj['swing']=-side
         obj['split']=name.endswith(('_L','_R'))
@@ -978,7 +1008,7 @@ frame(0,0)
 finished={}
 for obj in sc.objects:
     kind=obj.get('fixture','')
-    if obj.name in ('Galeria','Atrio','GaleriaCobertura') or kind.startswith(('Solid_pier','Solid_mural','Solid_crest','Solid_casing','Solid_surround','Solid_lightbox')):
+    if kind.startswith('Solid_drape') or (obj.name.startswith('Refeitorio_') and obj.get('enamel') and kind not in ('Solid_monitor','Solid_camera','Solid_clock')) or obj.name in ('Galeria','Atrio','GaleriaCobertura') or kind.startswith(('Solid_pier','Solid_mural','Solid_crest','Solid_casing','Solid_surround','Solid_lightbox')):
         mesh=obj.data
         if mesh not in finished:
             map_sheet(obj,sheet,(0,0))
@@ -986,8 +1016,11 @@ for obj in sc.objects:
         else:
             obj.data=finished[mesh]
             obj['surfaceSheet']=True
-        if kind=='Solid_lightbox' or obj.name=='GaleriaCobertura':obj['roomCeiling']=True
+        if kind in ('Solid_lightbox','Solid_opaline') or obj.name=='GaleriaCobertura':obj['roomCeiling']=True
+        if kind.startswith('Solid_drape'):
+            obj.scale.x=.19 if kind.endswith('188') else .27
         if kind=='Solid_pier':obj['lantern']=True
+bpy.context.view_layer.update()
 from residence_light import bake
 bake(out/'1F-light.png',rooms,windows,lamps,origin,s,sconces)
 print('Architecture',len(batches),'groups',len(obstacles),'collisions',flush=True)

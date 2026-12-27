@@ -64,12 +64,12 @@ export function releaseFiles(files) {
     }
 }
 
-export function createVolume(view, url, notify, travel) {
+export function createVolume(view, url, notify, travel, actions) {
   const renderer = new T.WebGLRenderer({ antialias: true, alpha: true });
   renderer.setPixelRatio(Math.min(2, devicePixelRatio));
   const canvas = renderer.domElement;
   const outline = createOutline(renderer);
-  const building = residence(() => invalidate());
+  const building = residence(() => invalidate(), actions);
   let atmosphere = 0,
     actors = [],
     lastTime = 0;
@@ -285,6 +285,7 @@ export function createVolume(view, url, notify, travel) {
       o.material?.map?.dispose();
       o.material?.dispose();
     });
+    actions?.show([]);
     building.reset(retainFloor);
     actors = [];
     clearTimeout(lastTime);
@@ -501,6 +502,7 @@ export function createVolume(view, url, notify, travel) {
   }
   return {
     build,
+    invalidate,
     setLevel(value) {
       atmosphere = value;
       invalidate();

@@ -157,6 +157,7 @@ export function connectTable(
     roleChanged,
     refreshBuiltins,
     atmosphere,
+    interact,
     spawn,
   },
 ) {
@@ -317,9 +318,11 @@ export function connectTable(
       }
       if (msg.refreshArt) images.clear();
       if (msg.sync) {
+        interact?.(msg.sync.objects);
         atmosphere(msg.sync.level ?? 0);
         sync(msg.sync);
       }
+      if (msg.use) interact?.(msg.use, msg.value);
       if (msg.level !== undefined) atmosphere(msg.level);
       if (msg.pose) {
         pending.set(msg.pose.card, msg.pose);
@@ -433,6 +436,7 @@ export function connectTable(
     await request("&publish=1", data);
     return true;
   };
+  sendPose.interact = (use, value) => send({ use, value });
   sendPose.level = (level) => send({ level });
   return sendPose;
 }

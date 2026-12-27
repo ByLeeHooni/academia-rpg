@@ -79,7 +79,7 @@ export function radius(piece) {
 
 // Sweep a circular footprint against segments and circles. Check the full
 // path even for a single fast drag, then slide along the first contact.
-export function travel(state, players, moving, from, to) {
+export function travel(state, players, moving, from, to, closed = []) {
   const r = radius(moving);
   if (!r) return to;
   const sy = scaleY(state);
@@ -90,7 +90,9 @@ export function travel(state, players, moving, from, to) {
   const barriers = walls(state);
   for (const p of state.pieces)
     if (p.barriers)
-      for (const pair of p.barriers)
+      for (const pair of closed.length && p.assetId === "school-1F" && !p.custom
+        ? p.barriers.concat(closed)
+        : p.barriers)
         barriers.push({ points: pair.map((a) => transform(a, p, sy, false)) });
   for (let pass = 0; pass < 3; pass++) {
     const length = dx * dx + dy * dy;

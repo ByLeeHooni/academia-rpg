@@ -1,4 +1,5 @@
-import { createLibrary, applyAsset } from "./table-library.js?v=tower1";
+import { tableActions } from "./table-actions.js?v=dine1";
+import { createLibrary, applyAsset } from "./table-library.js?v=dine1";
 import { flatPick } from "./table-hit.js?v=world1";
 import {
   addWall,
@@ -6,7 +7,7 @@ import {
   travel,
   upgrade,
   walls,
-} from "./table-world.js?v=tower1";
+} from "./table-world.js?v=dine1";
 const $ = (id) => document.getElementById(id),
   board = $("board"),
   view = $("viewport");
@@ -75,9 +76,13 @@ let state = empty(),
   engine;
 async function ensureVolume() {
   if (!volume) {
-    engine = await import("./table-volume.js?v=light1");
-    volume = engine.createVolume(view, url, notify, (a, b) =>
-      travel(state, players, null, a, b),
+    engine = await import("./table-volume.js?v=dine1");
+    volume = engine.createVolume(
+      view,
+      url,
+      notify,
+      (a, b) => travel(state, players, null, a, b, actions.closed),
+      actions,
     );
   }
   return volume;
@@ -180,6 +185,16 @@ function restore(from, to) {
 }
 $("undo").onclick = () => restore(past, future);
 $("redo").onclick = () => restore(future, past);
+const actions = tableActions(
+  notify,
+  (key, value) => {
+    if (!id) return false;
+    if (sendPose?.interact) sendPose.interact(key, value);
+    else notify("Aguardando conexão com a mesa.");
+    return true;
+  },
+  () => volume?.invalidate(),
+);
 const floorOne = () =>
   state.pieces.find((p) => p.assetId === "school-1F" && !p.custom);
 let master = !id,
@@ -1003,7 +1018,7 @@ view.onpointermove = (e) => {
     d.moved = true;
     const target = [d.ox + x - d.x, d.oy + y - d.y];
     [d.p.x, d.p.y] = ["actor", "token"].includes(d.p.kind)
-      ? travel(state, players, d.p, [d.p.x, d.p.y], target)
+      ? travel(state, players, d.p, [d.p.x, d.p.y], target, actions.closed)
       : target;
     place($("pieces").children[selected], d.p);
     if (d.p.kind === "map" && d.p.walls?.length) drawWalls();
@@ -1250,6 +1265,10 @@ addEventListener(
     )
       return;
     const key = e.key.toLowerCase();
+    if (["x", "c", "z"].includes(key) && !e.repeat && actions.key(key)) {
+      e.preventDefault();
+      return;
+    }
     if (master && key === "shift") {
       sprint(e.code || key, true);
       return;
@@ -1311,7 +1330,9 @@ if (residenceDemo) {
     const query = new URLSearchParams(location.search);
     const start =
       spots.find(([name]) => name === "Dormitório " + query.get("quarto")) ??
-      galleries.get(query.get("corredor"));
+      galleries.get(query.get("corredor")) ??
+      (query.get("local") === "refeitorio" &&
+        spots.find(([name]) => name === "Refeitório"));
     if (start) {
       const [, x, y, h] = start;
       floor.spawn = [(x - 909) * 0.04, (y - 630.5) * 0.04, h];
@@ -1376,10 +1397,11 @@ if (id && !demo) {
     }
     fn();
   };
-  import("./table-room.js?v=tower1")
+  import("./table-room.js?v=dine1")
     .then(({ connectTable }) => {
       sendPose = connectTable(id, {
         notify,
+        interact: actions.update,
         refreshBuiltins: (pieces) => library.sync(pieces, true),
         atmosphere,
         roleChanged(role) {

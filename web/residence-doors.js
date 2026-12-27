@@ -39,20 +39,20 @@ export function hingedDoors(root) {
         pivot.add(leaf);
       }
 
-  return (eye, actors, now, reduced) => {
+  const animate = (eye, actors, now, reduced, controls = {}) => {
     const elapsed =
       previous === undefined
         ? 0
         : Math.min(0.1, Math.max(0, (now - previous) / 1000));
     previous = now;
     let moving = false;
-    for (const door of openings.values()) {
+    for (const [id, door] of openings) {
       here.copy(door.center).applyMatrix4(root.matrixWorld);
       const distance = (p) => Math.hypot(p.x - here.x, p.z - here.z);
       let range = eye ? distance(eye) : Infinity;
       for (const actor of actors) range = Math.min(range, distance(actor));
       // Different approach and release distances prevent oscillation.
-      door.open = range < (door.open ? 2.55 : 2.07);
+      door.open = controls["door" + id] ?? range < (door.open ? 2.55 : 2.07);
       const target = door.open ? 1 : 0;
       if (reduced) door.progress = target;
       else if (door.open) {
@@ -70,4 +70,6 @@ export function hingedDoors(root) {
     }
     return moving;
   };
+  animate.openings = openings;
+  return animate;
 }

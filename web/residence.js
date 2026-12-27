@@ -1,3 +1,4 @@
+import { fixtures } from "./residence-actions.js";
 import * as T from "three";
 import { hingedDoors } from "./residence-doors.js";
 
@@ -66,6 +67,7 @@ vec3 lightAt(vec3 pos){
  }
 #endif
 uniform mat4 floorInverse;
+uniform vec3 dining;
 
 varying vec3 tint;
 varying vec3 local;
@@ -312,6 +314,22 @@ void main(){
    scatter*=span/8.;
    reflectedLight+=vec3(.047,.036,.019)*scatter.x+vec3(.052,.013,.002)*scatter.y;
  }
+ // Dining salon. Keep the two windows independent of the pendant circuit.
+ vec2 plan=local.xz*25.+vec2(909.,630.5);
+ if(plan.x>1075. && plan.x<1374. && plan.y>160. && plan.y<346. && plan.x+plan.y>1292.){
+   float daylight=max((1.-dining.y)*exp(-(plan.y-160.)*.013),
+                      (1.-dining.z)*exp(-(plan.x-1075.)*.016));
+   float lamp=1.-dining.x;
+   vec2 axis=vec2(clamp(round((plan.x-1126.)/91.),0.,2.)*91.+1126.,242.);
+   vec2 delta=plan-axis;
+   float cone=exp(-dot(delta/vec2(43.,33.),delta/vec2(43.,33.)));
+   float sky=daylight*(.62+.38*max(0.,-normalLocal.z));
+   lighting*=vec3(.16,.2,.37)+lamp*vec3(.68,.51,.39)+sky*vec3(.54,.64,.74);
+   lighting+=sky*vec3(.14,.21,.29)+cone*lamp*vec3(.62,.32,.13);
+   reflectedLight*=.11+.49*lamp+.4*sky;
+   if(h>2.31 && h<2.71 && length(delta)<10.4 && c.g>.24)
+     lighting+=lamp*vec3(1.65,1.01,.44);
+ }
  if(isOrthographic)lighting=mix(lighting,vec3(.89),.42);
  // Keep violet in the unlit recesses and cyan under the strips.
  float low=1.-smoothstep(.12,.75,dot(lighting,vec3(.25,.64,.11)));
@@ -371,9 +389,12 @@ function buildOcclusion(lines) {
   texture.flipY = false;
   return texture;
 }
-export function residence(invalidate) {
+export function residence(invalidate, actions) {
+  const dining = new T.Vector3();
+  const controls = fixtures(actions, dining, invalidate);
   let floorFile, floorRoot;
   const uniforms = {
+    dining: { value: dining },
     floorInverse: { value: new T.Matrix4() },
     proximity: { value: null },
     irradiance: { value: null },
@@ -474,6 +495,7 @@ export function residence(invalidate) {
   return {
     reset(retainFloor = false) {
       if (!retainFloor) release();
+      controls.reset();
       animateDoors = undefined;
       roofs = [];
       floorRoot = null;
@@ -525,6 +547,7 @@ export function residence(invalidate) {
       root.traverse((o) => {
         if (!o.isMesh) return;
 
+        controls.register(o);
         o.material =
           o.name === "Lights"
             ? emit
@@ -561,14 +584,22 @@ export function residence(invalidate) {
       uniforms.tick.value = reduced.matches ? 0 : time * 0.001;
       const inside = camera.isPerspectiveCamera === true;
       for (const o of roofs) o.visible = inside;
-      if (
-        animateDoors?.(
-          inside ? camera.position : null,
-          actors,
+      const moving = animateDoors?.(
+        inside ? camera.position : null,
+        actors,
+        time,
+        reduced.matches,
+        actions?.values,
+      );
+      if (animateDoors)
+        controls.frame(
+          camera,
+          uniforms.floorInverse.value,
+          animateDoors.openings,
           time,
           reduced.matches,
-        )
-      ) {
+        );
+      if (moving) {
         invalidate();
         return false;
       }

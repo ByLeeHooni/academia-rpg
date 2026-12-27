@@ -14,7 +14,7 @@ function access(sql, id, uid) {
 }
 function init(sql) {
   sql.exec(
-    "CREATE TABLE IF NOT EXISTS table_atmosphere(camp TEXT PRIMARY KEY,level INTEGER NOT NULL);CREATE TABLE IF NOT EXISTS table_players(camp TEXT,uid TEXT,pose TEXT,PRIMARY KEY(camp,uid));CREATE TABLE IF NOT EXISTS table_assets(camp TEXT,part INTEGER,data BLOB,PRIMARY KEY(camp,part))",
+    "CREATE TABLE IF NOT EXISTS table_controls(camp TEXT,control TEXT,value INTEGER NOT NULL,PRIMARY KEY(camp,control));CREATE TABLE IF NOT EXISTS table_atmosphere(camp TEXT PRIMARY KEY,level INTEGER NOT NULL);CREATE TABLE IF NOT EXISTS table_players(camp TEXT,uid TEXT,pose TEXT,PRIMARY KEY(camp,uid));CREATE TABLE IF NOT EXISTS table_assets(camp TEXT,part INTEGER,data BLOB,PRIMARY KEY(camp,part))",
   );
 }
 function roster(sql, id) {
@@ -39,6 +39,15 @@ function snapshot(sql, table) {
       poses.push(pose);
   }
   return {
+    objects: Object.fromEntries(
+      Array.from(
+        sql.exec(
+          "SELECT control,value FROM table_controls WHERE camp=?",
+          table,
+        ),
+        (row) => [row.control, !!row.value],
+      ),
+    ),
     level:
       [...sql.exec("SELECT level FROM table_atmosphere WHERE camp=?", table)][0]
         ?.level ?? 0,
@@ -89,6 +98,29 @@ export function tableMessage(game, ws, state, packet) {
     return send({ role, sync: snapshot(sql, table) });
   }
   if (packet?.ping) return;
+  if (packet?.use !== undefined) {
+    const { use, value } = packet;
+    if (
+      typeof use !== "string" ||
+      !/^(?:door(?:[012]\d|3[0134])|lamp|north|west|bell)$/.test(use) ||
+      typeof value !== "boolean"
+    )
+      return send({ error: true });
+    const now = Date.now();
+    if (use === "bell") {
+      if (now - (state.lastBell || 0) < 1000) return;
+      ws.serializeAttachment({ ...state, lastBell: now });
+    } else {
+      init(sql);
+      sql.exec(
+        "INSERT OR REPLACE INTO table_controls VALUES(?,?,?)",
+        table,
+        use,
+        Number(value),
+      );
+    }
+    return publish(game, table, { use, value });
+  }
   if (packet?.level !== undefined) {
     if (role !== "master" || ![0, 15, 30, 50, 75, 100].includes(packet.level))
       return send({ error: true });

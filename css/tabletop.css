@@ -1199,3 +1199,43 @@ footer {
     padding: 0 5px;
   }
 }
+
+#floorActions {
+  position: fixed;
+  bottom: max(18vh, 104px);
+  left: 50%;
+  transform: translateX(-50%);
+  display: flex;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 6px;
+  z-index: 6;
+  width: max-content;
+  max-width: 94vw;
+  pointer-events: none;
+}
+#floorActions button {
+  pointer-events: auto;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 17px 8px 9px;
+  border: 1px solid #ebbd7599;
+  border-radius: 5px;
+  background: linear-gradient(115deg, #382331fa, #12111bf5);
+  box-shadow: 0 4px 19px #0008;
+  color: #fff4d8;
+  font: bold 14px system-ui;
+  cursor: pointer;
+}
+#floorActions kbd {
+  font: bold 14px system-ui;
+  color: #281621;
+  background: #ffd483;
+  padding: 4px 9px;
+  border-radius: 3px;
+}
+#floorActions button:is(:hover, :focus-visible) {
+  border-color: #ffdb8a;
+  background: #631f35;
+}

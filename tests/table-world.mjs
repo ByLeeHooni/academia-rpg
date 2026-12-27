@@ -37,3 +37,24 @@ assert.deepEqual(
   [60, 0],
 );
 console.log("Map transforms, swept collisions, sliding and camera movement OK");
+
+const floor = {
+  kind: "model",
+  assetId: "school-1F",
+  x: 0,
+  y: 0,
+  size: 100,
+  rotation: 0,
+  barriers: [],
+  solid: false,
+};
+const doorway = [
+  [
+    [-0.1, 0],
+    [0.1, 0],
+  ],
+];
+const cross = (closed) =>
+  travel({ pieces: [floor], walls: [] }, [], null, [0, 70], [0, -70], closed);
+assert.deepEqual(cross(doorway), [0, 16]);
+assert.deepEqual(cross([]), [0, -70]);

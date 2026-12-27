@@ -2,6 +2,90 @@ const { chromium } = require("playwright-core"),
   assert = require("node:assert/strict"),
   path = require("path"),
   fs = require("fs");
+async function checkLibrary(p, base) {
+  await p.goto(base.split("?")[0]);
+  await p.waitForSelector("#dice button");
+  const open = async () => {
+    await p.click("#openLibrary");
+    await p.waitForSelector("#assetGrid button");
+  };
+  const replace = async (file) => {
+    p.once("dialog", (d) => d.accept());
+    await p.setInputFiles("#replacement", file);
+    await p.waitForFunction(() =>
+      document
+        .querySelector("#assetStatus")
+        .textContent.startsWith("Arquivo atualizado"),
+    );
+    await p.click("#library [data-close]");
+  };
+  await open();
+  assert.equal(await p.locator("#assetGrid button").count(), 135);
+  if (process.env.SHOT) {
+    await p.waitForTimeout(450);
+    await p.screenshot({ path: "../outputs/shelf.png" });
+  }
+  await p.fill("#assetSearch", "014");
+  await p.click("#assetGrid button");
+  await p.click("#assetAdd");
+  await p.waitForSelector("#volume");
+  await p.waitForTimeout(850);
+  assert.ok(
+    !(await p.locator("#result").innerText()).includes("Não foi possível"),
+  );
+  if (process.env.SHOT) await p.screenshot({ path: "../outputs/014.png" });
+  await p.click("#flat");
+  await p.click('[data-tool="map"]');
+  await p.selectOption("#mapList", { index: 1 });
+  await p.click("#remove");
+  await open();
+  await p.click('[data-shelf="models"]');
+  await p.fill("#assetSearch", "monitor");
+  await p.click("#assetGrid button");
+  await p.click("#assetAdd");
+  await p.waitForSelector("#volume");
+  await p.click("#flat");
+  await p.click("#duplicate");
+  await p.locator("#rotation").press("PageUp");
+  const styles = () =>
+    p
+      .locator("#pieces img")
+      .evaluateAll((imgs) => imgs.map((i) => i.style.cssText));
+  const geometry = await styles();
+  const images = () =>
+    p.locator("#pieces img").evaluateAll((imgs) => imgs.map((i) => i.src));
+  const before = await images();
+  await open();
+  await p
+    .locator("#assetGrid button")
+    .filter({ hasText: "Monitor" })
+    .first()
+    .click();
+  await replace("assets/memorial.glb");
+  assert.deepEqual(await styles(), geometry);
+  const after = await images();
+  assert.notEqual(after[0], before[0]);
+  assert.equal(after[0], after[1]);
+  await p.reload();
+  await p.waitForSelector("#dice button");
+  assert.deepEqual(await styles(), geometry);
+  await p.click("#import");
+  const picker = p.waitForEvent("filechooser");
+  await p.click('[data-kind="object"]');
+  await (await picker).setFiles("assets/affirmation.png");
+  await p.waitForSelector("#import:enabled");
+  await p.click("#remove");
+  await open();
+  await p.click('[data-shelf="images"]');
+  await p.fill("#assetSearch", "affirmation");
+  await p.locator("#assetGrid button").filter({ hasText: "Objeto" }).click();
+  await p.click("#assetAdd");
+  await p.waitForSelector("#properties");
+  assert.equal(await p.locator("#selectedName").innerText(), "affirmation");
+  console.log(
+    "Library, school, persisted images and linked GLB replacement OK",
+  );
+}
 const server = require("http").createServer((req, res) => {
   const file = path.resolve(
     "dist",
@@ -38,6 +122,11 @@ server.listen(0, "127.0.0.1", async () => {
     const base =
       "http://127.0.0.1:" + server.address().port + "/tabletop.html?campaign=";
     p.on("pageerror", (e) => console.log(e.message));
+    if (process.env.ONLY_LIBRARY) {
+      await checkLibrary(p, base);
+      assert.deepEqual(errors, []);
+      return;
+    }
     async function testZoom() {
       const wheel = async (deltaY, n) =>
         p.evaluate(
@@ -303,6 +392,8 @@ server.listen(0, "127.0.0.1", async () => {
     );
     await p.click('[data-tool="wall"]');
     assert.equal(await wall.count(), 1);
+    assert.deepEqual(errors, []);
+    await checkLibrary(p, base);
     assert.deepEqual(errors, []);
     console.log("Tabletop OK");
   } catch (e) {

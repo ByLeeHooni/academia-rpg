@@ -4,7 +4,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width,initial-scale=1" />
     <title>Mesa virtual • Shattered Reverie</title>
-    <link rel="stylesheet" href="css/tabletop.css?v=world1" />
+    <link rel="stylesheet" href="css/tabletop.css?v=shelf1" />
   </head>
   <body>
     <header>
@@ -41,6 +41,9 @@
       <div class="actions">
         <button id="partyOpen" title="Meu personagem" data-icon="users" hidden>
           <span>Minha ficha</span>
+        </button>
+        <button id="openLibrary" title="Biblioteca" data-icon="library">
+          <span>Biblioteca</span>
         </button>
         <button id="import" class="gold" data-icon="plus">Importar</button
         ><button id="undo" title="Desfazer (Ctrl + Z)" data-icon="undo"></button
@@ -178,6 +181,38 @@
       <button id="roll">Rolar D20</button>
     </div>
     <div id="result" hidden role="status"></div>
+    <dialog id="library" aria-labelledby="libraryTitle">
+      <div class="title">
+        <h2 id="libraryTitle" data-icon="library">Biblioteca</h2>
+        <button data-close data-icon="close" title="Fechar"></button>
+      </div>
+      <div class="library-tabs">
+        <button data-shelf="rooms" aria-pressed="true">Escola</button>
+        <button data-shelf="models">Modelos 3D</button>
+        <button data-shelf="images">Imagens</button>
+      </div>
+      <div class="library-search">
+        <input
+          id="assetSearch"
+          type="search"
+          placeholder="Buscar por nome ou código…"
+          aria-label="Buscar na biblioteca"
+        />
+        <button class="gold" id="assetImport" data-icon="plus">Importar</button>
+      </div>
+      <div id="assetGrid"></div>
+      <footer>
+        <small id="assetStatus" role="status"></small>
+        <button
+          id="assetReplace"
+          title="Substituir o arquivo em todas as cópias vinculadas"
+        >
+          Atualizar arquivo
+        </button>
+        <button id="assetAdd" class="gold">Adicionar à mesa</button>
+      </footer>
+      <input type="file" id="replacement" hidden />
+    </dialog>
     <dialog id="imports">
       <div class="title">
         <h2>Importar</h2>
@@ -297,6 +332,6 @@
       </footer>
     </dialog>
     <script src="js/sfx.js?v=cue1"></script>
-    <script type="module" src="js/tabletop.js?v=world1"></script>
+    <script type="module" src="js/tabletop.js?v=shelf1"></script>
   </body>
 </html>

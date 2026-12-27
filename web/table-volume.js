@@ -81,12 +81,19 @@ export function createVolume(view, url, notify, travel) {
   let start;
   const eye = new T.Vector3();
   function resetWalk() {
-    heading = inHall ? 0.58 : 0;
-    pitch = inHall ? -0.255 : -0.19;
+    heading = inHall ? 0.58 : (start?.heading ?? 0);
+    pitch = inHall ? -0.255 : start?.room ? -0.045 : -0.19;
     eye.set(
-      inHall ? -1.66 : start ? (start[0] - 800) / 100 : 0,
+      inHall
+        ? -1.66
+        : start
+          ? (start[0] - 800) / 100 + (start.offsetX || 0)
+          : 0,
       inHall ? 1.92 : 1.68,
-      inHall ? 1.58 : 3.2 + (start ? ((start[1] - 450) * depth) / 900 : 0),
+      inHall
+        ? 1.58
+        : (start?.offsetZ ?? 3.2) +
+            (start ? ((start[1] - 450) * depth) / 900 : 0),
     );
     start = null;
   }
@@ -234,7 +241,7 @@ export function createVolume(view, url, notify, travel) {
     for (const hit of ray.intersectObjects(pieces, true)) {
       let node = hit.object;
       while (node && !node.userData.tablePiece) node = node.parent;
-      if (!node || node.userData.map !== maps) continue;
+      if (!node || (node.userData.map || node.userData.room) !== maps) continue;
 
       return pieces.indexOf(node);
     }
@@ -383,20 +390,23 @@ export function createVolume(view, url, notify, travel) {
       pieces.push(g);
       g.userData.tablePiece = true;
       g.userData.map = p.kind === "map";
+      g.userData.room = !!p.room;
       if (p.kind === "model") {
-        const shadow = mesh(
-          g,
-          new T.PlaneGeometry(1.65, 1.18),
-          new T.MeshBasicMaterial({
-            map: new T.CanvasTexture(shade),
-            transparent: true,
-            depthWrite: false,
-          }),
-          0.002,
-        );
-        shadow.rotation.x = -Math.PI / 2;
-        shadow.position.x = 0.1;
-        shadow.raycast = () => {};
+        if (!p.room) {
+          const shadow = mesh(
+            g,
+            new T.PlaneGeometry(1.65, 1.18),
+            new T.MeshBasicMaterial({
+              map: new T.CanvasTexture(shade),
+              transparent: true,
+              depthWrite: false,
+            }),
+            0.002,
+          );
+          shadow.rotation.x = -Math.PI / 2;
+          shadow.position.x = 0.1;
+          shadow.raycast = () => {};
+        }
         model(p.file)
           .then((original) => {
             if (!g.parent) return;
@@ -475,6 +485,19 @@ export function createVolume(view, url, notify, travel) {
     point,
     startAt(center) {
       start = center;
+    },
+    enterRoom(piece) {
+      const [x, z, heading] = piece.spawn || [0, 0, 0];
+      const a = T.MathUtils.degToRad(piece.rotation || 0),
+        scale = piece.size / (piece.defaultSize || piece.size);
+      start = {
+        0: piece.x,
+        1: piece.y,
+        room: true,
+        heading: heading + a,
+        offsetX: (x * Math.cos(a) - z * Math.sin(a)) * scale,
+        offsetZ: (z * Math.cos(a) + x * Math.sin(a)) * scale,
+      };
     },
     placement() {
       // Put new pieces within reach even if the camera looks above the horizon.

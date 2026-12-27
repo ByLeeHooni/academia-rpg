@@ -185,6 +185,41 @@ async function run() {
     await p.click("#take");
     const centered = await hero.boundingBox();
     assert.ok(Math.abs(centered.x + centered.width / 2 - 680) < 2);
+    assert.ok(!(await p.locator("#openLibrary").isVisible()));
+    await m.click("#openLibrary");
+    await m.click('[data-shelf="models"]');
+    await m.fill("#assetSearch", "monitor");
+    await m.click("#assetGrid button");
+    await m.click("#assetAdd");
+    await m.waitForSelector("#volume");
+    await m.click("#flat");
+    await m.click("#partyOpen");
+    await m.click("#publish");
+    const monitor = p.locator('#pieces img[alt="Monitor"]');
+    await monitor.waitFor({ state: "attached" });
+    const old = await monitor.getAttribute("src");
+    await m.click("#duplicate"); // private draft
+    await m.click("#openLibrary");
+    await m.fill("#assetSearch", "monitor");
+    await m.click("#assetGrid button");
+    m.once("dialog", (d) => d.accept());
+    await m.setInputFiles("#replacement", "assets/memorial.glb");
+    await m.waitForFunction(() =>
+      document
+        .querySelector("#assetStatus")
+        .textContent.includes("na campanha"),
+    );
+    await p.waitForFunction(
+      (src) =>
+        document.querySelector('#pieces img[alt="Monitor"]')?.src !== src,
+      old,
+    );
+    assert.equal(await monitor.count(), 1);
+    assert.equal(await m.locator('#pieces img[alt="Monitor"]').count(), 2);
+    await m.click("#library [data-close]");
+    console.log(
+      "Master library updates linked models live without sharing draft changes",
+    );
     for (const [uid, query] of [
       ["visitor", ""],
       ["player", "&publish=1"],

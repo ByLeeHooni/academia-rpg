@@ -1,3 +1,4 @@
+import { createLibrary, applyAsset } from "./table-library.js?v=shelf1";
 import { flatPick } from "./table-hit.js?v=world1";
 import {
   addWall,
@@ -10,6 +11,7 @@ const $ = (id) => document.getElementById(id),
   board = $("board"),
   view = $("viewport");
 const paths = {
+  library: "M3 4h4v16H3zM10 4h3v16h-3zM16 5l3-1 3 15-3 1z",
   wall: "M2 5h20v14H2zM2 12h20M8 5v7m8-7v7m-4 0v7",
   close: "M5 5l14 14M5 19 19 5",
   back: "M19 12H5m7-7-7 7 7 7",
@@ -69,7 +71,7 @@ let state = empty(),
   engine;
 async function ensureVolume() {
   if (!volume) {
-    engine = await import("./table-volume.js?v=world1");
+    engine = await import("./table-volume.js?v=shelf1");
     volume = engine.createVolume(view, url, notify, (a, b) =>
       travel(state, players, null, a, b),
     );
@@ -153,6 +155,8 @@ function save() {
       const tx = db.transaction("tables", "readwrite");
       tx.onabort = unavailable;
       tx.objectStore("tables").put(state, key);
+      // Start committing before a fast reload can cancel the transaction.
+      tx.commit?.();
     } catch {
       unavailable();
     }
@@ -348,7 +352,7 @@ $("mapList").onchange = () => {
     map = state.pieces[i];
   $("mapList").value = "";
   $("mapList").blur();
-  if (map?.kind !== "map") return;
+  if (map?.kind !== "map" && !map?.room) return;
   focusPiece(i);
 };
 function focusPiece(i) {
@@ -356,7 +360,8 @@ function focusPiece(i) {
   if (!piece) return;
   resetZoom();
   dx = dy = 0;
-  centerOn([piece.x, piece.y]);
+  if (piece.room && dimension === "space") volume.enterRoom(piece);
+  else centerOn([piece.x, piece.y]);
   camera();
   select(i);
 }
@@ -397,8 +402,8 @@ function select(i) {
     el.classList.toggle("active", i === j),
   );
   if (p) {
-    $("size").max = p.kind === "map" ? 2000 : 100;
-    $("solidRow").hidden = !["object", "model"].includes(p.kind);
+    $("size").max = p.kind === "map" || p.room ? 2000 : 100;
+    $("solidRow").hidden = p.room || !["object", "model"].includes(p.kind);
     $("solid").checked = p.solid !== false;
     $("selectedName").textContent = p.name;
     $("size").value = p.size;
@@ -440,7 +445,7 @@ function render() {
     el.draggable = false;
     el.dataset.piece = i;
     if (p.kind === "token") el.className = "round";
-    if (p.kind === "map") {
+    if (p.kind === "map" || p.room) {
       el.className = "map";
       $("mapList").add(new Option($("mapList").length + " · " + p.name, i));
     }
@@ -472,7 +477,12 @@ function mode(t) {
   view.style.cursor = t === "select" || t === "hand" ? "grab" : "crosshair";
   board.dataset.tool = t;
   $("mapList").hidden = t !== "map";
-  if (t !== "select" || pieces()[selected]?.kind === "map") select(-1);
+  if (
+    t !== "select" ||
+    pieces()[selected]?.kind === "map" ||
+    pieces()[selected]?.room
+  )
+    select(-1);
   drawWalls();
   if (t === "wall")
     notify("Arraste para criar uma parede · Borracha para remover");
@@ -547,6 +557,58 @@ for (const prop of ["size", "rotation", "pitch"]) {
     else save();
   };
 }
+async function decode(file, type) {
+  if (type === "model") {
+    if (!/\.glb$/i.test(file.name) || file.size > 30 * 1024 * 1024)
+      throw Error();
+    return {
+      file,
+      preview: await (await ensureVolume()).preview(file),
+      aspect: 1,
+      name: file.name.slice(0, -4),
+    };
+  }
+  if (
+    file.size > 20 * 1024 * 1024 ||
+    !["image/png", "image/jpeg", "image/webp"].includes(file.type)
+  )
+    throw Error();
+  const img = new Image();
+  img.src = url(file);
+  await img.decode();
+  return {
+    file,
+    aspect: img.naturalWidth / img.naturalHeight,
+    name: file.name.replace(/\.[^.]+$/, ""),
+  };
+}
+const library = createLibrary({
+  canEdit: () => !shared && !$("openLibrary").hidden,
+  decode,
+  add: addItems,
+  notify,
+  async update(items, publish) {
+    if (shared) return;
+    let changed = false;
+    for (const scene of [state, ...past, ...future]) {
+      for (const p of scene.pieces)
+        for (const item of items) changed = applyAsset(p, item) || changed;
+    }
+    if (changed) {
+      render();
+      save();
+    }
+    if (publish && sendPose?.refresh) {
+      try {
+        if (await sendPose.refresh(items))
+          return "Arquivo atualizado na mesa e na campanha.";
+      } catch {
+        return "Atualizado localmente. Não foi possível sincronizar. Publique o cenário novamente.";
+      }
+    }
+    return "Arquivo atualizado na Biblioteca e nas cópias da mesa.";
+  },
+});
 let kind;
 $("import").onclick = () => $("imports").showModal();
 for (const b of document.querySelectorAll("[data-kind]"))
@@ -566,80 +628,76 @@ $("files").onchange = async (e) => {
   $("import").disabled = true;
   try {
     const items = [];
-    for (const file of files) {
-      if (type === "model") {
-        if (!/\.glb$/i.test(file.name) || file.size > 30 * 1024 * 1024)
-          throw Error();
-        const preview = await (await ensureVolume()).preview(file);
-        items.push({ file, preview, aspect: 1, name: file.name.slice(0, -4) });
-        continue;
-      }
-      if (
-        file.size > 20 * 1024 * 1024 ||
-        !["image/png", "image/jpeg", "image/webp"].includes(file.type)
-      )
-        throw Error();
-      const img = new Image();
-      img.src = url(file);
-      await img.decode();
-      items.push({
-        file,
-        aspect: img.naturalWidth / img.naturalHeight,
-        name: file.name.replace(/\.[^.]+$/, ""),
-      });
-    }
-    remember();
-    mode(type === "map" ? "map" : "select");
-    selected = -1;
-    const [x, y] =
-      dimension === "space"
-        ? volume.placement()
-        : point({
-            clientX: view.clientWidth / 2,
-            clientY: view.offsetTop + view.clientHeight / 2,
-          });
-    let mapEdge = x;
-    for (const [i, item] of items.entries()) {
-      const mapSize = clamp(56.25 * item.aspect, 2, 100);
-      const mapX = i === 0 ? x : mapEdge + mapSize * 8;
-      selected =
-        state.pieces.push({
-          ...item,
-          kind: type,
-          x: type === "map" ? mapX : x + (i % 5) * 105,
-          y: type === "map" ? y : y + Math.floor(i / 5) * 110,
-          size:
-            type === "map"
-              ? mapSize
-              : type === "actor"
-                ? clamp(11 * item.aspect, 2, 30)
-                : type === "token"
-                  ? 6
-                  : clamp((26 * item.aspect * h) / w, 2, 16),
-          rotation: 0,
-        }) - 1;
-      mapEdge = mapX + mapSize * 8;
-    }
-    if (type === "map") selected -= items.length - 1;
-    if (type === "model" && dimension === "flat") {
-      dimension = "space";
-      volume.startAt([state.pieces[selected].x, state.pieces[selected].y]);
-      dx = dy = 0;
-      resetZoom();
-    }
-    render();
-    save();
+    for (const file of files)
+      items.push(
+        await library.remember({ ...(await decode(file, type)), kind: type }),
+      );
+    await addItems(type, items);
   } catch {
     notify(
       type === "model"
-        ? "Use um GLB autônomo de até 30 MB, sem compressão Draco ou Meshopt."
-        : "Use imagens PNG, JPG ou WebP de até 20 MB.",
+        ? "Use um GLB com texturas incorporadas de at\u00e9 30 MB."
+        : "Use imagens PNG, JPG ou WebP de at\u00e9 20 MB.",
     );
     historyButtons();
   } finally {
     $("import").disabled = false;
   }
 };
+async function addItems(type, items) {
+  if (shared) return;
+  if (type === "model") await ensureVolume();
+  remember();
+  mode(type === "map" ? "map" : "select");
+  selected = -1;
+  const [x, y] =
+    dimension === "space"
+      ? volume.placement()
+      : point({
+          clientX: view.clientWidth / 2,
+          clientY: view.offsetTop + view.clientHeight / 2,
+        });
+  let mapEdge = x;
+  for (const [i, item] of items.entries()) {
+    const mapSize = clamp(56.25 * item.aspect, 2, 100);
+    const mapX = i === 0 ? x : mapEdge + mapSize * 8;
+    selected =
+      state.pieces.push({
+        ...item,
+        solid: !item.room,
+        kind: type,
+        x: type === "map" ? mapX : x + (i % 5) * 105,
+        y: type === "map" ? y : y + Math.floor(i / 5) * 110,
+        size: item.defaultSize
+          ? clamp(item.defaultSize, 2, item.room ? 2000 : 100)
+          : type === "map"
+            ? mapSize
+            : type === "actor"
+              ? clamp(11 * item.aspect, 2, 30)
+              : type === "token"
+                ? 6
+                : clamp((26 * item.aspect * h) / w, 2, 16),
+        rotation: 0,
+      }) - 1;
+    mapEdge = mapX + mapSize * 8;
+  }
+  if (type === "map") selected -= items.length - 1;
+  const added = state.pieces[selected];
+  if (added.room) state.hall = false;
+  if (type === "model" && (dimension === "flat" || added.room)) {
+    dimension = "space";
+    if (added.room) volume.enterRoom(added);
+    else volume.startAt([added.x, added.y]);
+    dx = dy = 0;
+    resetZoom();
+  }
+  if (added.room) {
+    selected = -1;
+    notify("Ambiente adicionado · M para mover ou ajustar");
+  }
+  render();
+  save();
+}
 for (const b of document.querySelectorAll("[data-close]"))
   b.onclick = () => b.closest("dialog").close();
 $("help").onclick = () => $("guide").showModal();
@@ -1092,6 +1150,13 @@ if (demo) {
     notify("A cena precisa de WebGL 2 e do arquivo de personagens.");
   }
 }
+if (!demo) {
+  try {
+    if (await library.sync(state.pieces)) save();
+  } catch {
+    notify("Abrindo a mesa com os arquivos salvos.");
+  }
+}
 mode("select");
 render();
 historyButtons();
@@ -1103,10 +1168,15 @@ if (id && !demo) {
     }
     fn();
   };
-  import("./table-room.js?v=world1")
+  import("./table-room.js?v=shelf1")
     .then(({ connectTable }) => {
       sendPose = connectTable(id, {
         notify,
+        refreshBuiltins: (pieces) => library.sync(pieces, true),
+        roleChanged(role) {
+          $("openLibrary").hidden = role !== "master";
+          if (role !== "master") $("library").close();
+        },
         scene: () => state,
         focus: (card) => {
           mode("select");

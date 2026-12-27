@@ -1,4 +1,5 @@
 import { auth, onAuthStateChanged } from "./firebase/firebase.js?v=session2";
+import { applyAsset } from "./table-library.js?v=shelf1";
 
 const $ = (id) => document.getElementById(id);
 const fields = ({ card, x, y, rotation = 0, pitch = 0, size }) => ({
@@ -9,7 +10,7 @@ const fields = ({ card, x, y, rotation = 0, pitch = 0, size }) => ({
   pitch,
   size,
 });
-// The master publishes a frozen copy. Sheet credentials, history and party members never enter this file.
+// Only the published assets, their links and board layout are shared.
 function pack(state) {
   const assets = [],
     offsets = new Map();
@@ -85,6 +86,20 @@ async function unpack(blob) {
       pitch,
       rotation,
       aspect,
+      assetId: typeof p.assetId === "string" ? p.assetId : undefined,
+      revision: typeof p.revision === "string" ? p.revision : undefined,
+      custom: p.custom === true,
+      room: kind === "model" && p.room === true,
+      spawn:
+        Array.isArray(p.spawn) &&
+        p.spawn.length === 3 &&
+        p.spawn.every(Number.isFinite)
+          ? p.spawn
+          : undefined,
+      defaultSize:
+        Number.isFinite(p.defaultSize) && p.defaultSize > 0
+          ? p.defaultSize
+          : undefined,
       solid: p.solid !== false,
       walls: kind === "map" ? checkWalls(p.walls) : undefined,
       file: files[p.file],
@@ -128,7 +143,16 @@ async function unpack(blob) {
 }
 export function connectTable(
   id,
-  { notify, scene, party, move, showScene, focus },
+  {
+    notify,
+    scene,
+    party,
+    move,
+    showScene,
+    focus,
+    roleChanged,
+    refreshBuiltins,
+  },
 ) {
   const status = $("partyStatus"),
     select = $("sheet");
@@ -142,6 +166,7 @@ export function connectTable(
     epoch = 0,
     attempt = 0,
     revision = 0,
+    published = false,
     ready = false,
     last = 0;
   const images = new Map();
@@ -187,6 +212,11 @@ export function connectTable(
     const r = ++revision;
     try {
       const data = await unpack(await (await request("")).blob());
+      try {
+        await refreshBuiltins(data.pieces);
+      } catch {
+        /* The published snapshot includes a working copy of every file. */
+      }
       if (r === revision && ready) {
         loaded = true;
         showScene(data);
@@ -197,6 +227,7 @@ export function connectTable(
   }
   let pending = new Map();
   async function sync({ poses, cards, hasScene }) {
+    published = hasScene;
     const guard = ++epoch;
     roster = cards;
     available = cards.filter((c) => c.uid === user.uid);
@@ -276,6 +307,7 @@ export function connectTable(
         ready = true;
         attempt = 0;
         role = msg.role;
+        roleChanged(role);
       }
       if (msg.refreshArt) images.clear();
       if (msg.sync) sync(msg.sync);
@@ -295,6 +327,7 @@ export function connectTable(
       images.clear();
       status.textContent = "Desconectado";
       if (e.code === 1008) {
+        roleChanged(null);
         party([]);
         $("partyOpen").hidden = true;
         notify("Sem acesso à mesa. Entre pela campanha.");
@@ -313,6 +346,8 @@ export function connectTable(
     socket = null;
     old?.close();
     ready = false;
+    roleChanged(null);
+    published = false;
     user = u;
     epoch++;
     images.clear();
@@ -362,6 +397,7 @@ export function connectTable(
     $("publish").disabled = true;
     try {
       await request("&publish=1", data);
+      published = true;
       notify("Cenário publicado para a campanha.");
     } catch {
       notify("Não foi possível publicar o cenário.");
@@ -369,10 +405,24 @@ export function connectTable(
       $("publish").disabled = false;
     }
   };
-  return (piece, final = true) => {
+  const sendPose = (piece, final = true) => {
     if (!piece?.mine) return;
     if (!final && performance.now() - last < 95) return;
     last = performance.now();
     send({ ...fields(piece), final });
   };
+  // Patch the published snapshot, never the master's other unpublished edits.
+  sendPose.refresh = async (items) => {
+    if (!published || role !== "master") return false;
+    const saved = await unpack(await (await request("")).blob());
+    let changed = false;
+    for (const piece of saved.pieces)
+      for (const item of items) changed = applyAsset(piece, item) || changed;
+    if (!changed) return false;
+    const data = pack(saved);
+    if (data.size > 32 * 1024 * 1024) throw Error();
+    await request("&publish=1", data);
+    return true;
+  };
+  return sendPose;
 }

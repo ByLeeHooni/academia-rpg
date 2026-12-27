@@ -882,6 +882,220 @@ footer {
   font-size: 13px;
   border: 1px solid var(--edge);
 }
+.actions #openLibrary {
+  width: auto;
+  margin-right: 8px;
+  padding: 0 10px;
+  font-size: 14px;
+  gap: 7px;
+}
+.shared #openLibrary {
+  display: none;
+}
+#library {
+  width: min(1040px, 96vw);
+  max-width: 96vw;
+  max-height: 94dvh;
+  padding: 0;
+  overflow: hidden;
+  background: #121623;
+}
+#library[open] {
+  display: flex;
+  flex-direction: column;
+}
+#library .title {
+  padding: 20px 24px 12px;
+}
+#libraryTitle {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  font-size: 23px;
+}
+#libraryTitle svg {
+  color: var(--gold);
+  width: 26px;
+  height: 26px;
+}
+.library-tabs,
+.library-search,
+#library footer {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 0 24px;
+}
+.library-tabs {
+  border-bottom: 1px solid var(--edge);
+  gap: 18px;
+}
+.library-tabs button {
+  border-radius: 0;
+  padding: 0 3px;
+  color: var(--muted);
+  font-size: 14px;
+  border-bottom: 2px solid transparent;
+}
+.library-tabs button[aria-pressed="true"] {
+  color: var(--gold);
+  background: none;
+  box-shadow: none;
+  border-bottom-color: currentColor;
+}
+.library-search {
+  padding-block: 14px;
+}
+.library-search input {
+  margin: 0;
+  min-width: 0;
+  padding-inline: 13px;
+}
+.library-search button {
+  flex-shrink: 0;
+}
+#assetGrid {
+  grid-auto-rows: max-content;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(200px, 100%), 1fr));
+  align-content: start;
+  gap: 14px;
+  height: min(54dvh, 558px);
+  overflow: auto;
+  overscroll-behavior: contain;
+  padding: 4px 24px 18px;
+  scrollbar-color: #494f63 transparent;
+}
+#assetGrid button {
+  min-width: 0;
+  display: block;
+  text-align: left;
+  height: auto;
+  padding: 0;
+  overflow: hidden;
+  background: #1d2232;
+  color: white;
+  border: 1px solid var(--edge);
+  border-radius: 10px;
+}
+#assetGrid button:hover {
+  background: #282e40;
+  border-color: #a8adb9;
+}
+#assetGrid button[aria-pressed="true"] {
+  border-color: var(--gold);
+  box-shadow: 0 0 0 1px var(--gold);
+  color: var(--gold);
+}
+#assetGrid img {
+  display: block;
+  width: 100%;
+  aspect-ratio: 5/3;
+  object-fit: contain;
+  background: #0b0e18;
+}
+#assetGrid strong,
+#assetGrid small {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  margin: 0 12px;
+}
+#assetGrid strong {
+  font-size: 15px;
+  margin-top: 10px;
+}
+#assetGrid small {
+  font-size: 12px;
+  font-weight: 400;
+  margin-block: 4px 12px;
+}
+#assetGrid p {
+  grid-column: 1/-1;
+  text-align: center;
+  padding: 30px;
+}
+#library footer {
+  margin: 0;
+  border-top: 1px solid var(--edge);
+  padding-block: 16px;
+  justify-content: flex-end;
+}
+#assetStatus {
+  margin: 0 auto 0 0;
+  line-height: 1.45;
+}
+#library footer button {
+  flex-shrink: 0;
+  font-size: 14px;
+}
+#assetReplace {
+  border: 1px solid var(--edge);
+}
+@media (max-width: 1220px) {
+  .actions #openLibrary span {
+    display: none;
+  }
+  .actions #openLibrary {
+    width: 32px;
+    padding: 0;
+    margin-right: 4px;
+  }
+}
+@media (max-width: 1050px) {
+  .actions #redo,
+  .actions #undo {
+    display: none;
+  }
+}
+@media (max-width: 740px) {
+  #library .title,
+  .library-tabs,
+  .library-search,
+  #assetGrid,
+  #library footer {
+    padding-inline: 12px;
+  }
+  #assetGrid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 9px;
+  }
+  #assetGrid strong {
+    font-size: 13px;
+  }
+  #library footer {
+    flex-wrap: wrap;
+    gap: 6px;
+    padding-block: 9px;
+  }
+  #assetStatus {
+    flex-basis: 100%;
+  }
+  #library footer button {
+    font-size: 12px;
+    flex: 1;
+    padding: 0 5px;
+  }
+  .library-tabs {
+    gap: 9px;
+  }
+  .library-tabs button {
+    font-size: 13px;
+  }
+}
+@media (max-width: 440px) {
+  .actions #import {
+    font-size: 0;
+    gap: 0;
+  }
+  .actions #import svg {
+    width: 18px;
+  }
+  .actions #full {
+    display: none;
+  }
+}
 #team p {
   font-size: 14px;
   line-height: 1.45;

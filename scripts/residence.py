@@ -108,6 +108,8 @@ from residence_props import fixtures
 models=fixtures(face,box,disk,paint)
 from residence_room03 import detailing
 suite=detailing(box,face,paint,disk,models)
+from residence_laundry import washroom
+laundry=washroom(box,face,models,suite)
 from residence_pantry import larder
 pantry=larder(face,box,models,suite)
 from residence_kitchen import fittings
@@ -240,6 +242,18 @@ def wallskin(w,header=False):
                         clear_bays.append((cx,cy))
                     frame(*saved)
         else:
+            if zone=='Lavanderia' and not header:
+                # Porcelain splashback. Keep the grout behind the metal trim.
+                for h in range(28,56,5):
+                    box(0,1.21*k,h,w,.12,.12,'95afb6')
+                for j in range(1,round(w/9)):
+                    box(w*(j/round(w/9)-.5),1.27*k,24,.12,.12,29,'95afb6')
+                for h,t,c in [(53,.49,gold),(53.49,5.8,'164954'),(59.29,.56,gold)]:
+                    box(0,1.34*k,h,w,.32,t,c)
+                for j in range(round(w/8)):
+                    u=w*((j+.5)/round(w/8)-.5)
+                    face([(u-2,1.57*k,56.4),(u,1.57*k,58.42),(u+2,1.57*k,56.4),
+                          (u,1.57*k,54.38)],'6caeae' if j%2 else 'eedca3')
             if zone=='Cozinha' and not header:
                 # Glazed dado and an inset checker stripe below the plaster.
                 for z,h,col in [(24,9,'1a4246'),(33,1,'f3bc63'),(34,4,'183442'),(38,.55,'e79444')]:
@@ -490,6 +504,14 @@ def doorway(i,label,w,part):
             handle='Handle_'+name[5:]
             leverMounts.append((handle,name,point(right-5.2,0,26),trans[2]))
             continue
+        if label=='LAVANDERIA':
+            saved=zone
+            zone=name
+            laundry.door((left+right)/2)
+            zone='Handle_'+name[5:]
+            laundry.grip(1 if left>0 else -1)
+            zone=saved
+            continue
         if label=='COZINHA':
             kitchen_leaf(left,right,name)
             continue
@@ -693,7 +715,7 @@ for zone,(poly,c,tile) in rooms.items():
     for p,q in segments(poly.boundary.difference(doorCuts)):
         obstacles.append([p,q])
     frame(0,0)
-    if zone not in ('Galeria','Refeitorio','Cozinha','Despensa') and not zone.startswith('Quarto'):
+    if zone not in ('Galeria','Refeitorio','Cozinha','Despensa','Lavanderia') and not zone.startswith('Quarto'):
         x,y=poly.centroid.coords[0]
         lamps.append((x,y,79.5,0,32,11,'room'))
         box(x,y,80,35,14,2,trim,'Ceiling')
@@ -841,11 +863,36 @@ for i,x in enumerate([260,392]):
     box(x+112,676,0,19,68,20,white)
     for k in [-1,1]:disk(x+112,676+k*15,20.3,7,teal)
 zone='Lavanderia'
-for x in [554,595,636,677]:
-    place(models.washer,x,542)
-    furniture(x,542,35,33)
-place(models.basket,552,584)
-place(models.laundry,607,567)
+for i,x in enumerate([554,595,636,677]):
+    place(laundry.washer,x,542)
+    models.shell(x,519.6,60.8,[(0,15,10,2,'132032'),(.48,14.7,9.8,2,gold),
+        (.81,13.9,9.1,1.9,'195864')])
+    sign(x,520.61,60.8,f'{i+1:02d}',6.7)
+    furniture(x,544,36,36)
+    if i in (0,3):place(laundry.soap,x,546,40.02)
+    if i==1:place(laundry.linen,x,546,40.02,.14)
+for z in (48,50.5):
+    models.rod((536,521,z),(698,521,z),.76,'bc7731',12)
+    for x in (539,575,615,657,694):models.rod((x,519,z),(x,522,z),1.18,steel)
+place(kitchen.wash,545,602,0,-pi/2)
+place(kitchen.dresser,545,654,0,-pi/2)
+furniture(545,635,34,104)
+place(laundry.soap,541,629,22.32,-pi/2)
+for y in (652,671):place(laundry.linen,547,y,22.34,-pi/2)
+place(laundry.drying,545,645,0,-pi/2)
+place(laundry.trolley,691,592,0,.17)
+furniture(691,592,29,23)
+place(pantry.rack,563,719,0,pi)
+furniture(563,719,59,22)
+for row,z in enumerate((3,17,31,45)):
+    for j in (-1,0,1):
+        place(laundry.linen if (row+j)%3 else laundry.soap,563+18*j,718,z+.03,pi+.05*j)
+for x,y in [(575,581),(665,580)]:
+    place(kitchen.tasklight,x,y,67)
+    lamps.append((x,y,65,0,32,8,'pendant'))
+place(pantry.hanging,583,681)
+lamps.append((583,681,57,0,15,15,'pendant'))
+sconces.append((583,681))
 camera(700,537)
 zone='Banho'
 for x in [170,460]:
@@ -1206,7 +1253,7 @@ frame(0,0)
 finished={}
 for obj in sc.objects:
     kind=obj.get('fixture','')
-    if obj.name.startswith(('Door_25_','Handle_25_','Door_26_','Handle_26_','Door_27_','Handle_27_','Door_28')) or kind.startswith(('Solid_drape','Solid_valance')) or (obj.name.startswith(('Refeitorio_','Cozinha_','Despensa_')) and obj.get('enamel') and kind not in ('Solid_monitor','Solid_camera','Solid_clock')) or obj.name in ('Galeria','Atrio','GaleriaCobertura') or kind.startswith(('Solid_directory','Solid_pier','Solid_mural','Solid_casing','Solid_surround','Solid_lightbox')):
+    if obj.name.startswith(('Door_25_','Handle_25_','Door_26_','Handle_26_','Door_27_','Handle_27_','Door_28','Door_20_','Handle_20_')) or kind.startswith(('Solid_drape','Solid_valance')) or (obj.name.startswith(('Refeitorio_','Cozinha_','Despensa_','Lavanderia_')) and obj.get('enamel') and kind not in ('Solid_monitor','Solid_camera','Solid_clock')) or obj.name in ('Galeria','Atrio','GaleriaCobertura') or kind.startswith(('Solid_directory','Solid_pier','Solid_mural','Solid_casing','Solid_surround','Solid_lightbox')):
         mesh=obj.data
         if mesh not in finished:
             map_sheet(obj,sheet,(0,0))

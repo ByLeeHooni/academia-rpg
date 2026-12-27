@@ -1342,6 +1342,7 @@ if (residenceDemo) {
       ["refeitorio", "Refeitório"],
       ["cozinha", "Cozinha"],
       ["despensa", "Despensa"],
+      ["lavanderia", "Lavanderia"],
     ]).get(query.get("local"));
     const start =
       spots.find(([name]) => name === "Dormitório " + query.get("quarto")) ??

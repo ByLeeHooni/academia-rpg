@@ -1,0 +1,3 @@
+units("mm")
+collar = cyl(430,70,segs=48) | cut(cyl(346,100,segs=48))
+ | cut(cyl(9,110,segs=10),at=[(391*cos(i*pi/6),391*sin(i*pi/6),0) for i in range(12)])

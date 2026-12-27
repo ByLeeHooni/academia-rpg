@@ -483,6 +483,28 @@ assert.ok(
 );
 // At seated eye height even the end chairs should face the front of the CRT
 // with an unobstructed view across the other tables.
+assert.ok(glb.length < 25 * 1024 * 1024, "Floor exceeds Pages asset limit");
+for (const side of ["L", "R"]) {
+  const door = scene.nodes.find((o) => o.name === "Door_20_" + side);
+  assert.ok(door.extras.surfaceSheet);
+  assert.ok(door.children.some((id) => scene.nodes[id].name === "Handle_20_" + side));
+  const mesh = exportedMesh(door);
+  const point = new T.Box3().setFromObject(mesh).getCenter(new T.Vector3());
+  const normal = new T.Vector3(1, 0, 1).normalize();
+  const ray = new T.Raycaster(point.sub(normal), normal);
+  ray.ray.origin.y = 40.8 * 0.04;
+  assert.equal(ray.intersectObject(mesh).length, 0, door.name);
+  ray.ray.origin.y = 29 * 0.04;
+  assert.ok(ray.intersectObject(mesh).length, door.name);
+}
+// Check visible clearances as well as the navigation barriers.
+const laundryBounds = (name) => {
+  const node = scene.nodes.find((o) => o.name === "Lavanderia_" + name);
+  assert.ok(node?.extras?.surfaceSheet, name);
+  return new T.Box3().setFromObject(exportedMesh(node));
+};
+assert.ok(laundryBounds("wash").min.z - laundryBounds("washer").max.z > 0.8);
+assert.ok(laundryBounds("drying").min.y - laundryBounds("dresser").max.y > 0.4);
 // Both kitchen entrances must have real, unobstructed portholes.
 for (const id of ["26", "27"]) {
   for (const side of ["L", "R"]) {
@@ -740,6 +762,11 @@ for (const route of [
     }
   }
 }
+// The 3-unit grid rounds y=568 to 567, just inside the clearance
+// radius after JSON quantization. Test the exact approach from the aisle.
+for (let y = 568; y <= 573; y++) {
+  assert.ok(lines.every((line) => distanceToLine(554, y, line) >= 5));
+}
 const destinations = [
   [915, 243],
   [467, 462],
@@ -749,6 +776,16 @@ const destinations = [
   [221, 886],
   [315, 1020],
   [630, 557 + 40],
+  // Laundry: double doors, all four drums, sink, folding area and linen.
+  [625, 635],
+  [554, 573],
+  [595, 575],
+  [636, 574],
+  [677, 570],
+  [574, 589],
+  [576, 642],
+  [571, 696],
+  [665, 595],
   [628, 429],
   [915, 865],
   [1257, 316],

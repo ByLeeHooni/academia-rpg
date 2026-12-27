@@ -467,7 +467,7 @@ lamps=[]
 for zone,(poly,c,tile) in rooms.items():
     frame(0,0)
     floorpoly(poly,0,trim,zone)
-    floorpoly(poly,83,'e4d4bc','Ceiling')
+    floorpoly(poly,83,'e4d4bc',pilot+'_ceiling' if zone==pilot else 'Ceiling')
     if zone!=pilot:surface(poly)
     visible=gallery_lining if zone=='Galeria' else poly
     for p,q in segments(visible.boundary.difference(allCuts)):wall(p,q,c)
@@ -529,18 +529,18 @@ for i,(zone,x,y,r) in enumerate(beds):
         furniture(-40,-25,26,52)
         place(suite.writing_desk,24,-45)
         furniture(24,-45,47,18)
-        place(models.chair,26,-26,-.11,0,0)
-        place(models.bin,49,-24,-.27)
-        place(models.lamp,7,3)
+        place(suite.seat,26,-26)
+        place(suite.vessel,49,-24)
+        place(suite.pendant,7,3)
         lamps.append((*coord(7,3),55,r,14,14,'pendant'))
         camera(-41,-47)
         place(models.pipes,-56,-25)
         dial(47,-57.86,48)
-        place(suite.wardrobe,-43,39,0,-pi/2)
-        furniture(-43,39,23,24)
-        place(models.pot,42,43,-.23)
+        place(suite.wardrobe,-46.4,37.6,0,-pi/2)
+        furniture(-46.4,37.6,20.5,37.5)
+        place(suite.planter,42,43)
         frame(*coord(55,0),r+pi/2);monitor(0,0,36);frame(x,y,r)
-        place(models.side_table,28,10,-.77)
+        place(suite.tea_table,28,10,-.77)
         place(suite.lounge,28,10,-.77)
         place(models.nightstand,-19,-43)
         box(-19,-40.94,14.96,5.9,.1,1.98,c)
@@ -856,11 +856,20 @@ for i,(name,doorName,center,r) in enumerate(leverMounts):
         for v in item.data.vertices:
             v.co.y+=math.copysign(.82*s*(1/.82-1),v.co.y)
         item.data.update()
+from residence_finishes import build_sheet, map_sheet
+build_sheet(source/'Suite03.png')
+sheet=matfile('Suite03')
 # The renderer only applies the reading lamp to this room's own meshes.
 _,cx,cy,_=next(b for b in beds if b[0]==pilot)
 for obj in sc.objects:
     if obj.name==pilot or obj.name.startswith(pilot+'_'):
-        obj['readingRoom']=[(cx-origin[0])*s,(cy-origin[1])*s]
+        center=[(cx-origin[0])*s,(cy-origin[1])*s]
+        obj['readingRoom']=center
+        if obj.name==pilot or obj.get('enamel') or obj.name.endswith(('_ceiling','_dorm_bed_finish')):
+            map_sheet(obj,sheet,center)
+        if obj.name.endswith('_dorm_bed_finish'):obj['quilt']=True
+        if obj.name.endswith('_ceiling'):
+            obj['roomCeiling']=True
 from residence_light import bake
 bake(out/'1F-light.png',rooms,windows,lamps,origin,s)
 print('Architecture',len(batches),'groups',len(obstacles),'collisions',flush=True)
@@ -901,7 +910,7 @@ for tex,material in palette.items():
     mul=tree.nodes.new('ShaderNodeMixRGB');mul.blend_type='MULTIPLY';mul.inputs[0].default_value=1.;mul.location=(-320,100)
     tree.links.new(image.outputs[0],mul.inputs[1]);tree.links.new(tint.outputs[0],mul.inputs[2])
     tree.links.new(mul.outputs[0],shader.inputs['Base Color'])
-for name in ['Ceiling','Lights']:bpy.data.objects[name].hide_set(True)
+for name in ['Ceiling','Lights',pilot+'_ceiling']:bpy.data.objects[name].hide_set(True)
 bpy.context.preferences.filepaths.save_version=0
 bpy.ops.wm.save_as_mainfile(filepath=str(root.parent/'outputs/Residencial-01.blend'),compress=True)
 meta={'id':'1F','name':'1º andar · Ala residencial','room':True,'dimensions':[1708*s,83*s,943*s],'spawn':[.24,3.4,0],'bytes':path.stat().st_size,'rev':hashlib.sha256(path.read_bytes()).hexdigest()[:12]}

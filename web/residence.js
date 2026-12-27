@@ -67,7 +67,9 @@ void main(){
  #ifdef SCHOOL_MAP
    vec4 surface=texture2D(schoolMap,texCoord);
    if(surface.a<.42)discard;
-   #ifdef ENAMEL
+   #ifdef SURFACE_SHEET
+     c*=clamp(surface.rgb*1.68,.31,1.57);
+   #elif defined(ENAMEL)
      c*=mix(vec3(1.),surface.rgb*1.48,.7);
    #else
      c*=surface.rgb;
@@ -132,7 +134,7 @@ void main(){
  // Keep the furniture's shaded side cool while catching light on the edges.
  float side=dot(n,normalize(vec3(-.46,.8,.38)));
  float rim=1.-abs(dot(n,-sight));
- #if !defined(SCHOOL_MAP) || defined(ENAMEL)
+ #if !defined(SCHOOL_MAP) || defined(ENAMEL) || defined(SURFACE_SHEET)
  if(h>.06){
     lighting*=.78+.26*smoothstep(-.1,.1,side)+.13*smoothstep(.64,.69,side);
     reflectedLight+=vec3(.069,.048,.025)*smoothstep(.82,.97,rim)*max(side,0.)*falloff;
@@ -168,6 +170,25 @@ void main(){
  float beam=poolAt(lampOffset+vec2(4.,-1.5),vec2(14.,10.))*
             smoothstep(13.,19.,z)*(1.-smoothstep(28.,34.,z));
  float glow3=poolAt(lampOffset,vec2(12.,10.))*exp(-pow(abs(z-30.)*.078,2.));
+ #ifdef SURFACE_SHEET
+ // Texture quadrants: walnut, twill, brushed brass, enamel. Keep broad
+ // reflections on varnish and sharper highlights on the turned hardware.
+ vec3 toLamp=normalize(vec3(7.-room.x,56.-z,3.-room.y));
+ vec3 halfVector=normalize(toLamp-mat3(floorInverse)*sight);
+ float shine=max(dot(normalize(mat3(floorInverse)*n),halfVector),0.);
+ bool alloy=texCoord.y>.5 && texCoord.x<.5;
+ bool timber=texCoord.y<.5 && texCoord.x<.5;
+ float sheen=alloy ? .19*pow(shine,19.) : timber ? .054*pow(shine,9.) : .0;
+ reflectedLight+=vec3(1.,.73,.43)*sheen*surface.r;
+ #ifdef QUILT
+   vec2 fold=vec2(room.x+room.y,room.x-room.y)/6.;
+   vec2 seam=abs(fract(fold+.5)-.5);
+   float d=min(seam.x,seam.y);
+   float aa=max(.009,max(fwidth(fold.x),fwidth(fold.y)));
+   c*=vec3(.96,1.,1.07)*(.86+.22*smoothstep(.0,.32,d));
+   c*=1.-.25*(1.-smoothstep(.012,.012+aa,d));
+ #endif
+ #endif
  float trimShade=smoothstep(42.,59.,max(abs(room.x),abs(room.y)));
  lighting*=1.-.22*trimShade;
  lighting+=vec3(1.1,.61,.18)*beam+vec3(.38,.24,.096)*glow3;
@@ -280,12 +301,14 @@ export function residence(invalidate) {
     uniforms.baked.value = false;
     floorFile = null;
   }
-  function textured(map, enamel, center) {
-    const key = [map?.uuid, enamel, center].join(":");
+  function textured(map, enamel, center, sheet, quilt) {
+    const key = [map?.uuid, enamel, center, sheet, quilt].join(":");
     if (!materials.has(key)) {
       if (map) map.anisotropy = 4;
       const mat = shader(interior, map);
-      if (enamel) mat.defines.ENAMEL = 1;
+      if (quilt) mat.defines.QUILT = 1;
+      if (sheet) mat.defines.SURFACE_SHEET = 1;
+      else if (enamel) mat.defines.ENAMEL = 1;
       if (center) {
         mat.defines.READING_ROOM = 1;
         mat.uniforms = {
@@ -353,9 +376,16 @@ export function residence(invalidate) {
                     o.material.map,
                     o.userData.enamel,
                     o.userData.readingRoom,
+                    o.userData.surfaceSheet,
+                    o.userData.quilt,
                   )
                 : wall;
-        if (o.name === "Ceiling" || o.name === "Lights") roofs.push(o);
+        if (
+          o.name === "Ceiling" ||
+          o.name === "Lights" ||
+          o.userData.roomCeiling
+        )
+          roofs.push(o);
       });
       animateDoors = hingedDoors(root);
     },

@@ -157,34 +157,154 @@ def detailing(box, face, paint, disk, models):
         disk(0,0,.38,2.68,gold)
         disk(0,0,.4,2,blue)
 
+    def turned(x,y,rows,n=20):
+        # Revolve a continuous profile, with shaded coves between fillets.
+        last=None
+        for z,r,c in rows:
+            rim=[(x+r*cos(tau*i/n), y+r*sin(tau*i/n), z) for i in range(n)]
+            if last is None:
+                face(rim[::-1],c,.42)
+            else:
+                for i in range(n):
+                    def light(j):
+                        a=tau*j/n
+                        return .86-.18*cos(a)+.15*sin(a)
+                    a,b=light(i-1),light(i)
+                    face([last[i-1],last[i],rim[i],rim[i-1]],c,[a,b,b,a])
+            last=rim
+        face(last,c)
+
     def wardrobe():
-        # Doors face the room. Closed back sits against the west wall.
-        profile(0,0,[
-            (.12,10.95,10.68,.51,dark),(1.4,10.95,10.68,.51,wine),
-            (1.84,11.63,11.38,.68,brass),(2.3,11.63,11.38,.68,gold),
-            (2.7,11.29,11.08,.42,walnut),(51.85,11.29,11.08,.42,"62372b"),
-            (52.2,11.73,11.58,.87,dark),(52.64,11.73,11.58,.87,brass),
-            (53.36,12.05,11.9,1.17,walnut),(54.16,12.27,12.1,1.35,"a86539"),
-            (54.51,12.31,12.14,1.39,gold),(55,12.1,11.93,1.18,walnut)
-        ])
+        # Double armoire, 1.55 m wide. The jambs, door frames and fields
+        # have distinct depths so their reveals still read from the entry.
         for k in (-1,1):
-            x=5.15*k
-            for z,h in [(28.86,43.5),(4.97,3.55)]:
-                shell(x,11.05,z,[(0,10.19,h,.12,dark),(.31,9.9,h-.26,.17,walnut),
-                                 (.48,9.54,h-.7,.26,"a95f37")])
-            for z,h in [(35.5,26.5),(14.6,11.8)]:
-                shell(x,11.51,z,[(0,8.05,h,.75,brass),(.23,7.61,h-.44,.66,"dea258"),
-                                 (.23,7.15,h-.9,.5,"69351e"),(.06,6.81,h-1.24,.4,wine)])
-                timber([(x-3.05,11.61,z+h/2-1.06),(x+3.05,11.61,z+h/2-1.06),
-                        (x+3.05,11.61,z-h/2+1.06),(x-3.05,11.61,z-h/2+1.06)],.94)
-            for z in (21.2,26.6):
-                rod((k*1.63,11.47,z),(k*1.63,12.83,z),.4,brass,12)
-            rod((k*1.63,12.83,20.74),(k*1.63,12.83,27.06),.31,gold,16)
-            rod((x,11.53,5),(x,12.55,5),.46,gold,16)
-            for u in (-9.84,9.84):
-                box(k*11.29,u,4,.3,.46,46,"ac7240")
-            for z in (4,50):
-                box(k*11.31,0,z,.33,19.96,.4,"b98748")
+            for j in (-1,1):
+                turned(k*15.7,j*7.4,[
+                    (.12,1.19,dark),(.48,1.28,brass),(.65,1.22,gold),
+                    (.94,1.06,wine),(1.62,1.52,walnut),(2.08,1.67,"925432"),
+                    (2.55,1.34,wine),(2.99,1.39,brass),(3.45,1.76,walnut)])
+        profile(0,0,[
+            (3.43,17.92,9.1,1.18,wine),(3.87,18.65,9.85,1.52,"975430"),
+            (4.23,18.76,9.96,1.63,gold),(4.47,18.76,9.96,1.63,brass),
+            (4.85,18.21,9.45,1.18,walnut),(5.32,18.1,9.34,1.15,"5a3026"),
+            (5.6,18.1,9.34,1.15,"84422a"),(5.87,17.79,8.5,.91,dark),
+            (51.1,17.79,8.5,.91,"673828"),(51.52,18.1,9.43,1.28,wine),
+            (51.86,18.32,9.71,1.36,brass),(52.04,18.32,9.71,1.36,gold),
+            (52.63,18.74,10.03,1.55,"9b5939"),(52.94,18.66,10,1.49,wine),
+            (53.39,19.17,10.47,1.72,walnut),(53.9,19.36,10.66,1.88,brass),
+            (54.1,19.34,10.64,1.86,gold),(54.57,18.96,10.26,1.52,"a2633d")])
+        # Compound curved crest with a raised central lozenge.
+        last=None
+        for j in range(49):
+            x=(j-24)*.75
+            h=54.73+5.95*(.5+.5*cos(pi*x/18))**1.65
+            row=[(x,y,z) for y,z in [(7.5,54.53),(7.5,h),(9.28,h),
+                 (9.61,h-.24),(9.61,h-.53),(9.27,h-.82),(9.27,54.53)]]
+            if last:
+                for i,c in enumerate([wine,walnut,"9e6742",gold,brass,wine,"78412a"]):
+                    face([last[i-1],row[i-1],row[i],last[i]],c)
+            if j in (0,48):face(row,walnut)
+            last=row
+        for y,w,col in [(9.64,2.58,brass),(9.69,2.21,navy),(9.75,1.46,gold)]:
+            face([(-w,y,57.4),(0,y,57.4+w),(w,y,57.4),(0,y,57.4-w)],col)
+        for k in (-1,1):
+            x=7.92*k
+            # Rounded stiles with brass collars. Recessed side panels.
+            turned(16.61*k,8.37,[
+                (5.76,1.13,dark),(6.09,1.28,brass),(6.48,1.35,gold),
+                (7.09,1.13,walnut),(8.4,.94,"98512e"),(48.4,.94,"794227"),
+                (49.41,1.14,"955339"),(49.78,1.22,brass),(50.24,1.27,gold),
+                (51.26,1.17,walnut)])
+            for u in (-6.92,6.92):
+                box(17.92*k,u,6.1,.74,1.37,44.9,"8e4f2b")
+                box(18.04*k,u*.85,6.86,.41,.18,43.4,brass)
+            for h in (6.87,28.24,50.05):
+                box(17.89*k,0,h-.77,.88,12.62,1.5,walnut)
+                box(18.35*k,0,h-.1,.12,12.42,.2,brass)
+            # Solid raised door with a wide bevel and two carved panels.
+            shell(x,8.42,31.57,[(0,15.65,38.61,.24,dark),(.45,15.58,38.48,.27,wine),
+                (.79,15.49,38.38,.36,"b27142"),(1.09,15.21,38.05,.42,"905031"),
+                (1.09,14.83,37.62,.45,"633225"),(1.19,14.58,37.4,.49,"a65f36")])
+            for z,h in [(37.25,23.6),(19.08,10.93)]:
+                shell(x,9.59,z,[(0,12.98,h,1.27,wine),(.28,12.71,h-.32,1.23,"734024"),
+                    (.55,12.32,h-.77,1.1,brass),(.6,12.05,h-1.08,.98,gold),
+                    (.57,11.81,h-1.32,.91,"9a5734"),(.19,11.14,h-2.07,.78,"4f261c"),
+                    (.17,10.54,h-2.61,.74,"47201e"),(.57,9.63,h-3.48,.67,"a16039"),
+                    (.67,9.31,h-3.81,.59,"81442a")])
+            for z in (16,31,46):
+                turned(k*15.42,9.41,[(z-1.25,.31,brass),(z-1.07,.36,gold),
+                       (z-.84,.31,brass),(z+1,.31,brass),(z+1.15,.34,gold)],12)
+            shell(x,8.48,8.86,[(0,15.46,5.64,.32,dark),(.68,15.26,5.45,.32,wine),
+                (1.17,14.83,5.02,.38,"a65d32"),(1.17,13.22,3.48,.25,brass),
+                (1.08,12.81,3.06,.22,"66311e")])
+            for u in [-2.1,2.1]:
+                rod((x+u,9.51,9),(x+u,10.62,9),.34,brass,12)
+            rod((x-2.29,10.62,9),(x+2.29,10.62,9),.26,gold,16)
+            hx=k*1.49
+            shell(hx,9.56,28.9,[(0,1.74,9.3,.83,wine),(.43,1.65,9.17,.78,brass),
+                                 (.59,1.37,8.82,.65,"814b29")])
+            for z in (25.72,32.08):
+                rod((hx,10,z),(hx,11.74,z),.37,brass,16)
+                ball(hx,11.7,z,.58,.58,.58,gold,16)
+            turned(hx,11.74,[(25.74,.34,brass),(26.67,.35,gold),(26.91,.41,brass),
+                (30.88,.41,"482525"),(31.1,.4,brass),(32.1,.35,gold)],16)
+
+    def seat():
+        for k in (-1,1):
+            for m in (-1,1):
+                x,y=5.34*k,4.82*m
+                turned(x,y,[(.13,.74,dark),(.48,.78,brass),(.83,.69,gold),
+                   (1.26,.59,wine),(6.36,.49,walnut),(7.9,.74,"9e5531"),
+                   (8.7,.65,wine),(9.23,.81,brass),(10.52,.88,walnut)],14)
+            rod((k*5.34,-4.82,4.68),(k*5.34,4.82,4.68),.32,walnut,12)
+            rod((k*5.34,4.82,10),(k*5.42,7.08,26.18),.63,walnut,18)
+            ball(k*5.42,7.08,26.18,.72,.72,.72,brass,16)
+            rod((k*5.42,6.94,25.1),(k*5.42,7.01,25.61),.69,gold,18)
+        rod((-5.34,0,4.68),(5.34,0,4.68),.36,wine,14)
+        profile(0,0,[(9.88,5.97,5.36,1.05,wine),(10.42,6.48,5.93,1.38,walnut),
+            (10.84,6.62,6,1.5,brass),(11.06,6.62,6,1.5,gold),
+            (11.39,6.42,5.86,1.36,walnut),(11.53,6.05,5.53,1.07,navy),
+            (11.97,6.15,5.62,1.16,blue),(12.08,6.11,5.6,1.17,"c39b65"),
+            (12.65,5.88,5.4,1.21,"31558b"),(13.01,5.4,4.96,1.36,blue),
+            (13.26,4.45,4.14,1.34,"345789")])
+        for j in range(3):
+            h=15.8+4*j
+            d=5.7+j*.54
+            b=1.98 if j<2 else 3.12
+            shell(0,d,h, [(-.54,10.51,b,.54,"6b331e"),(-.36,10.62,b+.24,.53,"c98e47"),
+                          (.21,10.61,b+.2,.55,walnut),(.47,10.41,b-.06,.48,"a16132"),
+                          (.5,9.85,b-.51,.46,"663421")])
+        for x in [-3.96,3.96]:
+            rod((x,7.21,23.8),(x,7.44,23.8),.28,gold,12)
+
+    def vessel():
+        turned(0,0,[(.13,3.15,dark),(.46,3.44,brass),(.8,3.51,gold),
+             (1.12,3.46,wine),(9.76,4.48,"66392c"),(10,4.52,brass),
+             (10.55,4.68,"895128"),(10.95,4.84,gold),(11.16,4.73,brass),
+             (11.16,4.29,gold),(10.89,4.13,dark),(1.37,2.74,"25151c")],32)
+        for i in range(18):
+            a=tau*i/18
+            rod((3.46*cos(a),3.46*sin(a),1.1),(4.45*cos(a),4.45*sin(a),9.71),
+                .088,"bf8851",6)
+
+    def tea_table():
+        turned(0,0,[(1,2.83,dark),(1.46,3.18,walnut),(1.79,3.22,gold),
+            (2.2,2.85,"965532"),(3.64,2.16,walnut),(4.45,2.46,brass),
+            (5.51,2.45,gold),(6.09,1.78,wine),(9.74,1.38,walnut),
+            (10.84,1.81,"9b603b"),(11.28,2.19,brass),(11.54,2.28,gold),
+            (12.1,2.1,walnut),(13.7,4.11,walnut),(14.6,7.14,wine)],28)
+        for i in range(3):
+            a = i*tau/3
+            def foot(r,z):
+                return (cos(a)*r,sin(a)*r,z)
+            rod(foot(1.8,3.97),foot(6.6,3.34),1.1,walnut,14,1.23)
+            rod(foot(6.48,3.36),foot(10.36,1.98),1.27,walnut,14,.92)
+            ball(*foot(6.54,3.34),1.28,1.28,1.28,walnut,14)
+            ball(*foot(10.3,1.95),1.07,1.07,1.05,brass,14)
+        turned(0,0,[(14.51,11.6,dark),(14.97,12.51,walnut),(15.23,12.65,gold),
+            (15.6,13.37,"9e552e"),(15.95,13.61,walnut),(16.36,13.61,brass),
+            (16.55,13.52,gold),(16.94,13.12,walnut),(17,12.18,"854026"),
+            (17,11.96,gold),(17,11.76,wine),(17,11.34,"94502e")],64)
 
     def writing_desk():
         # Rounded hardwood top and three drawers, without the old painted slab.
@@ -242,11 +362,62 @@ def detailing(box, face, paint, disk, models):
         rod((x+4.4,y,30.48),(x+4.4,y,26.34),.058,gold)
         ball(x+4.4,y,26.16,.26,.26,.37,brass)
 
+    def planter():
+        turned(0,0,[
+            (.12,4.51,dark),(.45,4.91,brass),(.71,4.9,gold),(.94,4.52,navy),
+            (2.17,4.89,blue),(5.65,5.98,"305880"),(8.89,6.27,"22385b"),
+            (9.2,6.23,brass),(9.53,6.06,gold),(9.94,6.04,navy),
+            (10.16,6.53,brass),(10.53,6.6,gold),(10.91,6.32,"995a27"),
+            (10.91,5.81,navy),(10.12,5.64,wine),(10.12,5.35,"331f21")],40)
+        # Each leaf curls over its stem and folds along a raised central vein.
+        for i in range(23):
+            a=i*2.39996
+            height=14+(i*7%17)
+            reach=13-height*.31+(i%4)*.82
+            tint=["547c45","77914e","426a42","889a51","67884a"][i%5]
+            def leaf(t,u):
+                spread=sin(pi*t)**.74
+                w=(1.75+.36*(i%3))*spread
+                r=1.1+reach*(.1+.9*t**1.25)
+                h=11.8+height*(1-(1-t)**1.86)-reach*.84*t**3
+                h+=w*(.16*u-.4*abs(u))
+                twist=a+.29*t
+                return (r*cos(twist)-u*w*sin(twist),r*sin(twist)+u*w*cos(twist),h)
+            rod((cos(a)*1.45,sin(a)*1.45,10.1),leaf(.11,0),.19,"40532a",7,.1)
+            last=None
+            for j in range(12):
+                t=.006+.988*j/11
+                row=[leaf(t,u) for u in [-1,-.042,.042,1]]
+                if last:
+                    for m,shade in enumerate([.68,1.51,1.07]):
+                        face([last[m],last[m+1],row[m+1],row[m]],tint,shade*(.62+.43*t))
+                last=row
+
+    def pendant():
+        turned(0,0,[(66,.32,brass),(78,.32,wine),(78.53,1.33,brass),
+            (79,1.51,gold),(79.68,2.29,walnut),(80.55,3.29,brass),
+            (81,3.42,gold),(81.76,4.17,wine),(82.96,4.34,"542d26")],32)
+        # Opaline bowl with a brass finial, rolled lip and twelve ribs.
+        turned(0,0,[(54.8,.53,brass),(55.16,.89,gold),(55.57,1.32,"9c6338"),
+            (55.96,1.51,gold),(56.1,2.42,cream),(56.48,4.76,"ffe4ab"),
+            (57.06,7.38,"ffe8c0"),(57.88,9.8,"ffedc8"),(58,10.2,"b2763b"),
+            (58.41,10.36,gold),(58.74,10.26,"784329"),(59,10,navy),
+            (59.3,9.85,gold),(62.9,5.42,"dfcab3"),(64.36,3.84,cream),
+            (64.69,3.58,brass),(65.42,2.14,walnut),(65.75,1.89,gold),
+            (66.41,1.02,brass),(66.73,.81,gold)],48)
+        for i in range(12):
+            a=tau*i/12
+            last=None
+            for r,z in [(10.03,59.19),(5.46,62.92),(3.87,64.41)]:
+                pt=(r*cos(a),r*sin(a),z)
+                if last:rod(last,pt,.09,brass,6)
+                last=pt
+
     def lounge():
         # Bound journal, bookmark and a small porcelain cup and saucer.
-        box(-2.3,1.57,17.02,8,10,.18,wine)
-        box(-2.3,1.57,17.2,7.76,9.64,.98,cream)
-        box(-2.3,1.57,18.18,8,10,.19,"6b2830")
+        profile(-2.3,1.57,[(17.02,3.96,4.97,.29,wine),(17.15,4,5,.33,"974d38"),
+                          (17.21,3.88,4.83,.21,dark),(18.15,3.88,4.83,.21,cream),
+                          (18.2,3.99,4.99,.33,wine),(18.37,4,5,.34,"6b2830")])
         box(-6.13,1.57,17.11,.42,10,1.12,wine)
         box(-4.8,1.57,18.38,.19,9.95,.04,gold)
         box(-2.2,1.31,18.38,3.42,4.5,.04,brass)
@@ -256,10 +427,11 @@ def detailing(box, face, paint, disk, models):
         disk(x,y,17.02,3.57,cream,.26,36)
         disk(x,y,17.28,3.42,gold,.12,36)
         disk(x,y,17.4,3.26,cream,.09,36)
-        rod((x,y,17.48),(x,y,20.5),1.34,cream,32,2.13)
+        turned(x,y,[(17.49,1.07,brass),(17.71,1.23,cream),(17.84,1.43,"e9d6bf"),
+                    (18.31,1.81,cream),(19.26,2.08,"fff3d6"),(20.5,2.13,cream)],40)
         disk(x,y,20.5,2.14,gold,.17,32)
         disk(x,y,20.67,1.95,cream,.03,32)
-        disk(x,y,20.71,1.8,"573126",.02,32)
+        disk(x,y,20.71,1.8,"351d24",.02,32)
         def ear(a):
             return (x+1.67+sin(a)*1.69,y,19.15+cos(a)*1.06)
         for j in range(14):
@@ -312,5 +484,5 @@ def detailing(box, face, paint, disk, models):
         for h in [30.2,62.45]:
             box(-57.2,2,h,.62,30.12,.51,brass)
 
-    return SimpleNamespace(lining=lining, window=window, parquet=parquet, carpet=carpet,
-                           wardrobe=wardrobe, writing_desk=writing_desk, lounge=lounge, finish=finish)
+    return SimpleNamespace(planter=planter, pendant=pendant, lining=lining, window=window, parquet=parquet, carpet=carpet,
+                           wardrobe=wardrobe, seat=seat, vessel=vessel, tea_table=tea_table, writing_desk=writing_desk, lounge=lounge, finish=finish)

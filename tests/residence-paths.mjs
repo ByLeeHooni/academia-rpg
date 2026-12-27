@@ -27,16 +27,23 @@ for (const [kind, total] of [
   ["monitor", 20],
   ["dorm_bed", 14],
   ["nightstand", 14],
-  ["chair_0", 14],
+  ["chair_0", 13],
   ["chair_1", 18],
   ["washer", 4],
-  ["lamp", 14],
+  ["lamp", 13],
 ]) {
   const objects = scene.nodes.filter(
     (n) => n.extras?.fixture === "Solid_" + kind && n.extras.enamel,
   );
   assert.equal(objects.length, total, kind);
-  assert.equal(new Set(objects.map((n) => n.mesh)).size, 1, kind);
+  const shared = objects.filter((n) => !n.extras.readingRoom);
+  assert.equal(new Set(shared.map((n) => n.mesh)).size, 1, kind);
+  assert.ok(
+    objects
+      .filter((n) => n.extras.readingRoom)
+      .every((n) => n.mesh !== shared[0].mesh && n.extras.surfaceSheet),
+    kind,
+  );
   const p = scene.meshes[objects[0].mesh].primitives[0];
   const bounds = scene.accessors[p.attributes.POSITION];
   assert.ok(
@@ -150,13 +157,42 @@ assert.equal(new Set(levers.map((n) => n.mesh)).size, 1);
 const pilot = scene.nodes.filter((n) => n.extras?.readingRoom);
 assert.ok(pilot.length > 0);
 assert.ok(pilot.every((n) => n.name.startsWith("Quarto_03")));
-for (const fixture of ["writing_desk", "wardrobe", "lounge"]) {
+for (const fixture of [
+  "writing_desk",
+  "wardrobe",
+  "lounge",
+  "seat",
+  "vessel",
+  "tea_table",
+  "planter",
+  "pendant",
+]) {
   const models = scene.nodes.filter(
     (n) => n.extras?.fixture === "Solid_" + fixture && n.extras.enamel,
   );
   assert.equal(models.length, 1, fixture);
   assert.ok(pilot.includes(models[0]));
 }
+for (const n of pilot) {
+  for (const p of scene.meshes[n.mesh].primitives) {
+    assert.ok(
+      scene.materials[p.material].pbrMetallicRoughness?.baseColorTexture &&
+        p.attributes.TEXCOORD_0 != null,
+      "Missing finish on " + n.name,
+    );
+  }
+}
+const cabinet = pilot.find((n) => n.extras.fixture === "Solid_wardrobe");
+const ext =
+  scene.accessors[scene.meshes[cabinet.mesh].primitives[0].attributes.POSITION];
+const [cabWidth, cabHeight, cabDepth] = ext.max.map((x, i) => x - ext.min[i]);
+assert.ok(
+  cabWidth > 1.5 &&
+    cabDepth > 0.85 &&
+    cabWidth / cabDepth > 1.55 &&
+    cabHeight > 2.3,
+  "Wardrobe proportions " + [cabWidth, cabHeight, cabDepth],
+);
 const dormTex = scene.images.find((i) => i.name === "103_8");
 const bin = 20 + glb.readUInt32LE(12) + 8;
 // Check the actual crown geometry in the GLB. A gold strip drawn over an

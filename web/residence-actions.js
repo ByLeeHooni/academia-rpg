@@ -28,10 +28,11 @@ export function fixtures(actions, lighting, invalidate) {
     }
     if (!o.userData.fixture?.startsWith("Solid_drape_")) return;
     const north = o.userData.fixture.endsWith("_188");
+    const kitchen = o.userData.fixture.endsWith("_120");
     curtains.push({
       o,
-      channel: north ? "y" : "z",
-      width: north ? 0.19 : 0.27,
+      channel: kitchen ? "w" : north ? "y" : "z",
+      width: o.scale.x,
     });
   }
   function frame(camera, inverse, doors, now, reduced) {
@@ -49,6 +50,7 @@ export function fixtures(actions, lighting, invalidate) {
       ["x", "lamp", 0.24],
       ["y", "north", 0.82],
       ["z", "west", 0.68],
+      ["w", "kitchen", 0.78],
     ]) {
       const gap = Number(!!state[id]) - lighting[channel];
       lighting[channel] +=
@@ -113,6 +115,10 @@ export function fixtures(actions, lighting, invalidate) {
         ["west", 1080, Math.max(232, Math.min(py, 306))],
       ])
         offer(key, x, y, state[key] ? "Abrir cortina" : "Fechar cortina");
+    }
+    if (px >= 1382 && px <= 1584 && py >= 160 && py <= 346) {
+      offer("kitchen", Math.max(1430, Math.min(px, 1550)), 164,
+        state.kitchen ? "Abrir cortina" : "Fechar cortina", !!state.kitchen, 73);
     }
     actions.show(options.sort((a, b) => a.rank - b.rank));
   }

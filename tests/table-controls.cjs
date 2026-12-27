@@ -74,6 +74,7 @@ const start = require("./edge.cjs");
       ["door25", false],
       ["north", true],
       ["west", true],
+      ["kitchen", true],
       ["lamp", true],
       ["lamp14", true],
       ["bell14", true],
@@ -95,6 +96,7 @@ const start = require("./edge.cjs");
       lamp14: true,
       north: true,
       west: true,
+      kitchen: true,
       lamp: true,
     });
     console.log("Campaign interactions and reconnect OK");

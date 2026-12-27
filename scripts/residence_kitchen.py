@@ -155,6 +155,33 @@ def fittings(box,face,models,suite):
             rod((x,-5,2.31),(x-1.7,5,1.52),1.15,'ff8d2a',10,.29)
             rod((x,-5,2.31),(x+.4,-6.8,2.72),.5,'72ae43')
 
+    def drape(side,w):
+        # Stay inside the 1.5..5.3 reveal between mullion and counter.
+        # Stagger the two leading edges so the centre overlap never flickers.
+        n=120
+        rows=[(21.84,dark),(22.52,gold),(23.02,teal),(24.6,teal),
+              (26.5,milk),(28.4,dark),(28.91,gold),(30,teal),
+              (46,teal),(60,teal),(68,teal),(68.65,gold),(71.7,dark)]
+        def fold(i,z):
+            t=i/n
+            a=2*pi*i/12+.13*sin(z*.09)*sin(t*pi)
+            depth=.76*sin(a)+side*.31*max(0,1-(1-t)*35)
+            return (-side*(w*.5+.24)*t,depth,z+.16*(1-cos(a))*(1-z/72))
+        def shade(i):return .92+.34*sin(2*pi*i/12-.6)
+        for i in range(n):
+            for (a,_),(b,c) in zip(rows,rows[1:]):
+                if a in (24.6,26.5) and (i//4)%2:c=dark if c==milk else milk
+                face([fold(i,a),fold(i+1,a),fold(i+1,b),fold(i,b)],c,
+                     [shade(i),shade(i+1),shade(i+1),shade(i)])
+
+    def pelmet():
+        for z,w,h,col in [(70,123,.55,gold),(70.55,124,2.7,teal),
+                          (73.25,124.6,.55,copper),(73.8,125,.55,gold)]:
+            box(0,5.1,z,w,1.12,h,col)
+        for x in (-60,60):
+            rod((x,1,72),(x,5.95,72),.87,copper)
+            ball(x,6,72,1.16,.45,1.16,gold)
+
     def tableware():
         # Lip, foot ring and concave well instead of a stack of solid discs.
         for x,count in [(-18,5),(-7,3),(4,4)]:
@@ -209,6 +236,6 @@ def fittings(box,face,models,suite):
                 ball(x,10.43,h+3.85,1.57,.22,1.57,col)
                 ball(x,10.64,h+3.85,.62,.13,.62,gold)
 
-    return SimpleNamespace(tableware=tableware,wash=wash,dresser=dresser,cold_store=cold_store,
+    return SimpleNamespace(drape=drape,pelmet=pelmet,tableware=tableware,wash=wash,dresser=dresser,cold_store=cold_store,
         range_island=range_island,stockpot=stockpot,hood=hood,rail=rail,
         mise=mise,bottle=bottle,tasklight=tasklight,copperware=copperware,drygoods=drygoods)

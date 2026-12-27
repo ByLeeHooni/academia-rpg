@@ -69,7 +69,7 @@ vec3 lightAt(vec3 pos){
  }
 #endif
 uniform mat4 floorInverse;
-uniform vec3 dining;
+uniform vec4 dining;
 
 varying vec3 tint;
 varying vec3 local;
@@ -266,7 +266,13 @@ void main(){
  // Wall faces run diagonally across voxels. Sample into the hall rather
  // than mixing visibility from inside a neighbouring room.
  float direct=mix(exposed,mix(probe.g,1.,.55*wall),raised);
- float sun=mix(shadow.g,probe.r,raised);
+ vec2 plan=local.xz*25.+vec2(909.,630.5);
+ float daylightPass=1.;
+ if(plan.x>1382. && plan.x<1584. && plan.y>160. && plan.y<346.){
+   float opening=1.-smoothstep(.0,1.,dining.w);
+   daylightPass=mix(.065,1.,opening);
+ }
+ float sun=mix(shadow.g,probe.r,raised)*daylightPass;
  vec2 centerDelta=local.xz-vec2(.24,-.50);
  float radial=length(centerDelta);
  float angle=atan(centerDelta.y,centerDelta.x+.00001);
@@ -314,10 +320,10 @@ void main(){
        scatter+=lightAt(sampleAt).rb;
    }
    scatter*=span/8.;
-   reflectedLight+=vec3(.047,.036,.019)*scatter.x+vec3(.052,.013,.002)*scatter.y;
+   reflectedLight+=vec3(.047,.036,.019)*scatter.x*daylightPass+vec3(.052,.013,.002)*scatter.y;
  }
  // Dining salon. Keep the two windows independent of the pendant circuit.
- vec2 plan=local.xz*25.+vec2(909.,630.5);
+
  if(plan.x>1075. && plan.x<1374. && plan.y>160. && plan.y<346. && plan.x+plan.y>1292.){
    float daylight=max((1.-dining.y)*exp(-(plan.y-160.)*.013),
                       (1.-dining.z)*exp(-(plan.x-1075.)*.016));
@@ -406,7 +412,7 @@ function buildOcclusion(lines) {
   return texture;
 }
 export function residence(invalidate, actions) {
-  const dining = new T.Vector3();
+  const dining = new T.Vector4(0, 0, 0, 0);
   const directory = plates(actions, invalidate);
   const controls = fixtures(actions, dining, invalidate);
   let floorFile, floorRoot;

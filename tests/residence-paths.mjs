@@ -582,6 +582,22 @@ for (const [x, y, dx, dy] of [
     );
   }
 }
+// Both kitchen halves must clear the mullions and taps, then overlap at the seam.
+const kitchenCurtains = scene.nodes.filter((o) =>
+  /^Solid_drape_-?1_120$/.test(o.extras?.fixture),
+);
+assert.equal(kitchenCurtains.length, 2);
+for (const node of kitchenCurtains) {
+  const cloth = exportedMesh(node);
+  assert.ok(Math.abs(cloth.scale.x - 0.18) < 0.001);
+  cloth.scale.x = 1;
+  const b = new T.Box3().setFromObject(cloth);
+  assert.ok(b.min.z > (161.5 - 630.5) * 0.04);
+  assert.ok(b.max.z < (165 - 630.5) * 0.04);
+  assert.ok(b.min.y > 21.5 * 0.04 && b.min.y < 22 * 0.04);
+  const seam = (1490 - 909) * 0.04;
+  assert.ok(b.min.x < seam && b.max.x > seam);
+}
 // Both moving curtains stay behind the stationary swag at any extension.
 const pelmets = scene.nodes.filter((n) =>
   n.extras?.fixture?.startsWith("Solid_valance_"),

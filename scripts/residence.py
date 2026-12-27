@@ -108,6 +108,7 @@ from residence_props import fixtures
 models=fixtures(face,box,disk,paint)
 from residence_room03 import detailing
 suite=detailing(box,face,paint,disk,models)
+from residence_kitchen import fittings
 from residence_dining import salon
 dining=salon(box,face,models,suite)
 from residence_gallery import details
@@ -709,6 +710,7 @@ for i,(x,y,r,label,w,locked) in enumerate(doors):
         continue
     part=f'Door_{i:02}'
     doorway(i,label,w,part)
+kitchen=fittings(box,face,models,suite)
 for idx,(x,y,r,w) in enumerate(windows):
     frame(x,y,r)
     # Both window styles look out over the same field.
@@ -730,6 +732,12 @@ for idx,(x,y,r,w) in enumerate(windows):
         box(u*w,0,22,1.5,3,36,trim)
         box(u*w,0,59.1,1.5,3,11.9,trim)
     box(0,0,58,w,3,1.1,trim)
+    if (x,y)==(1490,160):
+        zone='Cozinha'
+        for k in (-1,1):place(kitchen.drape,k*w*.5,3.38,0,0,k,w)
+        place(kitchen.pelmet,0,0)
+        zone='Portais'
+        continue
     for k in [-1,1]:
         if (x,y) in [(1245,160),(1075,269)]:
             place(dining.drape,k*w*.5,5,0,0,k,w)
@@ -861,8 +869,6 @@ camera(1107,200);camera(1318,176)
 # Aim the suspended screen across all three tables, clear of the drapery.
 monitor(1357,179,40,atan2(110,70))
 zone='Cozinha'
-from residence_kitchen import fittings
-kitchen=fittings(box,face,models,suite)
 for x in (1419,1454):place(kitchen.wash,x,181)
 place(kitchen.dresser,1504,181)
 place(kitchen.tableware,1500,181,22.32)
@@ -1177,7 +1183,7 @@ for obj in sc.objects:
             obj['surfaceSheet']=True
         if kind in ('Solid_lightbox','Solid_opaline','Solid_tasklight') or obj.name=='GaleriaCobertura':obj['roomCeiling']=True
         if kind.startswith('Solid_drape'):
-            obj.scale.x=.19 if kind.endswith('188') else .27
+            obj.scale.x=.18 if kind.endswith('_120') else .19 if kind.endswith('_188') else .27
         if kind=='Solid_pier':obj['lantern']=True
 bpy.context.view_layer.update()
 from residence_light import bake

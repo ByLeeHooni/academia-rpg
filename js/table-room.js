@@ -1,5 +1,5 @@
 import { auth, onAuthStateChanged } from "./firebase/firebase.js?v=session2";
-import { applyAsset } from "./table-library.js?v=shelf1";
+import { applyAsset } from "./table-library.js?v=tower1";
 
 const $ = (id) => document.getElementById(id);
 const fields = ({ card, x, y, rotation = 0, pitch = 0, size }) => ({
@@ -100,6 +100,10 @@ async function unpack(blob) {
         Number.isFinite(p.defaultSize) && p.defaultSize > 0
           ? p.defaultSize
           : undefined,
+      barriers:
+        p.assetId === "school-1F" && !p.custom
+          ? checkWalls(p.barriers)
+          : undefined,
       solid: p.solid !== false,
       walls: kind === "map" ? checkWalls(p.walls) : undefined,
       file: files[p.file],
@@ -152,6 +156,8 @@ export function connectTable(
     focus,
     roleChanged,
     refreshBuiltins,
+    atmosphere,
+    spawn,
   },
 ) {
   const status = $("partyStatus"),
@@ -310,7 +316,11 @@ export function connectTable(
         roleChanged(role);
       }
       if (msg.refreshArt) images.clear();
-      if (msg.sync) sync(msg.sync);
+      if (msg.sync) {
+        atmosphere(msg.sync.level ?? 0);
+        sync(msg.sync);
+      }
+      if (msg.level !== undefined) atmosphere(msg.level);
       if (msg.pose) {
         pending.set(msg.pose.card, msg.pose);
         move(msg.pose);
@@ -375,8 +385,7 @@ export function connectTable(
       send({
         join: true,
         card,
-        x: 800 + [0, -1, 1, -2, 2, -3, 3][i % 7] * 95,
-        y: 450 + ((Math.floor(i / 7) % 5) - 0) * 75,
+        ...spawn(i),
         rotation: 0,
         pitch: 0,
         size: Math.min(30, Math.max(2, aspect * 11)),
@@ -424,5 +433,6 @@ export function connectTable(
     await request("&publish=1", data);
     return true;
   };
+  sendPose.level = (level) => send({ level });
   return sendPose;
 }

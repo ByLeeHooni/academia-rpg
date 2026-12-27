@@ -1,0 +1,73 @@
+// Check navigability of the exported map using the actual obstacle segments.
+import { readFileSync } from "node:fs";
+import { distanceToLine } from "../js/table-world.js";
+import assert from "node:assert/strict";
+const m = JSON.parse(readFileSync("assets/school/1F.json"));
+const lines = m.barriers.map((l) =>
+  l.map(([x, y]) => [x * 1708 + 909, y * 1708 + 630.5]),
+);
+const gap = 3,
+  width = 600,
+  height = 400;
+const grid = new Uint8Array(width * height);
+for (const line of lines) {
+  const [[a, b], [c, d]] = line;
+  for (
+    let x = Math.floor(Math.min(a, c) / gap) - 3;
+    x < Math.max(a, c) / gap + 3;
+    x++
+  )
+    for (
+      let y = Math.floor(Math.min(b, d) / gap) - 3;
+      y < Math.max(b, d) / gap + 3;
+      y++
+    )
+      if (distanceToLine(x * gap, y * gap, line) < 5) grid[y * width + x] = 1;
+}
+const index = (x, y) => Math.round(x / gap) + Math.round(y / gap) * width;
+const queue = [index(915, 715)];
+grid[queue[0]] = 2;
+for (let i = 0; i < queue.length; i++)
+  for (const j of [1, -1, width, -width]) {
+    const n = queue[i] + j;
+    if (grid[n] === 0) {
+      grid[n] = 2;
+      queue.push(n);
+    }
+  }
+const destinations = [
+  [915, 243],
+  [467, 462],
+  [340, 690],
+  [465, 690],
+  [354, 889],
+  [221, 886],
+  [315, 1020],
+  [630, 557 + 40],
+  [628, 429],
+  [915, 865],
+  [1257, 316],
+  [1480, 262],
+  [1654, 237],
+  [1470, 761],
+  [1199, 544],
+  [915, 420],
+];
+for (let j = 0; j < 4; j++)
+  destinations.push([320 + j * 126, 254], [1508 - j * 126, 1010]);
+for (let j = 0; j < 3; j++)
+  destinations.push([147, 398 + j * 126], [1671, 520 + j * 126]);
+const missed = destinations.filter(([x, y]) => grid[index(x, y)] !== 2);
+console.log(
+  "Reachable",
+  destinations.length - missed.length,
+  "of",
+  destinations.length,
+  "outside",
+  grid[1],
+  "locked stairs",
+  grid[index(1250, 780)],
+);
+assert.deepEqual(missed, []);
+assert.equal(grid[1], 0);
+assert.equal(grid[index(1250, 780)], 0);

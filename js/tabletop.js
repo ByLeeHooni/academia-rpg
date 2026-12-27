@@ -1,4 +1,4 @@
-import { createLibrary, applyAsset } from "./table-library.js?v=shelf1";
+import { createLibrary, applyAsset } from "./table-library.js?v=tower1";
 import { flatPick } from "./table-hit.js?v=world1";
 import {
   addWall,
@@ -6,7 +6,7 @@ import {
   travel,
   upgrade,
   walls,
-} from "./table-world.js?v=world1";
+} from "./table-world.js?v=tower1";
 const $ = (id) => document.getElementById(id),
   board = $("board"),
   view = $("viewport");
@@ -52,7 +52,11 @@ for (const el of document.querySelectorAll("[data-icon]")) {
 const id = new URLSearchParams(location.search).get("campaign");
 if (id) $("back").href = "./#campanha-" + encodeURIComponent(id);
 
-const demo = new URLSearchParams(location.search).get("scene") === "corredor";
+const residenceDemo =
+  new URLSearchParams(location.search).get("scene") === "residencial" && !id;
+const demo =
+  residenceDemo ||
+  new URLSearchParams(location.search).get("scene") === "corredor";
 if (id) $("demo").href += "&campaign=" + encodeURIComponent(id);
 const key = JSON.stringify(id),
   empty = () => ({ pieces: [], lines: [], walls: [], grid: false });
@@ -71,7 +75,7 @@ let state = empty(),
   engine;
 async function ensureVolume() {
   if (!volume) {
-    engine = await import("./table-volume.js?v=shelf1");
+    engine = await import("./table-volume.js?v=tower1");
     volume = engine.createVolume(view, url, notify, (a, b) =>
       travel(state, players, null, a, b),
     );
@@ -176,6 +180,97 @@ function restore(from, to) {
 }
 $("undo").onclick = () => restore(past, future);
 $("redo").onclick = () => restore(future, past);
+const floorOne = () =>
+  state.pieces.find((p) => p.assetId === "school-1F" && !p.custom);
+let master = !id,
+  level = 0;
+function directorVisibility() {
+  $("director").hidden = !master || !floorOne();
+  $("hall").hidden = !!floorOne();
+  if ($("director").hidden) $("ambience").close();
+}
+function atmosphere(value) {
+  level = value;
+  volume?.setLevel(value);
+  for (const b of $("stages").children)
+    b.setAttribute("aria-pressed", +b.value === value);
+}
+$("scope").textContent = residenceDemo
+  ? "Prévia local. Nada será salvo na mesa."
+  : id
+    ? "As mudanças chegam ao vivo a todos nesta campanha."
+    : "Prévia local. A mudança fica neste navegador.";
+$("director").onclick = () => {
+  held.clear();
+  $("ambience").showModal();
+};
+for (const [v, title] of [
+  [0, "Campo verde"],
+  [15, "Luzes instáveis"],
+  [30, "Paisagem congelada"],
+  [50, "Falhas de imagem"],
+  [75, "Campo fragmentado"],
+  [100, "Colapso da simulação"],
+]) {
+  const btn = document.createElement("button");
+  btn.value = v;
+  btn.innerHTML = "<strong>" + v + "%</strong> " + title;
+  btn.onclick = () => {
+    if (!master) return;
+    if (id) sendPose.level(v);
+    else {
+      atmosphere(v);
+      state.atmosphere = v;
+      save();
+    }
+  };
+  $("stages").append(btn);
+}
+atmosphere(id ? 0 : state.atmosphere || 0);
+const spots = [
+  ["Saguão", 915, 715, 0],
+  ["Refeitório", 1257, 316, 0],
+  ["Enfermaria", 458, 540, 0],
+  ["Banho coletivo", 325, 980, Math.PI],
+  ["Cozinha", 1480, 262, 0],
+  ["Convivência", 1199, 544, Math.PI / 2],
+  ["Elevador", 915, 420, 0],
+];
+for (let i = 0; i < 14; i++) {
+  const [x, y, h] =
+    i < 4
+      ? [320 + i * 126, 254, 0]
+      : i < 7
+        ? [147, 398 + (i - 4) * 126, -Math.PI / 2]
+        : i < 10
+          ? [1671, 520 + (i - 7) * 126, Math.PI / 2]
+          : [1508 - (i - 10) * 126, 1010, Math.PI];
+  spots.push(["Dormitório " + String(i + 1).padStart(2, "0"), x, y, h]);
+}
+spots.push(
+  ["Lavanderia", 625, 635, 0],
+  ["Depósito", 642, 410, Math.PI],
+  ["Despensa", 1665, 256, 0],
+  ["Vestiário masculino", 223, 908, 0],
+  ["Vestiário feminino", 456, 908, 0],
+  ["Banheiro masculino", 323, 698, 0],
+  ["Banheiro feminino", 454, 698, 0],
+  ["Material de limpeza", 1485, 801, 0],
+  ["Escada", 1291, 605, Math.PI],
+  ["Saída", 915, 866, Math.PI],
+);
+spots.forEach(([name], i) => $("jump").add(new Option(name, i)));
+$("jump").onchange = () => {
+  const p = floorOne();
+  if (!p || !master || !$("jump").value) return;
+  const [, x, y, h] = spots[+$("jump").value];
+  $("jump").value = "";
+  $("ambience").close();
+  volume.enterRoom({ ...p, spawn: [(x - 909) * 0.04, (y - 630.5) * 0.04, h] });
+  dx = dy = 0;
+  resetZoom();
+  camera();
+};
 function camera() {
   const vw = view.clientWidth,
     vh = view.clientHeight,
@@ -198,6 +293,7 @@ function camera() {
   view.classList.toggle("space", dimension === "space");
   board.hidden = dimension !== "flat";
   if (board.hidden) {
+    volume.setLevel(level);
     volume.resize(dimension, aspect, zoom, dx, dy, !!state.hall);
     return;
   }
@@ -287,7 +383,10 @@ $("minus").onclick = () => changeZoom(1 / 1.2);
 $("fit").onclick = () => {
   dx = dy = 0;
   resetZoom();
-  volume?.reset();
+  const floor = floorOne();
+  if (floor && dimension === "space") volume.enterRoom(floor);
+  else if (floor) fitFloor(floor);
+  else volume?.reset();
   camera();
 };
 let switching = false;
@@ -306,7 +405,9 @@ for (const id of ["flat", "tilt", "space"])
       dimension = id;
       resetZoom();
       dx = dy = 0;
-      centerOn(center);
+      if (id === "space" && floorOne()) volume.enterRoom(floorOne());
+      else if (floorOne()) fitFloor(floorOne());
+      else centerOn(center);
       render();
     } catch (error) {
       dimension = "flat";
@@ -332,6 +433,13 @@ window.onresize = () => {
   }
   camera();
 };
+function fitFloor(floor) {
+  resetZoom();
+  zoom = targetZoom = Math.max(0.2, Math.min(1, 90 / floor.size));
+  centerOn([floor.x, floor.y]);
+  dx *= zoom;
+  dy *= zoom;
+}
 function centerOn(center) {
   if (dimension === "space") {
     volume.startAt(center);
@@ -413,12 +521,15 @@ function select(i) {
       $(prop).value = n < 0 ? n + 360 : n;
       $(prop + "Value").value = $(prop).value + "°";
     }
-    $("remove").hidden = $("duplicate").hidden = !!p.card;
-    $("pitch").parentElement.hidden = dimension === "flat" || p.kind === "map";
+    $("remove").hidden = !!p.card;
+    $("duplicate").hidden = !!p.card || !!p.barriers;
+    $("pitch").parentElement.hidden =
+      dimension === "flat" || p.kind === "map" || !!p.barriers;
   }
 }
 function render() {
   clearHover();
+  directorVisibility();
   $("hall").setAttribute("aria-pressed", !!state.hall);
   for (const name of ["hand", "ping", "erase"]) {
     const button = document.querySelector('[data-tool="' + name + '"]');
@@ -646,6 +757,16 @@ $("files").onchange = async (e) => {
 };
 async function addItems(type, items) {
   if (shared) return;
+  if (items.some((p) => p.barriers) && floorOne()) {
+    await ensureVolume();
+    dimension = "space";
+    volume.enterRoom(floorOne());
+    resetZoom();
+    dx = dy = 0;
+    render();
+    notify("Ala residencial já está na mesa.");
+    return;
+  }
   if (type === "model") await ensureVolume();
   remember();
   mode(type === "map" ? "map" : "select");
@@ -693,7 +814,11 @@ async function addItems(type, items) {
   }
   if (added.room) {
     selected = -1;
-    notify("Ambiente adicionado · M para mover ou ajustar");
+    notify(
+      added.barriers
+        ? "Ala residencial · WASD para andar · Ambiente para dirigir"
+        : "Ambiente adicionado · M para mover ou ajustar",
+    );
   }
   render();
   save();
@@ -1113,7 +1238,18 @@ for (const b of document.querySelectorAll("[data-key]")) {
   };
   b.onlostpointercapture = () => held.delete(b.dataset.key);
 }
-if (demo) {
+if (residenceDemo) {
+  $("back").href = "./tabletop";
+  $("back").title = "Voltar à mesa";
+  $("demo").hidden = true;
+  document.querySelector(".brand small").textContent = "Prévia do 1º andar";
+  try {
+    camera(); // Establish board dimensions before converting the viewport centre.
+    await addItems("model", [await library.previewFloor()]);
+  } catch {
+    notify("Erro ao carregar a prévia. Confira a conexão e o WebGL 2.");
+  }
+} else if (demo) {
   $("back").href =
     "tabletop.html" + (id ? "?campaign=" + encodeURIComponent(id) : "");
   $("back").title = "Voltar para a mesa";
@@ -1153,6 +1289,7 @@ if (demo) {
 if (!demo) {
   try {
     if (await library.sync(state.pieces)) save();
+    if (floorOne()) fitFloor(floorOne());
   } catch {
     notify("Abrindo a mesa com os arquivos salvos.");
   }
@@ -1168,16 +1305,36 @@ if (id && !demo) {
     }
     fn();
   };
-  import("./table-room.js?v=shelf1")
+  import("./table-room.js?v=tower1")
     .then(({ connectTable }) => {
       sendPose = connectTable(id, {
         notify,
         refreshBuiltins: (pieces) => library.sync(pieces, true),
+        atmosphere,
         roleChanged(role) {
+          master = role === "master";
+          directorVisibility();
           $("openLibrary").hidden = role !== "master";
           if (role !== "master") $("library").close();
         },
         scene: () => state,
+        spawn: (i) => {
+          const floor = floorOne();
+          const a = ((floor?.rotation || 0) * Math.PI) / 180;
+          const k = floor ? floor.size / floor.defaultSize : 1;
+          const u = [0, -1, 1, -2, 2, -3, 3][i % 7] * 95;
+          const v = (Math.floor(i / 7) % 5) * 75;
+          return {
+            x: (floor?.x ?? 800) + k * (u * Math.cos(a) - v * Math.sin(a)),
+            y:
+              (floor?.y ?? 450) +
+              (k *
+                (u * Math.sin(a) + v * Math.cos(a)) *
+                (state.aspect || 16 / 9) *
+                9) /
+                16,
+          };
+        },
         focus: (card) => {
           mode("select");
           focusPiece(pieces().findIndex((p) => p.card === card && p.mine));
@@ -1203,8 +1360,13 @@ if (id && !demo) {
         },
         showScene: (data) =>
           apply(() => {
+            const initial = !shared || !floorOne();
             shared = true;
             state = upgrade(data);
+            if (initial && floorOne() && dimension !== "space")
+              fitFloor(floorOne());
+            if (initial && floorOne() && dimension === "space")
+              volume.enterRoom(floorOne());
             selected = -1;
             past.length = future.length = 0;
             document.body.classList.add("shared");

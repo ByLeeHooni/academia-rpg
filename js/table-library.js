@@ -30,6 +30,8 @@ export function applyAsset(p, asset) {
     "revision",
     "spawn",
     "custom",
+    "barriers",
+    "defaultSize",
   ])
     p[field] = asset[field];
   return true;
@@ -109,8 +111,16 @@ export function createLibrary({ canEdit, decode, add, update, notify }) {
   async function loadCatalog() {
     const response = await fetch(base + "catalog.json", { cache: "no-cache" });
     if (!response.ok) throw Error();
-    catalog = (await response.json()).map(
-      ({ id, room, rev, name, dimensions, spawn }) => ({
+    const models = await response.json();
+    try {
+      const floor = await fetch(base + "1F.json", { cache: "no-cache" });
+      if (floor.ok) models.unshift(await floor.json());
+    } catch {
+      /* The other rooms still work independently. */
+    }
+    catalog = models.map(
+      ({ id, room, rev, name, dimensions, spawn, barriers }) => ({
+        barriers,
         assetId: "school-" + id,
         name: room ? name + " · " + id : name,
         kind: "model",
@@ -171,7 +181,8 @@ export function createLibrary({ canEdit, decode, add, update, notify }) {
       .querySelector("[aria-pressed=true]")
       ?.setAttribute("aria-pressed", false);
     card?.setAttribute("aria-pressed", true);
-    $("assetAdd").disabled = $("assetReplace").disabled = !item || busy;
+    $("assetAdd").disabled = !item || busy;
+    $("assetReplace").disabled = !item || busy || !!item.barriers;
     status.textContent = item
       ? item.name + " · " + (item.room ? "Ambiente 3D" : types[item.kind])
       : "Selecione um item para adicionar à mesa.";
@@ -240,7 +251,8 @@ export function createLibrary({ canEdit, decode, add, update, notify }) {
       busy = false;
       for (const b of dialog.querySelectorAll("button,input"))
         b.disabled = false;
-      $("assetAdd").disabled = $("assetReplace").disabled = !current;
+      $("assetAdd").disabled = !current;
+      $("assetReplace").disabled = !current || !!current.barriers;
     }
   }
   $("openLibrary").onclick = async () => {
@@ -310,5 +322,12 @@ export function createLibrary({ canEdit, decode, add, update, notify }) {
     });
   };
   dialog.onclose = clear;
-  return { sync, remember };
+  return {
+    sync,
+    remember,
+    async previewFloor() {
+      await loadCatalog();
+      return materialize(catalog.find((item) => item.assetId === "school-1F"));
+    },
+  };
 }

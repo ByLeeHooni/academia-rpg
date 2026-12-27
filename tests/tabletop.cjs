@@ -20,7 +20,7 @@ async function checkLibrary(p, base) {
     await p.click("#library [data-close]");
   };
   await open();
-  assert.equal(await p.locator("#assetGrid button").count(), 135);
+  assert.equal(await p.locator("#assetGrid button").count(), 136);
   if (process.env.SHOT) {
     await p.waitForTimeout(450);
     await p.screenshot({ path: "../outputs/shelf.png" });

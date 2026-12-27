@@ -88,6 +88,10 @@ export function travel(state, players, moving, from, to) {
     dx = to[0] - x,
     dy = to[1] * sy - y;
   const barriers = walls(state);
+  for (const p of state.pieces)
+    if (p.barriers)
+      for (const pair of p.barriers)
+        barriers.push({ points: pair.map((a) => transform(a, p, sy, false)) });
   for (let pass = 0; pass < 3; pass++) {
     const length = dx * dx + dy * dy;
     if (length < 1e-10) break;

@@ -4,7 +4,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width,initial-scale=1" />
     <title>Mesa virtual • Shattered Reverie</title>
-    <link rel="stylesheet" href="css/tabletop.css?v=shelf1" />
+    <link rel="stylesheet" href="css/tabletop.css?v=tower1" />
   </head>
   <body>
     <header>
@@ -53,6 +53,9 @@
       </div>
     </header>
     <div id="orbit" class="glass" hidden>
+      <button id="director" title="Ambiente do 1º andar" hidden>
+        Ambiente
+      </button>
       <button id="hall" aria-pressed="false">Corredor</button>
       <button
         data-aim
@@ -181,6 +184,19 @@
       <button id="roll">Rolar D20</button>
     </div>
     <div id="result" hidden role="status"></div>
+    <dialog id="ambience" aria-labelledby="directorTitle">
+      <div class="title">
+        <h2 id="directorTitle">Ala residencial</h2>
+        <button data-close data-icon="close" title="Fechar"></button>
+      </div>
+      <p>Corrupção da simulação</p>
+      <div id="stages"></div>
+      <p id="scope"></p>
+      <label for="jump">Mover só a sua câmera</label>
+      <select id="jump">
+        <option value="">Escolha o destino…</option>
+      </select>
+    </dialog>
     <dialog id="library" aria-labelledby="libraryTitle">
       <div class="title">
         <h2 id="libraryTitle" data-icon="library">Biblioteca</h2>
@@ -332,6 +348,6 @@
       </footer>
     </dialog>
     <script src="js/sfx.js?v=cue1"></script>
-    <script type="module" src="js/tabletop.js?v=shelf1"></script>
+    <script type="module" src="js/tabletop.js?v=tower1"></script>
   </body>
 </html>

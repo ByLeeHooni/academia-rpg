@@ -1,3 +1,4 @@
+import { residence } from "./residence.js";
 import * as T from "three";
 import { createOutline } from "./table-outline.js";
 import { hall } from "./table-hall.js";
@@ -68,6 +69,10 @@ export function createVolume(view, url, notify, travel) {
   renderer.setPixelRatio(Math.min(2, devicePixelRatio));
   const canvas = renderer.domElement;
   const outline = createOutline(renderer);
+  const building = residence();
+  let atmosphere = 0,
+    actors = [],
+    lastTime = 0;
   let selected = -1,
     hovered = -1;
   canvas.id = "volume";
@@ -140,7 +145,7 @@ export function createVolume(view, url, notify, travel) {
   brush.fillRect(0, 0, 128, 128);
   const invalidate = () => {
     if (frame || canvas.hidden) return;
-    frame = requestAnimationFrame(() => {
+    frame = requestAnimationFrame((now) => {
       frame = null;
       if (!canvas.hidden) {
         const span = camera.isOrthographicCamera
@@ -152,7 +157,13 @@ export function createVolume(view, url, notify, travel) {
           0,
           Math.round(camera.position.z - camera.position.y / Math.tan(0.85)),
         );
+        const animate =
+          building.active && building.draw(camera, actors, atmosphere, now);
         renderer.render(scene, camera);
+        if (animate) {
+          clearTimeout(lastTime);
+          lastTime = setTimeout(invalidate, 60);
+        }
         outline(scene, camera, pieces, selected, hovered);
       }
     });
@@ -238,7 +249,10 @@ export function createVolume(view, url, notify, travel) {
   }
   function pick(e, maps) {
     cast(e);
-    for (const hit of ray.intersectObjects(pieces, true)) {
+    const targets = pieces.filter(
+      (g) => (g.userData.map || g.userData.room) === maps,
+    );
+    for (const hit of ray.intersectObjects(targets, true)) {
       let node = hit.object;
       while (node && !node.userData.tablePiece) node = node.parent;
       if (!node || (node.userData.map || node.userData.room) !== maps) continue;
@@ -271,6 +285,9 @@ export function createVolume(view, url, notify, travel) {
       o.material?.map?.dispose();
       o.material?.dispose();
     });
+    building.reset();
+    actors = [];
+    clearTimeout(lastTime);
     hovered = -1;
     world.clear();
     pieces = [];
@@ -388,6 +405,7 @@ export function createVolume(view, url, notify, travel) {
       const g = new T.Group();
       world.add(g);
       pieces.push(g);
+      if (p.kind === "actor" || p.kind === "token") actors.push(g.position);
       g.userData.tablePiece = true;
       g.userData.map = p.kind === "map";
       g.userData.room = !!p.room;
@@ -411,6 +429,7 @@ export function createVolume(view, url, notify, travel) {
           .then((original) => {
             if (!g.parent) return;
             const obj = clone(original);
+            if (p.assetId === "school-1F" && !p.custom) building.install(obj);
             g.add(obj);
             g.userData.model = obj;
             position(i, p);
@@ -481,6 +500,10 @@ export function createVolume(view, url, notify, travel) {
   }
   return {
     build,
+    setLevel(value) {
+      atmosphere = value;
+      invalidate();
+    },
     resize,
     point,
     startAt(center) {

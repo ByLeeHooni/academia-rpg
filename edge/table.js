@@ -14,7 +14,7 @@ function access(sql, id, uid) {
 }
 function init(sql) {
   sql.exec(
-    "CREATE TABLE IF NOT EXISTS table_players(camp TEXT,uid TEXT,pose TEXT,PRIMARY KEY(camp,uid));CREATE TABLE IF NOT EXISTS table_assets(camp TEXT,part INTEGER,data BLOB,PRIMARY KEY(camp,part))",
+    "CREATE TABLE IF NOT EXISTS table_atmosphere(camp TEXT PRIMARY KEY,level INTEGER NOT NULL);CREATE TABLE IF NOT EXISTS table_players(camp TEXT,uid TEXT,pose TEXT,PRIMARY KEY(camp,uid));CREATE TABLE IF NOT EXISTS table_assets(camp TEXT,part INTEGER,data BLOB,PRIMARY KEY(camp,part))",
   );
 }
 function roster(sql, id) {
@@ -39,6 +39,9 @@ function snapshot(sql, table) {
       poses.push(pose);
   }
   return {
+    level:
+      [...sql.exec("SELECT level FROM table_atmosphere WHERE camp=?", table)][0]
+        ?.level ?? 0,
     poses,
     cards,
     hasScene: !![
@@ -65,11 +68,13 @@ export function refreshTables(game, roots) {
       .map((ws) => ws.deserializeAttachment()?.table)
       .filter(Boolean),
   );
-  for (const table of tables)
+  for (const table of tables) {
+    init(game.sql);
     publish(game, table, {
       sync: snapshot(game.sql, table),
       refreshArt: roots.includes("cast") || roots.includes("frames"),
     });
+  }
 }
 export function tableMessage(game, ws, state, packet) {
   const sql = game.sql,
@@ -84,6 +89,17 @@ export function tableMessage(game, ws, state, packet) {
     return send({ role, sync: snapshot(sql, table) });
   }
   if (packet?.ping) return;
+  if (packet?.level !== undefined) {
+    if (role !== "master" || ![0, 15, 30, 50, 75, 100].includes(packet.level))
+      return send({ error: true });
+    init(sql);
+    sql.exec(
+      "INSERT OR REPLACE INTO table_atmosphere VALUES(?,?)",
+      table,
+      packet.level,
+    );
+    return publish(game, table, { level: packet.level });
+  }
   if (packet?.leave) {
     sql.exec("DELETE FROM table_players WHERE camp=? AND uid=?", table, uid);
     return publish(game, table, { sync: snapshot(sql, table) });

@@ -1147,3 +1147,48 @@ footer {
     gap: 0;
   }
 }
+#orbit #director {
+  color: var(--gold);
+  width: auto;
+  font-size: 14px;
+}
+#stages {
+  display: grid;
+  gap: 6px;
+}
+#stages button {
+  justify-content: start;
+  height: 42px;
+  border: 1px solid #ffffff18;
+  gap: 15px;
+}
+#stages strong {
+  min-width: 47px;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+#stages [aria-pressed="true"] {
+  background: var(--gold);
+  color: #161219;
+}
+#stages [aria-pressed="true"]::after {
+  content: "✓";
+  margin-left: auto;
+}
+#scope {
+  font-size: 13px;
+}
+#jump {
+  width: 100%;
+  padding: 10px;
+  border: 1px solid #484554;
+  background: #191a29;
+  color: #fff;
+  border-radius: 7px;
+}
+@media (max-width: 600px) {
+  #orbit #director {
+    font-size: 12px;
+    padding: 0 5px;
+  }
+}

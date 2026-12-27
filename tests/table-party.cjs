@@ -234,6 +234,52 @@ async function run() {
     await p.click("#partyOpen");
     await p.click("#leavePiece");
     await m.waitForSelector('[data-card="hero"]', { state: "detached" });
+    await m.click("#openLibrary");
+    await m.click('[data-shelf="rooms"]');
+    await m.fill("#assetSearch", "residencial");
+    await m.click("#assetGrid button");
+    await m.click("#assetAdd");
+    await m.waitForSelector("#director");
+    await m.click("#partyOpen");
+    await m.click("#publish");
+    await p.waitForSelector('#pieces img[alt*="residencial"]', {
+      state: "attached",
+    });
+    await p.click("#space");
+    await p.waitForSelector("#volume");
+    assert.equal(await p.isVisible("#director"), false);
+    await m.click("#director");
+    await m.click('#stages button[value="75"]');
+    const active = '#stages button[value="75"][aria-pressed="true"]';
+    await p.waitForSelector(active, { state: "attached" });
+    await p.reload();
+    await p.waitForSelector("body.shared");
+    await p.waitForSelector(active, { state: "attached" });
+    // A forged change from a player's socket must be rejected, even following a reconnect.
+    const blocked = await p.evaluate(
+      () =>
+        new Promise((resolve, reject) => {
+          const ws = new WebSocket("ws://127.0.0.1:18787/api/live");
+          ws.onopen = () => ws.send("player");
+          ws.onmessage = (e) => {
+            const msg = JSON.parse(e.data);
+            if (!msg) return ws.send(JSON.stringify({ table: "a" }));
+            if (msg.role) return ws.send(JSON.stringify({ level: 100 }));
+            ws.close();
+            resolve(!!msg.error);
+          };
+          setTimeout(() => reject(Error("No level response")), 4000);
+        }),
+    );
+    assert.ok(blocked);
+    assert.equal(await m.locator(active).count(), 1);
+    await m.click('#stages button[value="0"]');
+    await p.waitForSelector('#stages button[value="0"][aria-pressed="true"]', {
+      state: "attached",
+    });
+    console.log(
+      "Master controls the simulation, players follow live and after reload",
+    );
     assert.deepEqual(errors, []);
     console.log(
       "Campaign access, own character, live rotation, persistence and scene sharing OK",

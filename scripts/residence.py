@@ -237,6 +237,16 @@ def wallskin(w,header=False):
                         clear_bays.append((cx,cy))
                     frame(*saved)
         else:
+            if zone=='Cozinha' and not header:
+                # Glazed dado and an inset checker stripe below the plaster.
+                for z,h,col in [(24,9,'1a4246'),(33,1,'f3bc63'),(34,4,'183442'),(38,.55,'e79444')]:
+                    box(0,1.37*k,z,w,.3,h,col)
+                count=max(1,round(w/5))
+                for j in range(count):
+                    px=(j+.5)*w/count-w/2
+                    for z in (24.1,28.6):
+                        box(px,1.57*k,z,w/count-.12,.21,4.3,['267371','287577','236566'][(j+int(z))%3])
+                    if j%2==0:box(px,1.57*k,34.07,w/count-.12,.21,3.86,'f0e6bd')
             if zone=='Refeitorio':
                 for h in (24,44,74):
                     if header and h<61:continue
@@ -614,7 +624,7 @@ for zone,(poly,c,tile) in rooms.items():
     for p,q in segments(poly.boundary.difference(doorCuts)):
         obstacles.append([p,q])
     frame(0,0)
-    if zone not in ('Galeria','Refeitorio') and not zone.startswith('Quarto'):
+    if zone not in ('Galeria','Refeitorio','Cozinha') and not zone.startswith('Quarto'):
         x,y=poly.centroid.coords[0]
         lamps.append((x,y,79.5,0,32,11,'room'))
         box(x,y,80,35,14,2,trim,'Ceiling')
@@ -794,29 +804,33 @@ camera(1107,200);camera(1318,176)
 # Aim the suspended screen across all three tables, clear of the drapery.
 monitor(1357,179,40,atan2(110,70))
 zone='Cozinha'
-for y in [186,298]:furniture(1482,y,152,27)
-# Twin basins. The source counter also carried baked taps and shadows.
-for x in [1410,1448,1486,1524,1556]:
-    for y in [170,198]:box(x,y,.3,2,2,21,steel)
-for x in [1429,1467]:
-    box(x,184,13,37.8,33,1,steel)
-    for k in [-1,1]:
-        box(x+k*17,184,14,3.8,33,8,'b6b8bf')
-        box(x,184+k*14,14,31,5,8,'c8cbd2')
-    box(x,184,14,30,23,.5,'767d89')
-    disk(x,184,14.5,2,black,.16,12)
-    place(models.faucet,x,170,22)
-    paint('136_19',[(x-18.8,200.6,22),(x+18.8,200.6,22),(x+18.8,200.6,13),(x-18.8,200.6,13)],[(.04,.04),(.54,.04),(.54,.16),(.04,.16)])
-box(1522,184,13,72,33,9,'dadde2')
-for x in [1505,1540]:
-    box(x,184,1,34,32,20,'a7a5a9')
-    box(x,200.7,2,33,1,18,'cbcbd2')
-    box(x,201.5,16,6,1.2,1,steel)
-place(models.crockery,1519,182,22.1)
-prop('136',{'dishdesk_00':3,'dishdesk_01':4,'duct_00':6,'duct_01':7},1483,298,.4,151,35,81,pi)
-prop('136',{'refrigerator':15},1561,195,.4,33,53,53,pi,crop=lambda x,h,z:z<-3.4)
-place(models.bin,1412,222)
-camera(1437,178);monitor(1411,167,39)
+from residence_kitchen import fittings
+kitchen=fittings(box,face,models,suite)
+for x in (1419,1454):place(kitchen.wash,x,181)
+place(kitchen.dresser,1504,181)
+place(models.crockery,1500,181,22.4)
+for x in (1525,1530):place(kitchen.bottle,x,173,22.32)
+place(kitchen.cold_store,1566,192,0,pi/2)
+place(kitchen.range_island,1483,282,0,pi)
+place(kitchen.stockpot,1485,274.6,25.05)
+place(kitchen.mise,1517,282,23.05,.12)
+place(kitchen.bottle,1532,291,23.05)
+place(kitchen.hood,1461,282,58)
+place(kitchen.rail,1519,282,57,pi)
+for x,y,w,d in [(1469,181,135,32),(1566,192,32,48),(1483,282,116,34)]:
+    furniture(x,y,w,d)
+for x in (1432,1523):
+    place(kitchen.tasklight,x,220,67)
+    lamps.append((x,220,65,0,32,8,'pendant'))
+for y in (270,294):
+    lamps.append((1461,y,57,0,63,3,'pendant'))
+    sconces.extend([(x,y) for x in (1439,1461,1483)])
+place(kitchen.copperware,1419,346,0,pi)
+place(kitchen.drygoods,1543,346,0,pi)
+furniture(1543,339,56,11)
+furniture(1419,342,55,6)
+camera(1394,173)
+monitor(1399,197,43,-.88)
 zone='Despensa'
 for j in range(3):
     for k in range(2):place(models.crate,1648+32*j,254+k*28,0,0,(j+k)%3)
@@ -1096,7 +1110,7 @@ frame(0,0)
 finished={}
 for obj in sc.objects:
     kind=obj.get('fixture','')
-    if obj.name.startswith(('Door_25_','Handle_25_')) or kind.startswith(('Solid_drape','Solid_valance')) or (obj.name.startswith('Refeitorio_') and obj.get('enamel') and kind not in ('Solid_monitor','Solid_camera','Solid_clock')) or obj.name in ('Galeria','Atrio','GaleriaCobertura') or kind.startswith(('Solid_directory','Solid_pier','Solid_mural','Solid_casing','Solid_surround','Solid_lightbox')):
+    if obj.name.startswith(('Door_25_','Handle_25_')) or kind.startswith(('Solid_drape','Solid_valance')) or (obj.name.startswith(('Refeitorio_','Cozinha_')) and obj.get('enamel') and kind not in ('Solid_monitor','Solid_camera','Solid_clock')) or obj.name in ('Galeria','Atrio','GaleriaCobertura') or kind.startswith(('Solid_directory','Solid_pier','Solid_mural','Solid_casing','Solid_surround','Solid_lightbox')):
         mesh=obj.data
         if mesh not in finished:
             map_sheet(obj,sheet,(0,0))
@@ -1104,7 +1118,7 @@ for obj in sc.objects:
         else:
             obj.data=finished[mesh]
             obj['surfaceSheet']=True
-        if kind in ('Solid_lightbox','Solid_opaline') or obj.name=='GaleriaCobertura':obj['roomCeiling']=True
+        if kind in ('Solid_lightbox','Solid_opaline','Solid_tasklight') or obj.name=='GaleriaCobertura':obj['roomCeiling']=True
         if kind.startswith('Solid_drape'):
             obj.scale.x=.19 if kind.endswith('188') else .27
         if kind=='Solid_pier':obj['lantern']=True

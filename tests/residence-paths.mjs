@@ -483,6 +483,18 @@ assert.ok(
 );
 // At seated eye height even the end chairs should face the front of the CRT
 // with an unobstructed view across the other tables.
+// Check actual exported envelopes, including handles and the extractor lip.
+const kitchenBounds = (fixture) => {
+  const node = scene.nodes.find((n) => n.name === "Cozinha_" + fixture);
+  assert.ok(node?.extras?.surfaceSheet, fixture);
+  return new T.Box3().setFromObject(exportedMesh(node));
+};
+const island = kitchenBounds("range_island");
+const hood = kitchenBounds("hood");
+assert.ok(kitchenBounds("dresser").max.x < kitchenBounds("cold_store").min.x);
+assert.ok(hood.min.y - island.max.y > 1.2);
+assert.ok(hood.min.y > kitchenBounds("stockpot").max.y);
+assert.ok(kitchenBounds("wash").max.z + 2 < island.min.z);
 const diningNodes = scene.nodes.filter((n) => n.name.startsWith("Refeitorio"));
 const tv = exportedMesh(
   diningNodes.find((n) => n.name === "Refeitorio_monitor"),
@@ -703,7 +715,13 @@ const destinations = [
   [628, 429],
   [915, 865],
   [1257, 316],
-  [1480, 262],
+  // Kitchen spawn, through aisle, stove ends, service side and fridge.
+  [1480, 220],
+  [1480, 254],
+  [1405, 282],
+  [1560, 282],
+  [1477, 318],
+  [1540, 212],
   [1654, 237],
   [1470, 761],
   [1199, 544],

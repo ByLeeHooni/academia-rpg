@@ -74,6 +74,8 @@ def map_sheet(obj, material, center):
             tile=1
         elif "dorm_bed_finish" in name:
             tile=1
+        elif name.startswith("Cozinha_") and "mise" not in name and (abs(r-b)<.15 or b>g>r):
+            tile=2
         elif "pipes" in name or "camera" in name or "monitor" in name:
             tile=2 if min(r,g,b)>.04 else 3
         elif "planter" in name and z>.39:

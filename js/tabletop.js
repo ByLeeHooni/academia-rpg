@@ -253,7 +253,7 @@ const spots = [
   ["Refeitório", 1257, 316, 0],
   ["Enfermaria", 458, 540, 0],
   ["Banho coletivo", 325, 980, Math.PI],
-  ["Cozinha", 1480, 262, 0],
+  ["Cozinha", 1480, 220, Math.PI],
   ["Convivência", 1199, 544, Math.PI / 2],
   ["Elevador", 915, 420, 0],
 ];
@@ -1338,11 +1338,14 @@ if (residenceDemo) {
     camera(); // Establish board dimensions before converting the viewport centre.
     const floor = await library.previewFloor();
     const query = new URLSearchParams(location.search);
+    const room = new Map([
+      ["refeitorio", "Refeitório"],
+      ["cozinha", "Cozinha"],
+    ]).get(query.get("local"));
     const start =
       spots.find(([name]) => name === "Dormitório " + query.get("quarto")) ??
       galleries.get(query.get("corredor")) ??
-      (query.get("local") === "refeitorio" &&
-        spots.find(([name]) => name === "Refeitório"));
+      spots.find(([name]) => name === room);
     if (start) {
       const [, x, y, h] = start;
       floor.spawn = [(x - 909) * 0.04, (y - 630.5) * 0.04, h];

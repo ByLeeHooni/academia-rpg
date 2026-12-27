@@ -3,6 +3,22 @@ import { readFileSync } from "node:fs";
 import { distanceToLine } from "../js/table-world.js";
 import assert from "node:assert/strict";
 const m = JSON.parse(readFileSync("assets/school/1F.json"));
+// Ensure the shipped GLB still carries the school textures and their UVs.
+const glb = readFileSync("assets/school/1F.glb");
+assert.equal(glb.length, m.bytes);
+const scene = JSON.parse(glb.toString("utf8", 20, 20 + glb.readUInt32LE(12)));
+for (const name of ["103_19", "blue", "011_27", "144_6", "136_26"]) {
+  assert.ok(
+    scene.images.some((i) => i.name === name && i.bufferView != null),
+    name,
+  );
+}
+for (const mesh of scene.meshes) {
+  for (const p of mesh.primitives) {
+    if (scene.materials[p.material]?.pbrMetallicRoughness?.baseColorTexture)
+      assert.ok(p.attributes.TEXCOORD_0 != null, mesh.name);
+  }
+}
 const lines = m.barriers.map((l) =>
   l.map(([x, y]) => [x * 1708 + 909, y * 1708 + 630.5]),
 );

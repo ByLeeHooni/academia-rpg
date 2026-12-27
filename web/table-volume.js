@@ -277,7 +277,7 @@ export function createVolume(view, url, notify, travel) {
     tex.anisotropy = Math.min(8, renderer.capabilities.getMaxAnisotropy());
     return tex;
   }
-  function cleanup() {
+  function cleanup(retainFloor = false) {
     for (const group of pieces)
       if (group.userData.model) group.remove(group.userData.model);
     world.traverse((o) => {
@@ -285,7 +285,7 @@ export function createVolume(view, url, notify, travel) {
       o.material?.map?.dispose();
       o.material?.dispose();
     });
-    building.reset();
+    building.reset(retainFloor);
     actors = [];
     clearTimeout(lastTime);
     hovered = -1;
@@ -396,7 +396,7 @@ export function createVolume(view, url, notify, travel) {
     invalidate();
   }
   function build(state) {
-    cleanup();
+    cleanup(state.pieces.some((p) => p.assetId === "school-1F" && !p.custom));
     canvas.hidden = false;
     if (inHall) hall(world);
     overlay = new T.Group();
@@ -429,7 +429,8 @@ export function createVolume(view, url, notify, travel) {
           .then((original) => {
             if (!g.parent) return;
             const obj = clone(original);
-            if (p.assetId === "school-1F" && !p.custom) building.install(obj);
+            if (p.assetId === "school-1F" && !p.custom)
+              building.install(obj, p);
             g.add(obj);
             g.userData.model = obj;
             position(i, p);

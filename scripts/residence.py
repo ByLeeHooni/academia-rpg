@@ -1,4 +1,5 @@
 """Blender -b --factory-startup -P scripts/residence.py
+Run scripts/prepare-residence.mjs with the school source first.
 Install shapely 2.1 (no deps, Blender provides numpy) in .local/arch.
 The floor plan uses X right, Y south, 25 drawing units per metre.
 """
@@ -10,7 +11,7 @@ root=Path(__file__).resolve().parents[1]
 sys.path.append(str(root/'.local/arch'))
 import bpy
 from mathutils import Matrix, Vector
-from shapely import Polygon, LineString, box as rect, union_all, constrained_delaunay_triangles
+from shapely import Point, Polygon, LineString, box as rect, union_all, constrained_delaunay_triangles
 bpy.ops.wm.read_factory_settings(use_empty=True)
 random.seed(87)
 out=root/'assets/school'
@@ -66,6 +67,113 @@ def frame(x,y,angle=0):
 def furniture(x,y,w,d):
     ring=[coord(x+a,y+b) for a,b in [(-w/2,-d/2),(-w/2,d/2),(w/2,d/2),(w/2,-d/2)]]
     obstacles.extend([[list(q),list(r)] for q,r in zip(ring,ring[1:]+ring[:1])])
+# A layer per room and original material preserves the UV seams and alpha
+# silhouettes. Keep furniture independent of the navigable floor polygons.
+source=root/'.local/residential'
+geo={}
+layers={}
+uvs=defaultdict(list)
+def paint(tex,pts,uv,k=1,group=None):
+    part=group or f'{zone}__{tex}'
+    layers[part]=tex
+    face(pts,'ffffff',k,part)
+    uvs[part].extend((u,1-v) for u,v in uv)
+def art(tex,x,y,h,w,height,repeat=1,rows=1,shade=1,group=None,offset=0):
+    a=x-w/2;b=x+w/2
+    paint(tex,[(a,y,h+height),(b,y,h+height),(b,y,h),(a,y,h)],
+        [(offset,0),(offset+repeat,0),(offset+repeat,rows),(offset,rows)],shade,group)
+def prop(id,materials,x,y,h,w,d,height,turn=0,crop=None,lit=1):
+    if id not in geo:geo[id]=json.loads((source/(id+'.json')).read_text())
+    chunks=[];pts=[]
+    for key,image in materials.items():
+        data=geo[id][key]
+        for n in range(0,len(data),15):
+            # Several background models carry a projected drop shadow or
+            # an alternate pose in a second set of faces. Keep only the prop.
+            index=n//15
+            if (id,key) in {('103','bed_11'),('103','bed_10'),('103','chair_1')}:
+                if key=='bed_11' and index>=8:continue
+                if key=='bed_10' and (index<10 or 38<=index<40):continue
+                if key=='chair_1' and index>=2:continue
+            tri=[data[t:t+5] for t in range(n,n+15,5)]
+            if crop and not crop(*[sum(p[j] for p in tri)/3 for j in [0,1,2]]):continue
+            chunks.append((str(image) if isinstance(image,str) else f'{id}_{image}',tri))
+            pts.extend(tri)
+    if not pts:raise ValueError(materials)
+    a,b=cos(turn),sin(turn)
+    def axes(p):return a*p[0]-b*p[2],a*p[2]+b*p[0],p[1]
+    bounds=[(min(v),max(max(v)-min(v),.0001)) for v in zip(*(axes(p) for p in pts))]
+    def mapped(p):
+        l,m,t=[(val-start)/length for val,(start,length) in zip(axes(p),bounds)]
+        return x+(l-.5)*w,y+(m-.5)*d,h+t*height
+    for tex,tri in chunks:
+        verts=list(map(mapped,tri))
+        paint(tex,verts,[v[3:] for v in tri],[lit*(.64+.38*min(1,(z-h)/max(.1,height*.55))) for _,_,z in verts])
+def camera(x,y,h=51):
+    prop('103',{'monocam_01':27},x,y,h,19,4,31,.58)
+def monitor(x,y,h):
+    box(x,y-1,h+2,23,4,15,black)
+    art('103_25',x,y+1.4,h,32,22)
+def dial(x,y,h):
+    art('135_14',x,y,h,17,17)
+def leafy(x,y):
+    prop('103',{'green_01':10},x,y,.38,24,15,39)
+def matfile(tex):
+    if tex not in palette:
+        m=bpy.data.materials.new('School_'+tex)
+        m.use_nodes=True
+        tree=m.node_tree
+        node=tree.nodes.new('ShaderNodeTexImage')
+        image=bpy.data.images.load(str(source/(tex+'.png')))
+        image.pack()
+        node.image=image
+        node.location=(-620,220)
+        bs=tree.nodes.get('Principled BSDF')
+        tree.links.new(node.outputs[0],bs.inputs['Base Color'])
+        tree.links.new(node.outputs[1],bs.inputs['Alpha'])
+        palette[tex]=m
+    return palette[tex]
+palette={}
+floorstyles={'Galeria':('001_22',96),'Refeitorio':('135_16',48),'Cozinha':('136_8',22),
+    'Elevador':('201_0',72),'Lavanderia':('139_7',54),'Banho':('144_3',49),'Enfermaria':('011_6',57),
+    'Convivencia':('014_2',78),'WC0':('016_8',42),'WC1':('016_8',42),'Vest_M':('141_6',72),'Vest_F':('141_6',72)}
+def surface(poly):
+    tex,period=('103_9',48) if zone.startswith('Quarto') else floorstyles.get(zone,('003_6',32))
+    for tri in constrained_delaunay_triangles(poly).geoms:
+        pts=list(tri.exterior.coords)[:3]
+        paint(tex,[(x,y,.1) for x,y in pts],[((x-915)/period,(y-618)/period) for x,y in pts],.98)
+def wallskin(w):
+    guest=zone.startswith('Quarto')
+    hall=zone=='Galeria'
+    tex={'WC0':'016_5','WC1':'016_5','Enfermaria':'011_27','Cozinha':'136_26','Banho':'144_6',
+      'Refeitorio':'135_30','Convivencia':'103_19','Lavanderia':'139_20','Elevador':'201_4',
+      'Vest_F':'141_19','Vest_M':'141_19'}.get(zone,'001_28')
+    if guest:tex='blue' if int(zone[-2:])<=7 else '103_19'
+    # Only the room-facing side receives wallpaper. The gallery covers
+    # shared wall edges, regardless of which way the polygon winds.
+    for k in [-1,1]:
+        if not rooms[zone][0].contains(Point(*coord(0,k*2))):continue
+        y=k*1.12
+        if hall:
+            art('001_30',0,y,3.7,w*k,17, w/38,1,[.82,.82,.37,.37])
+            art('001_31',0,y,24,w*k,52,w/54,1,[.81,.81,.54,.54])
+            art('001_29',0,y+k*.06,66,w*k,9,w/39,1,.83)
+            art('001_28',0,y+k*.08,59,w*k,7,w/48,.12,.96)
+        else:
+            art(tex,0,y,24,w*k,52,w/(39 if guest else 57),1.34 if guest else 1,[.74,.74,1,1])
+            art('135_15',0,k*1.26,4,w*k,17,w/34,1,[.72,.72,.34,.34])
+def doorway(i,label,w,part):
+    tex='103_8' if i<14 else {'REFEITÓRIO':'101_7','COZINHA':'101_11','LAVANDERIA':'101_12','DEPÓSITO':'101_9','BANHO':'101_15','SAÍDA':'101_20','TRIBUNAL':'101_7'}.get(label,'014_0')
+    for k in [-1,1]:art(tex,0,k*.98,.35,k*(w-1),59,1,1,[.98,.98,.62,.62],part)
+    if tex in ['014_0','101_12']:
+        for k in [-1,1]:
+            box(k*(w*.5+3.8),k*2,22,4,2,8,black)
+            box(k*(w*.5+3.8),k*3,26,2.5,1,1,gold)
+    if i<14:
+        box(-w*.5-6,1,32,6,3,9,black)
+        art('101_3',-w*.5-6,2.65,32,6,9)
+    elif label=='REFEITÓRIO':art('101_6',-w*.5-9,2,37,13,15)
+    elif label.startswith('WC'):art('101_43',-w*.5-9,2,35,14,14)
 def plant(x,y):
     disk(x,y,.4,6,trim,9,9);disk(x,y,8,6.6,gold,1.4,9)
     for i in range(11):
@@ -165,27 +273,18 @@ def wall(p,q,c):
     frame((x+u)*.5,(y+v)*.5,atan2(v-y,u-x))
     w=hypot(u-x,v-y)
     # Recessed wall panels, dark plinth, brass trim and crown.
-    box(0,0,0,w+.04,2.05 if zone=='Galeria' else 1.7,83,c)
+    box(0,0,0,w+.04,1.7,83,c)
     box(0,0,0,w,2.2,24,trim)
     for h,t,col in [(0,3,black),(3,.65,gold),(21,2,wood),(23,1,gold),(76,5,trim),(77,.8,gold),(81,2,black)]:
         box(0,0,h,w,2.55,t,col)
-    n=max(1,round(w/42))
-    if w>=13:
-        for j in range(n):
-            a=w*((j+.5)/n-.5)
-            box(a,0,5,w/n-3,2.31,14,wood)
-            box(a,0,6,w/n-5,2.39,12,'58363a')
-            box(a,0,29,w/n-3,1.79,43,c)
-            if zone=='Galeria':
-                box(a,0,30,w/n-5,2.1,41,'dfa880')
-                box(a,0,31,w/n-6,2.16,39,'a9474f')
-                if w/n>28:
-                    for side in [-1,1]:
-                        for d,hue in [(1,'d18b62'),(.91,'893346'),(.32,'f5c378'),(.22,'843044')]:
-                            off=side*(1.14+(1-d)*.14)
-                            face([(a-d*7,off,51),(a,off,51+d*16),(a+d*7,off,51),(a,off,51-d*16)],hue)
-            else:
-                box(a,0,25,.44,1.9,51,'ffdfad')
+    wallskin(w)
+    if zone=='Galeria' and w>60:
+        n=max(1,round(w/95))
+        for i in range(n):
+            x=(i+.5)*w/n-w/2
+            box(x,0,0,3.5,3.4,82,trim)
+            box(x,0,5,1.4,3.8,69,'796457')
+            for h in [4,22,60,74]:box(x,0,h,4,4,1,gold)
 def floorpoly(poly,z,c,part,k=1):
     for tri in constrained_delaunay_triangles(poly).geoms:
         face([(x,y,z) for x,y in list(tri.exterior.coords)[:3]],c,k,part)
@@ -193,16 +292,7 @@ for zone,(poly,c,tile) in rooms.items():
     frame(0,0)
     floorpoly(poly,0,trim,zone)
     floorpoly(poly,83,'e4d4bc','Ceiling')
-    a,b,m,n=map(int,poly.bounds)
-    size=24 if zone=='Galeria' else 25
-    for x in range(a,m+1,size):
-        for y in range(b,n+1,size):
-            if not poly.intersects(rect(x,y,x+size,y+size)):continue
-            clip=poly.intersection(rect(x+.12,y+.12,x+size-.12,y+size-.12))
-            if clip.area<.01: continue
-            col=tile
-            if zone in ['Galeria','Refeitorio','Elevador'] and ((x-a)//size+(y-b)//size)%2:col='3d3340'
-            floorpoly(clip,.08,col,zone,random.uniform(.8,1))
+    surface(poly)
     for p,q in segments(poly.boundary.difference(allCuts)):wall(p,q,c)
     for p,q in segments(poly.boundary.difference(doorCuts)):
         obstacles.append([p,q])
@@ -232,14 +322,7 @@ for i,(x,y,r,label,w,locked) in enumerate(doors):
             for k in range(-30,31,8):box(k,0,h,4,6.5,4,gold)
         continue
     part=f'Slide_{i:02}'
-    box(0,0,.4,w-1,1.8,59,'442931',part)
-    for h in [6,33]:
-        box(0,0,h,w-6,2,22,wood,part)
-        box(0,0,h+1,w-8,2.2,20,'723931',part)
-    box(w*.34,0,21,2,2.6,11,gold,part)
-    box(w*.27,0,27,w*.21,4,1.6,gold,part)
-    box(0,0,40,w*.6,2.5,10,black,part)
-    box(0,0,41,w*.55,2.6,8,'637890',part)
+    doorway(i,label,w,part)
 for x,y,r,w in windows:
     frame(x,y,r)
     box(0,0,0,w,2,21,trim);box(0,0,71,w,2,12,trim)
@@ -259,15 +342,31 @@ for i,(zone,x,y,r) in enumerate(beds):
     slab(23,-43,.16,53,28,'926247')
     slab(0,0,.22,60,73,trim);slab(0,0,.23,58,71,c)
     slab(0,0,.24,54,67,cream);slab(0,0,.25,53,66,c)
-    bed(-40,-25,c);table(24,-45,47,18);chair(24,-27,1)
-    box(18,-45,19.4,12,9,1,cream);disk(42,-46,19.5,3,trim,1);disk(42,-46,20,1,trim,9);disk(42,-46,28,4,gold,4)
-    cupboard(-43,39,23,24,55);plant(42,40)
-    box(56,0,26,4,32,21,black);box(53.8,0,28,1,29,17,'344467')
-    disk(28,10,.4,3,black,14);disk(28,10,14,12,wood,2)
+    prop('103',{'bed_10':2,'bed_11':3},-40,-25,.3,27,53,21,pi/2)
+    furniture(-40,-25,26,52)
+    table(24,-45,47,18)
+    prop('103',{'chair_1':4},26,-27,.4,19,3,25,pi/2)
+    prop('103',{'dustbox_a':26},49,-24,.3,9,9,12)
+    prop('103',{'light_01':12},7,3,57,20,3,26)
+    camera(-41,-47)
+    prop('103',{'pipe_01':16},-56,-24,31,4,54,42,pi/2)
+    dial(47,-57,48)
+    disk(42,-46,19.5,3,trim,1);disk(42,-46,20,1,trim,9);disk(42,-46,28,4,gold,4);disk(42,-46,27.6,3.7,cream,.35)
+    cupboard(-43,39,23,24,55);leafy(42,43)
+    frame(*coord(55,0),r+pi/2);monitor(0,0,32);frame(x,y,r)
+    prop('103',{'table_01':17,'table_02':18},28,10,.4,27,27,17)
     frame(x,y,r)
     box(0,-55,73,72,2,.9,gold)
     # Desk stationery, bedside cabinet, headboard, matching school crest
-    for j in range(4): box(5+j*3,-51,19.5,2.8,7,10+j%2*2,[red,teal,trim,wood][j])
+    for j,cover in enumerate([red,steel,trim,teal,wood,red,black]):
+        bx=3+1.65*j;bh=7.2+(j*7%5)*.52
+        box(bx,-50,19.5,1.6,5,bh,cover)
+        box(bx,-50,19.51+bh,1.05,4.3,.08,cream)
+        for edge in [1,bh-1.5]:box(bx,-47.44,19.5+edge,1.32,.12,.26,gold)
+    art('135_15',24,-35.93,17,47,2)
+    paint('135_15',[(.5,-54,19.44),(47.5,-54,19.44),(47.5,-36,19.44),(.5,-36,19.44)],[(0,0),(1,0),(1,1),(0,1)])
+    box(29,-47,19.6,10,7,.32,cream)
+    for j in range(5):box(28,-49+j*.82,19.95,6,.15,.02,steel)
     box(-19,-43,0,13,17,13,wood)
     box(-19,-34,6,11,.5,5,trim);box(-19,-33.5,8,4,.6,.6,gold)
     box(-19,-43,13,14,18,.6,cream)
@@ -280,19 +379,12 @@ for i,(zone,x,y,r) in enumerate(beds):
 frame(0,0)
 zone='Elevador'
 # Brass interior of the tribunal lift, shut until a future floor is built.
-box(915,170,0,98,6,74,black)
+box(915,169,0,114,2,79,black)
+prop('201',{'elevator':4,'elevator_02':5,'elevator_03':6,'kanaami':7,'moziban':8,'switch':2},915,174,.3,105,8,77)
 for k in [-1,1]:
-    box(915+k*21,174,.5,41,3,65,steel)
-    box(915+k*21,176,3,36,1,60,trim)
-    box(915+k*21,177,5,33,1,56,'863449')
-    box(915+k*3,178,1,1,1,62,gold)
-    box(915+k*42,178,1,1,1,62,gold)
     box(915+k*91,232,24,3,93,2,gold)
     box(915+k*92,232,38,3,90,2,gold)
-box(915,175,64,68,4,11,black)
-sign(915,177.2,69.5,'TRIBUNAL   /   B1',6,gold)
-box(976,172,26,12,6,27,black)
-for j in range(4):box(976,175,29+j*6,5,1,3,gold if j==2 else steel)
+camera(976,181);monitor(854,180,42)
 for i in [0,1,2]:
     disk(915,235,.2+i*.06,54-i*3,[black,gold,'702338'][i],0,8)
 for k in [-1,1]:
@@ -300,10 +392,18 @@ for k in [-1,1]:
     box(915+k*27,236,77,5,79,1,white,'Lights')
 zone='Enfermaria'
 for x in [302,361,420]:
-    bed(x,416,'b1dadd')
+    prop('011',{'bed_00':0,'bed_01':1},x,416,.26,27,52,24,pi/2,crop=lambda u,h,z:u<-2.4 and h<1.05 and z<-6.55)
+    box(x,416,9,24,49,4,white);box(x,424,13,25,33,1,'8dbece');box(x,400,13,20,9,2,cream)
+    furniture(x,416,26,52)
     box(x-20,421,0,1,76,1,steel)
-    box(x-20,421,17,1,76,43,'e0e9d9')
-table(344,541,96,28);chair(344,519,-1);plant(489,546)
+    for j in range(16):box(x-20+(j%2),388+j*4,11,1.1,4.1,44,'cfdfd4' if j%2 else 'a2b9b0')
+    box(x-20,418,55,2,66,1.1,steel);box(x-20,450,0,1,1,56,steel)
+table(344,541,96,28)
+prop('011',{'chair_02':4},344,519,.4,21,22,27)
+prop('011',{'plant':13},489,546,.4,22,16,41)
+prop('011',{'rack_01':15,'rack_02':16,'rack_03':17,'rack_04':18},482,563,.3,63,13,59,pi)
+art('011_14',319,369,30,57,32)
+camera(482,381);monitor(506,378,37)
 box(516,459,31,2,10,30,red);box(515,459,41,2,30,10,red)
 for i,x in enumerate([260,392]):
     zone='WC'+str(i)
@@ -315,48 +415,67 @@ for i,x in enumerate([260,392]):
     box(x+112,676,0,19,68,20,white)
     for k in [-1,1]:disk(x+112,676+k*15,20.3,7,teal)
 zone='Lavanderia'
-for x in [554,595,636,677]:
-    box(x,542,0,35,33,35,'d2dad6')
-    box(x,559,4,27,2,22,steel)
-    box(x,561,6,22,2,18,'273c52')
-    box(x,559,29,27,1,3,trim)
-    furniture(x,542,35,33)
+prop('139',{'sentaku01':16},616,539,.36,156,30,43,pi/2)
+for x in [554,595,636,677]:furniture(x,542,35,33)
+prop('139',{'kago01':13,'kago02':14},552,584,.3,39,29,25)
+prop('139',{'hosi00':8,'hosi01':9,'hosi02':10,'hosi03':11,'hosi04':12},607,574,55,142,98,25)
+camera(700,537)
 zone='Banho'
 for x in [170,460]:
     box(x,1008,0,135,88,7,cream)
     box(x,1008,7,128,81,.4,'65c9c8')
     for k in range(6):slab(x+(-1)**k*23,977+12*k,7.5,42,.65,'b9eeee')
-for x in range(160,510,32):
-    box(x,1095,15,1,1.5,42,steel);box(x,1090,56,2,11,2,steel);disk(x,1085,54,4,steel,2)
+for x in [149,190,231,411,452,493]:
+    box(x,1097,2,29,2,33,wood)
+    art('144_7',x,1095,2,-29,33)
+    art('144_19',x,1094,1,-18,36)
+    art('144_0',x,1070,.3,-16,12)
+    disk(x+11,1070,.32,5,cream,5)
 for x,zone in [(221,'Vest_M'),(456,'Vest_F')]:
     for k in [-1,1]:
-        for j in range(5):
-            y=834+j*21
-            box(x+k*86,y,0,17,20,48,steel)
-            box(x+k*77,y,2,2,18,44,'96b1b4')
-            for h in [36,38,40]:box(x+k*75,y,h,1,10,.8,black)
-    table(x+41,873,18,57,11)
+        prop('141',{'locker_00':10,'locker_01':11},x+k*85,876,.3,21,98,56,0 if k==1 else pi,crop=lambda u,h,z:z<-12.9)
+    prop('141',{'wooden_bench_00':25,'wooden_bench_01':26},x+41,873,.3,18,57,12,pi/2,crop=lambda u,h,z:z<-17)
+    furniture(x+41,873,18,57)
 zone='Refeitorio'
 for x in [1126,1217,1308]:
     table(x,242,65,26)
+    paint('135_15',[(x-32,229,19.45),(x+32,229,19.45),(x+32,255,19.45),(x-32,255,19.45)],[(0,0),(2,0),(2,1),(0,1)])
     for j in range(3):
         for k in [-1,1]:
-            chair(x+21*(j-1),242+k*23,k)
+            # Join the two side profiles with a seat and bent backrest.
+            cx=x+21*(j-1);cy=242+k*23
+            for side in [-6,6]:
+                u=cx+side
+                paint('135_1',[(u,cy+12*k,24),(u,cy-12*k,24),(u,cy-12*k,.35),(u,cy+12*k,.35)],[(0,0),(1,0),(1,1),(0,1)])
+            box(cx,cy-1*k,11.4,12,11,.8,steel)
+            box(cx,cy-1*k,12.2,11.8,10.8,.65,trim)
+            for h in [17,21]:
+                box(cx,cy+(4+(h-12)*.24)*k,h,12,.85,2,steel)
             disk(x+21*(j-1),242+k*7,19.5,4.5,white,.35)
             box(x+21*(j-1)+6,242+k*7,19.5,.7,6,.25,steel)
             disk(x+21*(j-1)-6,242+k*4,19.5,1.7,teal,3.8)
     disk(x,242,64,10,gold,6);disk(x,242,63,8,cream,1);disk(x,242,70,1,trim,13)
-plant(1108,319);plant(1342,319)
+leafy(1108,319);leafy(1342,319)
+prop('135',{'menu':19},1306,325,.4,21,13,39,pi)
+camera(1107,200);camera(1357,181)
+dial(1125,177,48);monitor(1353,168,36)
 zone='Cozinha'
-for y in [186,298]:
-    box(1482,y,0,152,27,22,steel);box(1482,y,22,154,29,1,cream)
-    furniture(1482,y,152,27)
-for i in range(6):disk(1421+22*i,186,23.1,8,trim,1)
+for y in [186,298]:furniture(1482,y,152,27)
+prop('136',{'sink':19},1483,184,.4,151,34,30)
+prop('136',{'tableware':20},1500,179,22,51,14,8,crop=lambda x,h,z:h<1.3)
+prop('136',{'dishdesk_00':3,'dishdesk_01':4,'dishdesk_komono':5,'duct_00':6,'duct_01':7},1483,298,.4,151,35,81,pi)
+prop('136',{'refrigerator':15},1561,195,.4,33,53,53,pi,crop=lambda x,h,z:z<-3.4)
+prop('136',{'bucket':0},1412,222,.4,21,20,23)
+camera(1403,176);monitor(1411,167,39)
+prop('136',{'kibako':12,'kibako_01':13,'fruit_01':10,'fruit_02':11,'vegetabl_00':23,'vegetable_01':24,'vegetable_03':25},1680,269,.4,95,60,28)
 for zone,x,y in [('Despensa',1667,178),('Deposito',644,486),('Limpeza',1474,686)]:
     for j in range(4):
         box(x,y,1+j*14,122,23,2,wood)
         for i in range(7):
-            box(x-51+i*17,y,3+j*14,14,18,random.randint(5,11),random.choice([red,cream,teal,gold,wood]))
+            a=x-51+i*17
+            h=random.randint(7,11)
+            box(a,y,3+j*14,14,18,h,'916448')
+            for k in [-1,1]: art('136_1' if (i+j)%2 else '136_2',a,y+k*9.1,3+j*14,14*k,h,shade=.87)
     for k in [-1,1]:box(x+k*61,y,0,2,23,56,black)
     furniture(x,y,122,23)
 zone='Convivencia'
@@ -370,10 +489,30 @@ for j in range(9):disk(1494+random.uniform(-15,15),504+random.uniform(-30,30),20
 zone='Escada'
 for j in range(17):box(1250,715+8*j,0,122,8,4+j*4,steel)
 zone='Saida'
-box(915,928,0,135,9,79,steel)
-for j in range(6):box(915,922,j*13,142,6,5,trim)
-box(915,915,28,61,7,18,red);frame(915,915,pi);sign(0,4,37,'LACRADA',8)
+prop("003",{"gate_a":8,"gate_b":9},915,924,.2,149,3,78)
+box(915,930,0,150,3,80,steel)
+
+frame(915,915,pi);box(0,0,64,61,3,11,black);sign(0,2,69,'LACRADA',7)
 zone='Atrio'
+frame(0,0)
+for k in [-1,1]:
+    leafy(915+29*k,328)
+    camera(915+k*35,346)
+    monitor(915+k*63,507,46)
+    box(915+k*63,504,61,2,3,22,black)
+    box(915+k*63,504,60,21,2,3,black)
+# Arched transoms and lamp posts over the main passageways.
+for j in range(8):
+    if j==6:continue
+    frame(915,618,j*pi/4)
+    for k in [-1,1]:
+        for h,rad,shade in [(7,7.2,gold),(12,7.1,'4b2932'),(68,7.3,gold)]:
+            disk(k*54,-130,h,rad,shade,2,8)
+    for j2 in range(22):
+        def corner(t):return (-45*cos(t*pi/22),-131,53+19*sin(t*pi/22))
+        a=corner(j2);b=corner(j2+1)
+        face([a,b,(b[0],-131,83),(a[0],-131,83)],'362433')
+        face([(a[0],-130.8,a[2]),(b[0],-130.8,b[2]),(b[0],-130.8,b[2]+1.3),(a[0],-130.8,a[2]+1.3)],gold)
 frame(915,618)
 for i,(radius,col) in enumerate([(124,black),(121,gold),(119,trim),(110,'6d2437'),(105,gold),(104,'341a32'),(84,black),(82,'92243f'),(80,trim),(51,gold),(50,black),(31,'b5284e'),(29,trim)]):
     disk(0,0,.12+.014*i,radius,col,0,64)
@@ -436,7 +575,11 @@ for name,(vs,fs,cs) in batches.items():
     mesh.from_pydata(vs,[],fs)
     col=mesh.color_attributes.new(name='Color',type='BYTE_COLOR',domain='POINT')
     col.data.foreach_set('color',[v for rgba in cs for v in rgba])
-    mesh.materials.append(mat)
+    if name in layers:
+        uv=mesh.uv_layers.new(name='UVMap')
+        uv.data.foreach_set('uv',[v for p in uvs[name] for v in p])
+        mesh.materials.append(matfile(layers[name]))
+    else:mesh.materials.append(mat)
     obj=bpy.data.objects.new(name,mesh);sc.collection.objects.link(obj)
     if name.startswith('Slide_'):
         x,y,r,_,w,_=doors[int(name.split('_')[1])]
@@ -450,7 +593,7 @@ for screen in bpy.data.screens:
     for area in screen.areas:
         if area.type=='VIEW_3D':
             view=area.spaces.active
-            view.region_3d.view_distance=53;view.shading.color_type='VERTEX'
+            view.region_3d.view_distance=53;view.shading.color_type='TEXTURE'
             view.region_3d.view_rotation=(1,0,0,0);view.region_3d.view_perspective='ORTHO'
             view.overlay.show_overlays=False
 path=out/'1F.glb'
@@ -463,7 +606,11 @@ end=20+struct.unpack_from('<I',raw,12)[0]
 document=json.loads(raw[20:end])
 for m in document['materials']:
     m.pop('emissiveFactor',None)
-    m['pbrMetallicRoughness']={'metallicFactor':0,'roughnessFactor':1}
+    pbr=m.setdefault('pbrMetallicRoughness',{})
+    pbr.pop('baseColorFactor',None)
+    pbr.update(metallicFactor=0,roughnessFactor=1)
+    if 'baseColorTexture' in pbr:
+        m.update(alphaMode='MASK',alphaCutoff=.43,doubleSided=True)
     m.setdefault('extensions',{})['KHR_materials_unlit']={}
 document.setdefault('extensionsUsed',[]).append('KHR_materials_unlit')
 blob=json.dumps(document,separators=(',',':')).encode()

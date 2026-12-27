@@ -42,10 +42,20 @@ void main(){
 }
 `;
 const interior = `
+uniform sampler2D proximity;
 varying vec3 tint;
 varying vec3 local;
+#ifdef SCHOOL_MAP
+ varying vec2 texCoord;
+ uniform sampler2D schoolMap;
+#endif
 void main(){
  vec3 c=tint;
+ #ifdef SCHOOL_MAP
+   vec4 surface=texture2D(schoolMap,texCoord);
+   if(surface.a<.42)discard;
+   c*=surface.rgb;
+ #endif
  float h=local.y;
  vec3 n=normalize(cross(dFdx(world),dFdy(world)));
  float dist=length(world-cameraPosition);
@@ -54,14 +64,24 @@ void main(){
  if(h<.06){
    vec3 ray=normalize(world-cameraPosition);
    vec2 reflected=local.xz+ray.xz*3.15/max(.1,-ray.y);
-   light+=.14*noise2(local.xz*13.);
+   light+=.10*noise2(local.xz*13.);
+   vec2 pos=.5+local.xz/68.32;
+   float ao=texture2D(proximity,pos).r;
+   light*=.29+.71*ao;
+   // Broken bands of light from the overhead fixtures.
+   vec2 strip=cos(reflected*vec2(1.78,1.75));
+   c+=vec3(.044,.044,.061)*smoothstep(.95,1.98,strip.x+strip.y)*ao;
    c+=vec3(.14,.119,.09)*pow(noise2(reflected*.74),3.)*(1.-abs(ray.y));
  }
  float band=floor(local.y*19.);
  float pulse=hash(vec2(floor(tick*2.),46.));
  if(level>=15.)light*=1.-step(.84,pulse)*.18;
  if(level>=30.)light*=.88;
- c*=light;
+ float bounce=.84+.20*smoothstep(.16,1.66,h)-.14*smoothstep(2.75,3.28,h);
+ c*=light*bounce;
+ c=mix(vec3(dot(c,vec3(.21,.72,.07))),c,1.09);
+ c=pow(max(c,vec3(0.)),vec3(1.05));
+ c+=vec3(.009,.004,.012)*(1.-min(1.,light));
  if(level>=50.){
    float mask=hash(vec2(band,floor(tick*2.)));
    c=mix(c,c.brg*vec3(.2,1.,1.4),step(.945,mask)*.83);
@@ -78,18 +98,54 @@ void main(){
  #include <colorspace_fragment>
 }
 `;
+// Rasterize the same contours used for walking into one contact-shadow mask.
+function buildOcclusion(lines) {
+  const canvas = document.createElement("canvas");
+  const size = 1536;
+  canvas.width = canvas.height = size;
+  const ctx = canvas.getContext("2d");
+  ctx.fillStyle = "white";
+  ctx.fillRect(0, 0, size, size);
+  ctx.beginPath();
+  for (const [[u, v], [x, y]] of lines) {
+    ctx.moveTo((0.5 + u) * size, (0.5 + v) * size);
+    ctx.lineTo((0.5 + x) * size, (0.5 + y) * size);
+  }
+  ctx.lineCap = "round";
+  for (const [width, blur, amount] of [
+    [32, 13, 0.45],
+    [10, 4, 0.72],
+    [3, 1, 1],
+  ]) {
+    ctx.lineWidth = width;
+    ctx.filter = "blur(" + blur + "px)";
+    ctx.globalAlpha = amount;
+    ctx.stroke();
+  }
+  const texture = new T.CanvasTexture(canvas);
+  texture.flipY = false;
+  return texture;
+}
 export function residence() {
-  const uniforms = { level: { value: 0 }, tick: { value: 0 } };
-  const shader = (fragmentShader) =>
+  let floorFile;
+  const uniforms = {
+    proximity: { value: null },
+    level: { value: 0 },
+    tick: { value: 0 },
+  };
+  const shader = (fragmentShader, map) =>
     new T.ShaderMaterial({
-      uniforms,
+      uniforms: map ? { ...uniforms, schoolMap: { value: map } } : uniforms,
+      defines: map ? { SCHOOL_MAP: 1 } : {},
       side: T.DoubleSide,
       vertexColors: true,
       vertexShader: `
  varying vec3 tint;
+ varying vec2 texCoord;
  varying vec3 world;
  varying vec3 local;
  void main(){
+    texCoord=uv;
     local=position;
     tint=color.rgb;
     world=(modelMatrix*vec4(position,1.)).xyz;
@@ -97,6 +153,21 @@ export function residence() {
  }`,
       fragmentShader: common + fragmentShader,
     });
+  const materials = new Map();
+  function release() {
+    for (const material of materials.values()) material.dispose();
+    materials.clear();
+    uniforms.proximity.value?.dispose();
+    uniforms.proximity.value = null;
+    floorFile = null;
+  }
+  function textured(map) {
+    if (!materials.has(map)) {
+      map.anisotropy = 4;
+      materials.set(map, shader(interior, map));
+    }
+    return materials.get(map);
+  }
   const field = shader(sky),
     wall = shader(interior);
   let doors = [],
@@ -105,7 +176,8 @@ export function residence() {
   const here = new T.Vector3();
   const reduced = matchMedia("(prefers-reduced-motion: reduce)");
   return {
-    reset() {
+    reset(retainFloor = false) {
+      if (!retainFloor) release();
       doors = [];
       roofs = [];
       count = 0;
@@ -113,11 +185,21 @@ export function residence() {
     get active() {
       return count > 0;
     },
-    install(root) {
+    install(root, piece) {
+      if (floorFile !== piece.file) {
+        release();
+        uniforms.proximity.value = buildOcclusion(piece.barriers || []);
+        floorFile = piece.file;
+      }
       count++;
       root.traverse((o) => {
         if (!o.isMesh) return;
-        o.material = o.name === "Horizon" ? field : wall;
+        o.material =
+          o.name === "Horizon"
+            ? field
+            : o.material.map
+              ? textured(o.material.map)
+              : wall;
         if (o.name === "Ceiling" || o.name === "Lights") roofs.push(o);
         if (o.name.startsWith("Slide_")) {
           const { slideX, slideZ } = o.userData;

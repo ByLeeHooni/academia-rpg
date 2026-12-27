@@ -19,6 +19,34 @@ for (const mesh of scene.meshes) {
       assert.ok(p.attributes.TEXCOORD_0 != null, mesh.name);
   }
 }
+// A sprite over a separate box looked fine head-on, but broke when orbiting.
+// Require the actual shared mesh to have depth, textured surfaces and no cutout.
+for (const [kind, total] of [
+  ["monitor", 20],
+  ["chair_0", 14],
+  ["chair_1", 18],
+  ["washer", 4],
+  ["lamp", 14],
+]) {
+  const objects = scene.nodes.filter(
+    (n) => n.extras?.fixture === "Solid_" + kind && n.extras.enamel,
+  );
+  assert.equal(objects.length, total, kind);
+  assert.equal(new Set(objects.map((n) => n.mesh)).size, 1, kind);
+  const p = scene.meshes[objects[0].mesh].primitives[0];
+  const bounds = scene.accessors[p.attributes.POSITION];
+  assert.ok(
+    bounds.max.every((value, i) => value - bounds.min[i] > 0.1),
+    kind,
+  );
+  assert.ok(
+    p.attributes.TEXCOORD_0 != null && p.attributes.COLOR_0 != null,
+    kind,
+  );
+}
+for (const image of ["103_25", "103_27", "103_4", "135_1"]) {
+  assert.ok(!scene.images.some((i) => i.name === image), image);
+}
 const lines = m.barriers.map((l) =>
   l.map(([x, y]) => [x * 1708 + 909, y * 1708 + 630.5]),
 );

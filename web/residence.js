@@ -54,7 +54,11 @@ void main(){
  #ifdef SCHOOL_MAP
    vec4 surface=texture2D(schoolMap,texCoord);
    if(surface.a<.42)discard;
-   c*=surface.rgb;
+   #ifdef ENAMEL
+     c*=mix(vec3(1.),surface.rgb*1.48,.7);
+   #else
+     c*=surface.rgb;
+   #endif
  #endif
  float h=local.y;
  vec3 n=normalize(cross(dFdx(world),dFdy(world)));
@@ -73,6 +77,16 @@ void main(){
    c+=vec3(.044,.044,.061)*smoothstep(.95,1.98,strip.x+strip.y)*ao;
    c+=vec3(.14,.119,.09)*pow(noise2(reflected*.74),3.)*(1.-abs(ray.y));
  }
+ // Ink and soft directional highlights on the modeled furnishings.
+ #if !defined(SCHOOL_MAP) || defined(ENAMEL)
+ if(h>.06){
+   float key=dot(n, normalize(vec3(-.43,.81,.39)));
+   float rim=1.-abs(dot(n,normalize(cameraPosition-world)));
+   light*=.87+.17*smoothstep(-.1,.1,key)+.095*smoothstep(.64,.69,key);
+   c+=vec3(.046,.036,.026)*smoothstep(.86,.97,rim)*max(key,0.);
+   c*=.96+.08*hash(floor(local.xy*330.)+floor(local.z*330.));
+ }
+ #endif
  float band=floor(local.y*19.);
  float pulse=hash(vec2(floor(tick*2.),46.));
  if(level>=15.)light*=1.-step(.84,pulse)*.18;
@@ -127,8 +141,9 @@ function buildOcclusion(lines) {
   return texture;
 }
 export function residence() {
-  let floorFile;
+  let floorFile, floorRoot;
   const uniforms = {
+    floorInverse: { value: new T.Matrix4() },
     proximity: { value: null },
     level: { value: 0 },
     tick: { value: 0 },
@@ -140,13 +155,14 @@ export function residence() {
       side: T.DoubleSide,
       vertexColors: true,
       vertexShader: `
+ uniform mat4 floorInverse;
  varying vec3 tint;
  varying vec2 texCoord;
  varying vec3 world;
  varying vec3 local;
  void main(){
     texCoord=uv;
-    local=position;
+    local=(floorInverse*modelMatrix*vec4(position,1.)).xyz;
     tint=color.rgb;
     world=(modelMatrix*vec4(position,1.)).xyz;
     gl_Position=projectionMatrix*viewMatrix*vec4(world,1.);
@@ -161,12 +177,15 @@ export function residence() {
     uniforms.proximity.value = null;
     floorFile = null;
   }
-  function textured(map) {
-    if (!materials.has(map)) {
+  function textured(map, enamel) {
+    const key = enamel ? map.uuid + ":enamel" : map.uuid;
+    if (!materials.has(key)) {
       map.anisotropy = 4;
-      materials.set(map, shader(interior, map));
+      const mat = shader(interior, map);
+      if (enamel) mat.defines.ENAMEL = 1;
+      materials.set(key, mat);
     }
-    return materials.get(map);
+    return materials.get(key);
   }
   const field = shader(sky),
     wall = shader(interior);
@@ -180,6 +199,7 @@ export function residence() {
       if (!retainFloor) release();
       doors = [];
       roofs = [];
+      floorRoot = null;
       count = 0;
     },
     get active() {
@@ -191,6 +211,7 @@ export function residence() {
         uniforms.proximity.value = buildOcclusion(piece.barriers || []);
         floorFile = piece.file;
       }
+      floorRoot = root;
       count++;
       root.traverse((o) => {
         if (!o.isMesh) return;
@@ -198,7 +219,7 @@ export function residence() {
           o.name === "Horizon"
             ? field
             : o.material.map
-              ? textured(o.material.map)
+              ? textured(o.material.map, o.userData.enamel)
               : wall;
         if (o.name === "Ceiling" || o.name === "Lights") roofs.push(o);
         if (o.name.startsWith("Slide_")) {
@@ -209,6 +230,12 @@ export function residence() {
       });
     },
     draw(camera, actors, level, time) {
+      // Linked Blender meshes have their own transforms, but lighting,
+      // corruption and ambient occlusion are anchored to the whole floor.
+      if (floorRoot) {
+        floorRoot.updateWorldMatrix(true, false);
+        uniforms.floorInverse.value.copy(floorRoot.matrixWorld).invert();
+      }
       uniforms.level.value = level;
       uniforms.tick.value = reduced.matches ? 0 : time * 0.001;
       const inside = camera.isPerspectiveCamera;

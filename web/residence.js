@@ -19,7 +19,7 @@ float noise2(vec2 p) {
 `;
 const sky = `
 void main(){
- vec3 ray=normalize(world-cameraPosition);
+ vec3 ray=isOrthographic ? vec3(0.,.15,1.) : normalize(world-cameraPosition);
  vec2 uv=ray.xz/max(.03,abs(ray.y));
  float t=level>=30.?0.:tick;
  float cloud=noise2(uv*.42+vec2(t*.021,0.))*.66+noise2(uv*1.3+t*.016)*.22+noise2(uv*3.1)*.12;
@@ -43,6 +43,12 @@ void main(){
 `;
 const interior = `
 uniform sampler2D proximity;
+uniform sampler2D irradiance;
+uniform bool baked;
+uniform mat4 floorInverse;
+#ifdef SLIDE
+uniform vec3 doorClip;
+#endif
 varying vec3 tint;
 varying vec3 local;
 #ifdef SCHOOL_MAP
@@ -50,6 +56,9 @@ varying vec3 local;
  uniform sampler2D schoolMap;
 #endif
 void main(){
+ #ifdef SLIDE
+ if(dot(local.xz,doorClip.xy)>doorClip.z)discard;
+ #endif
  vec3 c=tint;
  #ifdef SCHOOL_MAP
    vec4 surface=texture2D(schoolMap,texCoord);
@@ -62,40 +71,99 @@ void main(){
  #endif
  float h=local.y;
  vec3 n=normalize(cross(dFdx(world),dFdy(world)));
- float dist=length(world-cameraPosition);
- float light=.92+.085*sin(local.x*1.6)*sin(local.z*1.6)+.065*noise2(local.xz*2.+local.y);
- if(abs(n.y)<.8)light*=.65+.5*smoothstep(.0,1.4,h)-.24*smoothstep(2.7,3.32,h);
- if(h<.06){
-   vec3 ray=normalize(world-cameraPosition);
-   vec2 reflected=local.xz+ray.xz*3.15/max(.1,-ray.y);
-   light+=.10*noise2(local.xz*13.);
-   vec2 pos=.5+local.xz/68.32;
-   float ao=texture2D(proximity,pos).r;
-   light*=.29+.71*ao;
-   // Broken bands of light from the overhead fixtures.
-   vec2 strip=cos(reflected*vec2(1.78,1.75));
-   c+=vec3(.044,.044,.061)*smoothstep(.95,1.98,strip.x+strip.y)*ao;
-   c+=vec3(.14,.119,.09)*pow(noise2(reflected*.74),3.)*(1.-abs(ray.y));
+ vec3 sight=normalize(world-cameraPosition);
+ float dist=isOrthographic ? 0. : length(world-cameraPosition);
+ // Top half stores traced visibility, sun through the glazing and short-range
+ // occlusion. Lower half stores light falloff, colour temperature and emitters.
+ vec2 p=local.xz/vec2(71.68,40.96)+.5;
+ vec2 uv=clamp(p,vec2(.001),vec2(.999))*vec2(1.,.5);
+ vec3 shadow=texture2D(irradiance,uv).rgb;
+ vec3 lamp=texture2D(irradiance,uv+vec2(0.,.5)).rgb;
+ if(!baked){
+   shadow=vec3(1.,0.,1.);
+   lamp=vec3(.68,.36,0.);
  }
- // Ink and soft directional highlights on the modeled furnishings.
+ float edge=texture2D(proximity,.5+local.xz/68.32).r;
+ float hub=1.-smoothstep(3.,5.88,length(local.xz-vec2(.24,-.50)));
+ float warm=lamp.g;
+ float falloff=lamp.r;
+ float contact=smoothstep(.03,.65,h);
+ float raised=smoothstep(.06,.34,h);
+ float ambient= mix(.21+.79*shadow.b,1.,contact)*mix(.38+.62*edge,1.,contact);
+ float exposed=mix(shadow.r,1.,raised);
+ float pool=pow(max(falloff,.0),1.58);
+ vec3 key=mix(vec3(.51,.94,1.16),vec3(1.29,.87,.57),warm);
+ vec3 shade=mix(vec3(.057,.038,.126),vec3(.13,.063,.135),warm);
+ vec3 bounce=textureLod(irradiance,uv,4.).rgb;
+ float floorLight=mix(.17+.83*exposed,1.,raised);
+ float wall=1.-smoothstep(.45,.9,abs(n.y));
+ float crown=smoothstep(2.53,3.32,h);
+ float high=1.-.52*crown;
+ float vertical=smoothstep(.0,.85,h)*(1.-.64*crown);
+ float light=(.09+pool*1.13)*floorLight*high;
+ light*=mix(1.,.54+.79*vertical,wall);
+ // Coloured penumbra and cool fluorescent shafts on the corridor walls.
+ vec3 lighting=shade+key*light;
+ lighting+=wall*vec3(.085,.119,.159)*vertical*(.27+.73*falloff);
+ lighting+=vec3(.14,.054,.095)*hub*(1.-pool);
+ lighting+=vec3(.70,.72,.78)*bounce.g*raised;
+ lighting*=ambient;
+ vec3 reflectedLight=vec3(0.);
+ if(h<.06){
+   // Mirror the actual ceiling strips in floor space, even on rotated maps.
+   vec3 ray=normalize(mat3(floorInverse)*sight);
+   vec2 reflected=local.xz+ray.xz*3.08/max(.12,-ray.y);
+   vec2 samplePos=reflected/vec2(71.68,40.96)+.5;
+   float inside=step(max(abs(samplePos.x-.5),abs(samplePos.y-.5)),.496);
+   vec2 a=clamp(samplePos,vec2(.005),vec2(.995))*vec2(1.,.5)+vec2(.0,.5);
+   float bar=textureLod(irradiance,a,1.6).b;
+   float halo=textureLod(irradiance,a,3.7).b;
+   float grain=noise2(local.xz*27.);
+   float gloss=(.26+.74*pow(1.-abs(ray.y),2.))*(.6+.4*grain);
+   reflectedLight=key*(.31*bar+.47*halo)*inside*ambient*gloss*exposed;
+   reflectedLight+=key*.033*pool*gloss*ambient;
+   reflectedLight*=isOrthographic ? 0. : 1.-.89*smoothstep(.005,.008,h);
+   lighting+=vec3(1.35,1.12,.74)*shadow.g*ambient;
+ }
+ // Keep the furniture's shaded side cool while catching light on the edges.
+ float side=dot(n,normalize(vec3(-.46,.8,.38)));
+ float rim=1.-abs(dot(n,-sight));
  #if !defined(SCHOOL_MAP) || defined(ENAMEL)
  if(h>.06){
-   float key=dot(n, normalize(vec3(-.43,.81,.39)));
-   float rim=1.-abs(dot(n,normalize(cameraPosition-world)));
-   light*=.87+.17*smoothstep(-.1,.1,key)+.095*smoothstep(.64,.69,key);
-   c+=vec3(.046,.036,.026)*smoothstep(.86,.97,rim)*max(key,0.);
-   c*=.96+.08*hash(floor(local.xy*330.)+floor(local.z*330.));
+    lighting*=.78+.26*smoothstep(-.1,.1,side)+.13*smoothstep(.64,.69,side);
+    reflectedLight+=vec3(.069,.048,.025)*smoothstep(.82,.97,rim)*max(side,0.)*falloff;
  }
  #endif
+ #ifndef SCHOOL_MAP
+   // Backlit lettering. Wallpaper and painted ceilings stay in shadow.
+   if(tint.r>.95 && tint.g>.66)
+     lighting=mix(lighting,max(lighting,vec3(1.15,.94,.81)),smoothstep(2.25,2.5,h));
+   if(h>3.31 && n.y<-.9)lighting*=vec3(.62,.69,.97);
+ #endif
+ #ifdef LIGHT_SOURCE
+    lighting=key*1.95;
+    reflectedLight=key*.22;
+ #endif
+ // Subtle spill near ceiling fixtures and warm central rotunda.
+ float bloom=textureLod(irradiance,uv+vec2(0.,.5),4.).b;
+ reflectedLight+=key*(.58*bloom+.13*pool*pool)*crown*crown;
+ // Glow only where the sightline reaches the luminaire before the surface.
+ vec3 viewRay=mat3(floorInverse)*(world-cameraPosition);
+ float reach=1.-(h-3.119)/max(.01,viewRay.y);
+ if(viewRay.y>.01 && reach>0. && reach<1.09 && h>2.8){
+   vec2 tubeUV=(local.xz-viewRay.xz*(1.-reach))/vec2(71.68,40.96)+.5;
+   float glow=textureLod(irradiance,clamp(tubeUV,vec2(.01),vec2(.99))*vec2(1.,.5)+vec2(.0,.5),3.2).b;
+   reflectedLight+=key*glow*.32*smoothstep(2.8,3.12,h);
+ }
+ if(isOrthographic)lighting=mix(lighting,vec3(.89),.42);
+ c=c*lighting+reflectedLight;
  float band=floor(local.y*19.);
  float pulse=hash(vec2(floor(tick*2.),46.));
- if(level>=15.)light*=1.-step(.84,pulse)*.18;
- if(level>=30.)light*=.88;
- float bounce=.84+.20*smoothstep(.16,1.66,h)-.14*smoothstep(2.75,3.28,h);
- c*=light*bounce;
- c=mix(vec3(dot(c,vec3(.21,.72,.07))),c,1.09);
- c=pow(max(c,vec3(0.)),vec3(1.05));
- c+=vec3(.009,.004,.012)*(1.-min(1.,light));
+ if(level>=15.)c*=1.-step(.84,pulse)*.18;
+ if(level>=30.)c*=.88;
+ c=mix(vec3(dot(c,vec3(.21,.72,.07))),c,1.15);
+ c=pow(max(c,vec3(0.)),vec3(1.04));
+ c+=vec3(.006,.003,.014)*(1.-min(1.,light));
  if(level>=50.){
    float mask=hash(vec2(band,floor(tick*2.)));
    c=mix(c,c.brg*vec3(.2,1.,1.4),step(.945,mask)*.83);
@@ -107,7 +175,7 @@ void main(){
    float chunkId=hash(floor(local.xz*2.)+floor(h*2.));
    if(chunkId>.68)c=vec3(.018,.003,.046)+vec3(1.,.01,.26)*step(.96,max(f.x,max(f.y,f.z)));
  }
- c=mix(c,vec3(.087,.043,.087),smoothstep(4.,34.,dist)*.77);
+ c=mix(c,vec3(.048,.024,.074),smoothstep(3.,23.,dist)*.85);
  gl_FragColor=vec4(c,1.);
  #include <colorspace_fragment>
 }
@@ -140,11 +208,13 @@ function buildOcclusion(lines) {
   texture.flipY = false;
   return texture;
 }
-export function residence() {
+export function residence(invalidate) {
   let floorFile, floorRoot;
   const uniforms = {
     floorInverse: { value: new T.Matrix4() },
     proximity: { value: null },
+    irradiance: { value: null },
+    baked: { value: false },
     level: { value: 0 },
     tick: { value: 0 },
   };
@@ -175,6 +245,9 @@ export function residence() {
     materials.clear();
     uniforms.proximity.value?.dispose();
     uniforms.proximity.value = null;
+    uniforms.irradiance.value?.dispose();
+    uniforms.irradiance.value = null;
+    uniforms.baked.value = false;
     floorFile = null;
   }
   function textured(map, enamel) {
@@ -188,7 +261,9 @@ export function residence() {
     return materials.get(key);
   }
   const field = shader(sky),
-    wall = shader(interior);
+    wall = shader(interior),
+    emit = shader(interior);
+  emit.defines.LIGHT_SOURCE = 1;
   let doors = [],
     roofs = [],
     count = 0;
@@ -209,23 +284,58 @@ export function residence() {
       if (floorFile !== piece.file) {
         release();
         uniforms.proximity.value = buildOcclusion(piece.barriers || []);
+        const atlas = new T.TextureLoader().load(
+          new URL(
+            "../assets/school/1F-light.png?v=" +
+              encodeURIComponent(piece.revision || "lumen1"),
+            import.meta.url,
+          ).href,
+          (loaded) => {
+            if (loaded !== uniforms.irradiance.value) return;
+            uniforms.baked.value = true;
+            invalidate();
+          },
+        );
+        atlas.flipY = false;
+        atlas.colorSpace = T.NoColorSpace;
+        uniforms.irradiance.value = atlas;
         floorFile = piece.file;
       }
       floorRoot = root;
       count++;
       root.traverse((o) => {
         if (!o.isMesh) return;
+        const map = o.material.map;
         o.material =
-          o.name === "Horizon"
-            ? field
-            : o.material.map
-              ? textured(o.material.map, o.userData.enamel)
-              : wall;
+          o.name === "Lights"
+            ? emit
+            : o.name === "Horizon"
+              ? field
+              : o.material.map
+                ? textured(o.material.map, o.userData.enamel)
+                : wall;
         if (o.name === "Ceiling" || o.name === "Lights") roofs.push(o);
         if (o.name.startsWith("Slide_")) {
-          const { slideX, slideZ } = o.userData;
-          const axis = new T.Vector3(slideX, 0, slideZ).normalize();
-          doors.push({ o, axis });
+          const { slideX, slideZ, split } = o.userData;
+          const move = new T.Vector3(slideX, 0, slideZ);
+          const span = move.length();
+          const axis = move.clone().normalize();
+          // A rigid panel enters the jamb at its original scale. Clip the part
+          // inside the wall to avoid protrusions on the other side of a corner.
+          if (!materials.has(o.name)) {
+            const door = shader(interior, map);
+            door.defines.SLIDE = 1;
+            door.uniforms.doorClip = {
+              value: new T.Vector3(
+                axis.x,
+                axis.z,
+                axis.dot(o.position) + span / 2,
+              ),
+            };
+            materials.set(o.name, door);
+          }
+          o.material = materials.get(o.name);
+          doors.push({ o, move: move.multiplyScalar(split ? 0.5 : 1) });
         }
       });
     },
@@ -238,39 +348,23 @@ export function residence() {
       }
       uniforms.level.value = level;
       uniforms.tick.value = reduced.matches ? 0 : time * 0.001;
-      const inside = camera.isPerspectiveCamera;
+      const inside = camera.isPerspectiveCamera === true;
       for (const o of roofs) o.visible = inside;
-      for (const { o, axis } of doors) {
-        o.getWorldPosition(here);
+      for (const { o, move } of doors) {
+        o.parent.localToWorld(here.copy(o.position));
         const distance = (p) => Math.hypot(p.x - here.x, p.z - here.z);
         const range = Math.min(
           inside ? distance(camera.position) : Infinity,
           ...actors.map(distance),
         );
         const amount = T.MathUtils.smoothstep(range, 0.65, 1.9);
-        // Recess the sliding panel into the right jamb without piercing the next room.
-        const u = axis.x,
-          v = axis.z,
-          k = amount - 1;
+        const shift = 1 - amount;
         o.visible = amount > 0.002;
         o.matrixAutoUpdate = false;
-        o.matrix.set(
-          1 + k * u * u,
-          0,
-          k * u * v,
-          o.position.x - k * o.userData.slideX * 0.5,
-          0,
-          1,
-          0,
+        o.matrix.makeTranslation(
+          o.position.x + move.x * shift,
           o.position.y,
-          k * u * v,
-          0,
-          1 + k * v * v,
-          o.position.z - k * o.userData.slideZ * 0.5,
-          0,
-          0,
-          0,
-          1,
+          o.position.z + move.z * shift,
         );
         o.matrixWorldNeedsUpdate = true;
       }

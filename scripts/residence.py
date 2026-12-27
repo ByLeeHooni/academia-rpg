@@ -176,21 +176,26 @@ def wallskin(w):
             art('135_15',0,k*1.26,4,w*k,17,w/34,1,[.72,.72,.34,.34])
 def doorway(i,label,w,part):
     tex='103_8' if i<14 else {'REFEITÓRIO':'101_7','COZINHA':'101_11','LAVANDERIA':'101_12','DEPÓSITO':'101_9','BANHO':'101_15','SAÍDA':'101_20','TRIBUNAL':'101_7'}.get(label,'014_0')
+    # Both sides of the same leaf use the same physical hinge position.
+    # Split double doors at their centre seam, with a separate edge on each.
     a=(w-1)/2
-    for u in [-a,a]:
-        paint(tex,[(u,-.98,.35),(u,.98,.35),(u,.98,59.35),(u,-.98,59.35)],[(.05,.95),(.08,.95),(.08,.05),(.05,.05)],.5,part)
-    for h in [.35,59.35]:
-        paint(tex,[(-a,-.98,h),(a,-.98,h),(a,.98,h),(-a,.98,h)],[(.05,.1),(.95,.1),(.95,.13),(.05,.13)],.6,part)
-    for k in [-1,1]:art(tex,0,k*.98,.35,k*(w-1),59,1,1,[.98,.98,.62,.62],part)
+    leaves=[(-a,0,part+'_L'),(0,a,part+'_R')] if tex in ['101_7','101_11','101_12','101_15'] else [(-a,a,part)]
+    for left,right,name in leaves:
+        for u in [left,right]:
+            paint(tex,[(u,-.98,.27),(u,.98,.27),(u,.98,60.1),(u,-.98,60.1)],[(.05,.95),(.08,.95),(.08,.05),(.05,.05)],.5,name)
+        for h in [.27,60.1]:
+            paint(tex,[(left,-.98,h),(right,-.98,h),(right,.98,h),(left,.98,h)],[(.05,.1),(.95,.1),(.95,.13),(.05,.13)],.6,name)
+        for k in [-1,1]:
+            art(tex,(left+right)/2,k*.98,.27,right-left,59.83,(right-left)/(2*a),1,[.98,.98,.62,.62],name,(left+a)/(2*a))
     if tex in ['014_0','101_12']:
         for k in [-1,1]:
-            box(k*(w*.5+3.8),k*2,22,4,2,8,black)
-            box(k*(w*.5+3.8),k*3,26,2.5,1,1,gold)
+            box(k*(w*.5+3.8),k*4,22,4,3,8,black)
+            box(k*(w*.5+3.8),k*5.45,26,2.5,1,1,gold)
     if i<14:
-        box(-w*.5-6,1,32,6,3,9,black)
-        art('101_3',-w*.5-6,2.65,32,6,9)
-    elif label=='REFEITÓRIO':art('101_6',-w*.5-9,2,37,13,15)
-    elif label.startswith('WC'):art('101_43',-w*.5-9,2,35,14,14)
+        box(-w*.5-6,4,32,6,3,9,black)
+        art('101_3',-w*.5-6,5.62,32,6,9)
+    elif label=='REFEITÓRIO':art('101_6',-w*.5-9,5.5,37,13,15)
+    elif label.startswith('WC'):art('101_43',-w*.5-9,5.5,35,14,14)
 def table(x,y,w,d,h=19):
     for u in [-1,1]:
         for v in [-1,1]:box(x+u*(w/2-2),y+v*(d/2-2),0,2,2,h-1,trim)
@@ -291,6 +296,7 @@ def wall(p,q,c):
 def floorpoly(poly,z,c,part,k=1):
     for tri in constrained_delaunay_triangles(poly).geoms:
         face([(x,y,z) for x,y in list(tri.exterior.coords)[:3]],c,k,part)
+lamps=[]
 for zone,(poly,c,tile) in rooms.items():
     frame(0,0)
     floorpoly(poly,0,trim,zone)
@@ -300,8 +306,9 @@ for zone,(poly,c,tile) in rooms.items():
     for p,q in segments(poly.boundary.difference(doorCuts)):
         obstacles.append([p,q])
     frame(0,0)
-    if zone!='Galeria':
+    if zone!='Galeria' and not zone.startswith('Quarto'):
         x,y=poly.centroid.coords[0]
+        lamps.append((x,y,79.5,0,32,11,'room'))
         box(x,y,80,35,14,2,trim,'Ceiling')
         box(x,y,79.5,32,11,.5,white,'Lights')
 zone='Portais'
@@ -351,6 +358,7 @@ for i,(zone,x,y,r) in enumerate(beds):
     place(models.chair,26,-26,0,0,0)
     place(models.bin,49,-24)
     place(models.lamp,7,3)
+    lamps.append((*coord(7,3),55,r,14,14,'pendant'))
     camera(-41,-47)
     place(models.pipes,-56,-25)
     dial(47,-57,48)
@@ -554,6 +562,7 @@ for j,title in enumerate(['TRIBUNAL','REFEITÓRIO','ALA LESTE','08  -  14','SAÍ
     zone='Ceiling'
     sign(0,-65.2,69,title,6.4)
     box(0,-68,59,50,4,1,white,'Lights')
+    lamps.append((*coord(0,-68),59,trans[2],50,4,'ring'))
 frame(0,0)
 for line in routes:
     for (x,y),(u,v) in zip(line,line[1:]):
@@ -564,6 +573,7 @@ for line in routes:
             if hypot(x1-915,y1-618)<130:continue
             frame(x1,y1,atan2(v-y,u-x))
             box(0,0,79,13,44,4,black,'Ceiling')
+            lamps.append((x1,y1,78.6,trans[2],9,41,'hall'))
             for k in [-1,1]:box(k*3,0,78.6,4,41,.5,white,'Lights')
 frame(0,0)
 font=bpy.data.fonts.load('C:/Windows/Fonts/arialbd.ttf')
@@ -610,7 +620,9 @@ for name,(vs,fs,cs) in batches.items():
         x,y,r,_,w,_=doors[int(name.split('_')[1])]
         obj.location=point(x,y,0)
         mesh.transform(Matrix.Translation(-obj.location))
-        obj['slideX']=cos(r)*w*s;obj['slideZ']=sin(r)*w*s
+        direction=-1 if name.endswith('_L') else 1
+        obj['slideX']=direction*cos(r)*w*s;obj['slideZ']=direction*sin(r)*w*s
+        obj['split']=name.endswith(('_L','_R'))
     mesh.update()
     base=name.split('__')[0]
     if base in placements:
@@ -622,6 +634,8 @@ for name,(vs,fs,cs) in batches.items():
             item.rotation_euler.z=r
             item['fixture']=base
             item['enamel']=name==base
+from residence_light import bake
+bake(out/'1F-light.png',rooms,windows,lamps,origin,s)
 print('Architecture',len(batches),'groups',len(obstacles),'collisions',flush=True)
 sc.world=bpy.data.worlds.new('Day');sc.world.color=(.32,.64,.95)
 for screen in bpy.data.screens:

@@ -47,6 +47,31 @@ for (const [kind, total] of [
 for (const image of ["103_25", "103_27", "103_4", "135_1"]) {
   assert.ok(!scene.images.some((i) => i.name === image), image);
 }
+// Check the light field layout consumed by the shader and the door exports.
+const light = readFileSync("assets/school/1F-light.png");
+assert.deepEqual(
+  [light.readUInt32BE(16), light.readUInt32BE(20)],
+  [1792, 2048],
+);
+const panels = scene.nodes.filter((n) => n.name.startsWith("Slide_"));
+const openings = new Set(panels.map((n) => n.name.split("_")[1]));
+assert.equal(openings.size, 34);
+for (const id of openings) {
+  const leaves = panels.filter((n) => n.name.split("_")[1] === id);
+  const [a, b] = leaves.map((n) => n.extras);
+  assert.equal(leaves.length, a.split ? 2 : 1);
+  if (b) {
+    assert.ok(Math.hypot(a.slideX + b.slideX, a.slideZ + b.slideZ) < 1e-5);
+    assert.deepEqual(leaves[0].translation, leaves[1].translation);
+  }
+}
+const dormTex = scene.images.find((i) => i.name === "103_8");
+const bin = 20 + glb.readUInt32LE(12) + 8;
+const png = bin + scene.bufferViews[dormTex.bufferView].byteOffset;
+assert.deepEqual(
+  [glb.readUInt32BE(png + 16), glb.readUInt32BE(png + 20)],
+  [144, 251],
+);
 const lines = m.barriers.map((l) =>
   l.map(([x, y]) => [x * 1708 + 909, y * 1708 + 630.5]),
 );

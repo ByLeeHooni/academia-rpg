@@ -71,9 +71,34 @@ const { chromium } = require("playwright-core"),
     await p.waitForTimeout(2600);
     await p.keyboard.up("w");
     await shot("elevator");
+    await p.click("#tilt");
+    await shot("angled");
     await p.click("#flat");
     await p.waitForSelector("#board");
+    // A late light map has to redraw even without the continuous animation loop.
+    await p.emulateMedia({ reducedMotion: "reduce" });
+    let releaseLight;
+    const pending = new Promise((resolve) => {
+      releaseLight = resolve;
+    });
+    await p.route("**/1F-light.png*", async (r) => {
+      await pending;
+      await r.fallback();
+    });
+    const loading = p.waitForRequest("**/1F-light.png*");
     await p.goto("http://localhost/tabletop.html?scene=residencial");
+    await loading;
+    await p.waitForTimeout(850);
+    const before = await p.screenshot();
+    const loaded = p.waitForResponse("**/1F-light.png*");
+    releaseLight();
+    assert.ok((await loaded).ok());
+    await p.waitForTimeout(1000);
+    assert.ok(
+      !before.equals(await p.screenshot()),
+      "deferred lighting did not render",
+    );
+    await p.emulateMedia({ reducedMotion: "no-preference" });
     await p.waitForSelector("#director");
     assert.equal(
       await p.locator("#pieces img.map").evaluate((el) => el.style.left),

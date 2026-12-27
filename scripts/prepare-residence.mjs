@@ -23,6 +23,22 @@ const entries = {
   144: [3, 6, 7],
   201: [0, 2, 4, 5, 6, 8],
 };
+// These source images are atlas regions, with black padding or decorative
+// edges that must never wrap into the next panel or a lower mip level.
+const crops = {
+  "103_8": [4, 3, 144, 251],
+  "014_0": [12, 17, 114, 237],
+  "101_20": [3, 105, 506, 403],
+  "101_9": [3, 2, 85, 188],
+  "101_7": [5, 2, 181, 188],
+  "101_11": [5, 3, 189, 194],
+  "101_3": [2, 2, 36, 62],
+  "001_31": [3, 3, 250, 250],
+  "001_28": [0, 3, 256, 250],
+  "001_29": [0, 3, 256, 122],
+  "103_19": [10, 10, 236, 236],
+  "135_15": [2, 2, 96, 123],
+};
 for (const [id, indices] of Object.entries(entries)) {
   const dir = "bg_" + id,
     row = scan.find((r) => r.id === dir);
@@ -38,6 +54,11 @@ for (const [id, indices] of Object.entries(entries)) {
     const tex = readTGA(
       fs.readFileSync(path.join(root, dir, row.images[n].file)),
     );
+    const crop = crops[id + "_" + n];
+    if (crop) {
+      const [left, top, width, height] = crop;
+      tex.extract({ left, top, width, height });
+    }
     if (id === "103" && n === 19)
       await tex
         .clone()

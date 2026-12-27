@@ -69,7 +69,7 @@ export function createVolume(view, url, notify, travel) {
   renderer.setPixelRatio(Math.min(2, devicePixelRatio));
   const canvas = renderer.domElement;
   const outline = createOutline(renderer);
-  const building = residence();
+  const building = residence(() => invalidate());
   let atmosphere = 0,
     actors = [],
     lastTime = 0;

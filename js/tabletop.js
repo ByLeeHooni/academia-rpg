@@ -75,7 +75,7 @@ let state = empty(),
   engine;
 async function ensureVolume() {
   if (!volume) {
-    engine = await import("./table-volume.js?v=solid1");
+    engine = await import("./table-volume.js?v=lumen1");
     volume = engine.createVolume(view, url, notify, (a, b) =>
       travel(state, players, null, a, b),
     );

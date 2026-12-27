@@ -73,13 +73,60 @@ def salon(box, face, models, suite):
             ball(8.18*cos(a),8.18*sin(a),64.52,.67,.67,.92,jade,6)
 
     def drape(k,w):
-        # Origin at the end stop. The game extends the pleats along local X.
-        count=round(w/7)*4
+        # Both halves end at the centre. All hems share their vertices with
+        # the cloth, including when the renderer gathers it along local X.
+        cycles=round(w/7)
+        count=cycles*10
+        rows=[(7.5,brass),(8.08,gold),(8.32,'70132b'),(9.93,wine),
+              (10.23,gold),(10.54,wine),(27,wine),(48,wine),(68,wine),(71.6,'70132b')]
         def pleat(i,h):
-            return (-k*(w/2+.12)*i/count,1.12*sin(i*pi/2),h+.31*cos(i*pi/2))
+            phase=tau*i/10
+            bend=sin(phase)
+            lift=.42*(1-cos(phase))*(1-h/72)
+            return (-k*w*.5*i/count,(1.06+.17*sin(h*.12))*bend,h+lift)
         for i in range(count):
-            for lo,hi,c in [(8,9,brass),(9,11,wine),(11,11.42,gold),(11.42,66,wine),(66,67,gold),(67,71,'6f1523')]:
-                face([pleat(i,lo),pleat(i+1,lo),pleat(i+1,hi),pleat(i,hi)],c,[.49,.86,1,.57] if i%4<2 else [.83,.35,.42,.95])
+            def value(j):
+                return .69+.34*sin(tau*j/10-.47)
+            for (a,_),(b,c) in zip(rows,rows[1:]):
+                face([pleat(i,a),pleat(i+1,a),pleat(i+1,b),pleat(i,b)],c,
+                     [value(i),value(i+1),value(i+1),value(i)])
+
+    def valance(w):
+        # The moving fabric reaches y=6.23 and z=71.6. Keep the swag
+        # entirely in front of it and butt its flat top against the cornice.
+        count=5 if w>100 else 2
+        width=(w+2.4)/count
+        for j in range(count):
+            cx=width*(j-(count-1)/2)
+            def point(t,v):
+                arc=sin(pi*t)
+                drop=3.6+6.5*arc
+                fold=sin(tau*(5*t+.16*sin(tau*t)))
+                return (cx+(t-.5)*width,
+                        8.27+.67*arc+.52*fold+.32*v,
+                        72.1-drop*v)
+            def shade(t,v):
+                return (.61+.28*sin(tau*(5*t+.16*sin(tau*t))-.57)+.16*sin(pi*t))*(.53+.62*v)
+            for i in range(60):
+                a,b=i/60,(i+1)/60
+                for low,high,c in [(0,.34,'82132e'),(.34,.68,'9f1632'),(.68,.91,wine),
+                                   (.91,.94,'661026'),(.94,.975,gold),(.975,1,brass)]:
+                    pts=[(a,low),(b,low),(b,high),(a,high)]
+                    face([point(*p) for p in pts],c,[shade(*p) for p in pts])
+        for j in range(count+1):
+            x=(j-count*.5)*width
+            ball(x,9.6,69.6,.94,.52,.93,brass,12)
+            ball(x,10.02,69.6,.51,.23,.53,'ab1934',10)
+            turn(x,9.63,[(64.91,.86,brass),(65.15,.91,gold),(67.49,.43,brass),
+                          (67.72,.56,gold),(68,.47,brass),(68.88,.17,gold)],12)
+        # Stepped timber pelmet with continuous inlaid strips.
+        for z,h,y,d,extra,c in [(72.1,.42,6.1,9.6,6.4,brass),
+                (72.52,.34,6.1,9.85,6.8,gold),(72.86,1.98,6.1,9.3,6,wood),
+                (74.84,.32,6.1,9.6,6.38,gold),(75.16,.67,6.1,10,7,dark)]:
+            box(0,y,z,w+extra,d,h,c)
+        for k in (-1,1):
+            box(k*(w/2+1.96),5.7,69.3,1.44,8.4,2.8,wood)
+            box(k*(w/2+1.96),5.7,68.92,1.62,8.59,.38,brass)
 
     def service():
         # Enamel rocker in a countersunk bakelite bezel.
@@ -100,4 +147,4 @@ def salon(box, face, models, suite):
     def palm():
         suite.planter()
 
-    return SimpleNamespace(**{f.__name__:f for f in (banquet,refectory,china,bouquet,opaline,drape,service,palm)})
+    return SimpleNamespace(**{f.__name__:f for f in (banquet,refectory,china,bouquet,opaline,drape,valance,service,palm)})

@@ -536,11 +536,11 @@ def wall(p,q,c):
     hall=zone=='Galeria'
     box(0,0,0,w+.04,1.93 if hall else 1.7,83,c)
     box(0,0,0,w,2.38 if hall else 2.2,24,trim)
-    # Split the pilot crown into successive bands. The old inset put two
+    # Split every crown into successive bands. The old inset put two
     # different colours at exactly the same depth over the full wall.
-    crown = [(76,1,trim),(77,.8,gold),(77.8,3.2,trim)] if zone==pilot or hall else [(76,5,trim),(77,.8,gold)]
+    crown = [(76,1,trim),(77,.8,gold),(77.8,3.2,trim)]
     for h,t,col in [(0,3,black),(3,.65,gold),(21,2,wood),(23,1,gold),*crown,(81,2,black)]:
-        if zone==pilot and h>=76:
+        if not hall and h>=76:
             # The gallery shares the entrance wall. Clear its 1.365-unit
             # return on the inside only, without moving the corridor face.
             side = 1 if rooms[zone][0].contains(Point(*coord(0,2))) else -1
@@ -613,9 +613,14 @@ for idx,(x,y,r,w) in enumerate(windows):
         suite.window(w)
         zone='Portais'
         continue
-    box(0,0,0,w,2,21,trim);box(0,0,71,w,2,12,trim)
+    box(0,0,0,w,2,20,trim)
+    box(0,0,71,w,2,5,trim)
+    for h,t,c in [(76,1,trim),(77,.8,gold),(77.8,3.2,trim),(81,2,black)]:
+        box(0,.125,h,w,2.8,t,c)
     box(0,0,20,w+4,7,2,'fce4b4')
-    for u in [-.5,-.25,0,.25,.5]:box(u*w,0,21,1.5,3,50,trim)
+    for u in [-.5,-.25,0,.25,.5]:
+        box(u*w,0,22,1.5,3,36,trim)
+        box(u*w,0,59.1,1.5,3,11.9,trim)
     box(0,0,58,w,3,1.1,trim)
     for k in [-1,1]:
         if (x,y) in [(1245,160),(1075,269)]:
@@ -623,16 +628,7 @@ for idx,(x,y,r,w) in enumerate(windows):
             continue
         for j in range(5):box((w/2-1.4*j)*k,2+(j%2),10,1.6,1.8,63,'f7edd8' if j%2 else 'd5bbaa')
     if (x,y) in [(1245,160),(1075,269)]:
-        box(0,5,70,w+6,6,4,wood)
-        box(0,8.1,73,w+7,.44,.68,gold)
-        count=5 if w>100 else 2
-        for j in range(count):
-            for i in range(24):
-                def edge(t,d):
-                    return (-w/2+w*(j+t)/count,8.15+sin(t*tau*5)*.48,69-6*sin(t*pi)+d)
-                a,b=i/24,(i+1)/24
-                for start,end,c in [(0,.61,gold),(.61,8,'85142c')]:
-                    face([edge(a,start),edge(b,start),edge(b,end),edge(a,end)],c,.79+.21*cos(i*1.31))
+        place(dining.valance,0,0,0,0,w)
         continue
     box(0,2,70,w+6,5,3,wood)
 for zone,x,y,r in beds:
@@ -1058,7 +1054,7 @@ frame(0,0)
 finished={}
 for obj in sc.objects:
     kind=obj.get('fixture','')
-    if obj.name.startswith(('Door_25_','Handle_25_')) or kind.startswith('Solid_drape') or (obj.name.startswith('Refeitorio_') and obj.get('enamel') and kind not in ('Solid_monitor','Solid_camera','Solid_clock')) or obj.name in ('Galeria','Atrio','GaleriaCobertura') or kind.startswith(('Solid_directory','Solid_pier','Solid_mural','Solid_casing','Solid_surround','Solid_lightbox')):
+    if obj.name.startswith(('Door_25_','Handle_25_')) or kind.startswith(('Solid_drape','Solid_valance')) or (obj.name.startswith('Refeitorio_') and obj.get('enamel') and kind not in ('Solid_monitor','Solid_camera','Solid_clock')) or obj.name in ('Galeria','Atrio','GaleriaCobertura') or kind.startswith(('Solid_directory','Solid_pier','Solid_mural','Solid_casing','Solid_surround','Solid_lightbox')):
         mesh=obj.data
         if mesh not in finished:
             map_sheet(obj,sheet,(0,0))

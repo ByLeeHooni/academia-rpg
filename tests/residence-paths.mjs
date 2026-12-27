@@ -350,6 +350,88 @@ for (const [dx, dz] of [
     );
   }
 }
+// Aim at the inlay from both sides of the dining room. Sample across
+// both window headers and the wall runs, away from joints and doorways.
+function exportedMesh(node) {
+  const p = scene.meshes[node.mesh].primitives[0];
+  const geo = new T.BufferGeometry();
+  geo.setAttribute(
+    "position",
+    new T.BufferAttribute(elements(p.attributes.POSITION, Float32Array), 3),
+  );
+  geo.setIndex(
+    new T.BufferAttribute(
+      elements(
+        p.indices,
+        scene.accessors[p.indices].componentType === 5123
+          ? Uint16Array
+          : Uint32Array,
+      ),
+      1,
+    ),
+  );
+  const mesh = new T.Mesh(geo, wallMesh.material);
+  if (node.translation) mesh.position.fromArray(node.translation);
+  if (node.rotation) mesh.quaternion.fromArray(node.rotation);
+  if (node.scale) mesh.scale.fromArray(node.scale);
+  mesh.updateMatrixWorld();
+  return mesh;
+}
+const diningWalls = ["Refeitorio", "Portais", "Galeria"].map((name) =>
+  exportedMesh(scene.nodes.find((n) => n.name === name)),
+);
+for (const [x, y, dx, dy] of [
+  [1141, 190, 0, -1],
+  [1207, 190, 0, -1],
+  [1312, 190, 0, -1],
+  [1360, 190, 0, -1],
+  [1110, 225, -1, 0],
+  [1110, 255, -1, 0],
+  [1110, 288, -1, 0],
+  [1110, 321, -1, 0],
+  [1346, 186, 1, 0],
+  [1346, 320, 1, 0],
+  [1132, 317, 0, 1],
+  [1313, 317, 0, 1],
+]) {
+  for (const slope of [-0.19, 0, 0.17]) {
+    const ray = new T.Raycaster(
+      new T.Vector3((x - 909) * 0.04, 77.31 * 0.04, (y - 630.5) * 0.04),
+      new T.Vector3(dx + slope * dy, 0, dy - slope * dx).normalize(),
+    );
+    const hits = ray.intersectObjects(diningWalls, false);
+    assert.ok(hits.length && hits[0].distance < 1.4, "Missing dining trim");
+    assert.ok(
+      hits.length < 2 || hits[1].distance - hits[0].distance > 0.0005,
+      "Coplanar trim at " + [x, y, slope],
+    );
+  }
+}
+// Both moving curtains stay behind the stationary swag at any extension.
+const pelmets = scene.nodes.filter((n) =>
+  n.extras?.fixture?.startsWith("Solid_valance_"),
+);
+assert.equal(pelmets.length, 2);
+for (const n of pelmets) {
+  const w = Number(n.extras.fixture.split("_").pop());
+  const headers = exportedMesh(n).geometry.getAttribute("position");
+  const halves = scene.nodes.filter(
+    (o) =>
+      o.extras?.fixture?.startsWith("Solid_drape_") &&
+      o.extras.fixture.endsWith("_" + w),
+  );
+  assert.equal(halves.length, 2);
+  for (const half of halves) {
+    const cloth = exportedMesh(half).geometry;
+    cloth.computeBoundingBox();
+    assert.ok(cloth.boundingBox.max.y < 72 * 0.04);
+    const front = 5 * 0.04 + cloth.boundingBox.max.z;
+    for (let i = 0; i < headers.count; i++) {
+      if (headers.getY(i) < 72 * 0.04 && Math.abs(headers.getX(i)) < w * 0.02)
+        assert.ok(headers.getZ(i) > front + 0.002, "Valance clips curtain");
+    }
+  }
+}
 const png = bin + scene.bufferViews[dormTex.bufferView].byteOffset;
 assert.deepEqual(
   [glb.readUInt32BE(png + 16), glb.readUInt32BE(png + 20)],

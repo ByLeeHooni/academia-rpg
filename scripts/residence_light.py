@@ -32,6 +32,56 @@ def blur(a, passes):
     return a
 
 
+def bake_volume(path, cast, point, X, Y, walk, source, lamps, windows, sconces):
+    """Sixteen height slices, 16 cm apart horizontally, sampled in floor space.
+    Store daylight, overhead visibility and amber spill separately for the shader.
+    """
+    x,y,inside,nearest=(v[2::4,2::4] for v in (X,Y,walk,source))
+    x,y=x-.5,y-.5
+    height,width=x.shape
+    tiles=np.zeros((height*4,width*4,3),dtype=np.uint8)
+    targets=[point(u,v,z-2.) for u,v,z,*_ in lamps]
+    indices=list(zip(*np.nonzero(inside)))
+    for layer in range(16):
+        z=1+layer*5.4
+        day=np.zeros_like(x)
+        direct=np.zeros_like(x)
+        amber=np.zeros_like(x)
+        for j,i in indices:
+            p=point(float(x[j,i]),float(y[j,i]),z)
+            ray=targets[nearest[j,i]]-p
+            if cast(p,ray,ray.length)[0] is None:
+                direct[j,i]=1.
+        for cx,cy,r,w in windows:
+            c,s=math.cos(r),math.sin(r)
+            u,v=x-cx,y-cy
+            depth=v*c-u*s
+            across=u*c+v*s-depth*.39
+            pane=z+depth*.62
+            mask=inside & (depth>0) & (abs(across)<w/2) & (pane>22) & (pane<71)
+            for j,i in zip(*np.nonzero(mask)):
+                p=point(float(x[j,i]),float(y[j,i]),z)
+                t=float(across[j,i])
+                ray=point(cx+t*c,cy+t*s,float(pane[j,i]))-p
+                if cast(p,ray,ray.length)[0] is None:
+                    day[j,i]=1.-.003*depth[j,i]
+        for cx,cy in sconces:
+            a,b=int((cx-X[0,0])/4),int((cy-Y[0,0])/4)
+            region=np.s_[max(0,b-11):b+12,max(0,a-11):a+12]
+            dist=(x[region]-cx)**2+(y[region]-cy)**2
+            # A slotted brass cage throws a narrow waist and wider fans above/below.
+            dz=abs(z-55.5)
+            pool=np.exp(-dist/(145+.46*dz**2)-dz**2/850)
+            for j,i in zip(*np.nonzero((pool>.02)&inside[region])):
+                p=point(float(x[region][j,i]),float(y[region][j,i]),z)
+                ray=point(cx,cy,55.5)-p
+                if ray.length<.14 or cast(p,ray,ray.length-.13)[0] is None:
+                    amber[region][j,i]=max(amber[region][j,i],pool[j,i])
+        a,b=layer%4*width,layer//4*height
+        tiles[b:b+height,a:a+width]=np.rint(np.stack((day,direct,amber),axis=-1)*255).astype(np.uint8)
+    png(path,tiles)
+
+
 def bake(path, rooms, windows, lamps, origin, scale, sconces=()):
     bpy.context.view_layer.update()
     verts, polys = [], []
@@ -85,6 +135,8 @@ def bake(path, rooms, windows, lamps, origin, scale, sconces=()):
     def point(x, y, z):
         return Vector(((x - origin[0]) * scale, (origin[1] - y) * scale, z * scale))
 
+    bake_volume(path.with_name("1F-volume.png"),cast,point,X,Y,walk,source,lamps,windows,sconces)
+    print("Lighting: volume ready", flush=True)
     # Light enters through each real aperture. Trace only as far as its pane,
     # retaining the shadows of the mullions, curtains and nearby furniture.
     for cx, cy, r, w in windows:

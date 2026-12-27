@@ -46,6 +46,17 @@ const interior = `
 uniform sampler2D proximity;
 uniform sampler2D irradiance;
 uniform bool baked;
+uniform sampler2D lightVolume;
+uniform bool volumeReady;
+vec3 lightAt(vec3 pos){
+  vec2 xy=clamp(pos.xz/vec2(71.68,40.96)+.5,vec2(.002),vec2(.998));
+  float f=clamp((pos.y*25.-1.)/5.4,0.,15.);
+  vec2 slices=vec2(floor(f),min(15.,floor(f)+1.));
+  vec2 u=mod(slices,4.),v=floor(slices*.25);
+  vec3 a=texture2D(lightVolume,(xy+vec2(u.x,v.x))*.25).rgb;
+  vec3 b=texture2D(lightVolume,(xy+vec2(u.y,v.y))*.25).rgb;
+  return mix(a,b,fract(f));
+}
 #ifdef READING_ROOM
  uniform vec2 roomCenter;
  uniform vec2 roomAxis;
@@ -98,8 +109,8 @@ void main(){
  float raised=smoothstep(.06,.34,h);
  float ambient= mix(.21+.79*shadow.b,1.,contact)*mix(.38+.62*edge,1.,contact);
  float exposed=mix(shadow.r,1.,raised);
- float pool=pow(max(falloff,.0),1.58);
- vec3 key=mix(vec3(.51,.94,1.16),vec3(1.29,.87,.57),warm);
+ float pool=pow(max(falloff,.0),2.08);
+ vec3 key=mix(vec3(.30,.84,1.23),vec3(1.38,.82,.51),warm);
  vec3 shade=mix(vec3(.057,.038,.126),vec3(.13,.063,.135),warm);
  vec3 bounce=textureLod(irradiance,uv,4.).rgb;
  float floorLight=mix(.17+.83*exposed,1.,raised);
@@ -126,11 +137,19 @@ void main(){
    float bar=textureLod(irradiance,a,1.6).b;
    float halo=textureLod(irradiance,a,3.7).b;
    float grain=noise2(local.xz*27.);
+   #ifdef TILE
+     // Amber streaks come from the real light field at the sconce height.
+     if(volumeReady && !isOrthographic){
+       vec3 mirror=vec3(local.x,2.22,local.z);
+       mirror.xz+=ray.xz*(2.22+grain*.12)/max(.16,-ray.y);
+       float lampImage=lightAt(mirror).b;
+       reflectedLight+=vec3(1.,.39,.069)*.24*lampImage*lampImage*ambient;
+     }
+   #endif
    float gloss=(.26+.74*pow(1.-abs(ray.y),2.))*(.6+.4*grain);
-   reflectedLight=key*(.31*bar+.47*halo)*inside*ambient*gloss*exposed;
+   reflectedLight+=key*(.79*bar+.77*halo)*inside*ambient*gloss*exposed;
    reflectedLight+=key*.033*pool*gloss*ambient;
    reflectedLight*=isOrthographic ? 0. : 1.-.89*smoothstep(.005,.008,h);
-   lighting+=vec3(1.35,1.12,.74)*shadow.g*ambient;
  }
  // Keep the furniture's shaded side cool while catching light on the edges.
  float side=dot(n,normalize(vec3(-.46,.8,.38)));
@@ -211,7 +230,7 @@ void main(){
  #endif
  #ifdef GALLERY
    float spill=smoothstep(.31,.96,warm)*exp(-pow(abs(h-2.22)*1.63,2.));
-   lighting+=vec3(.76,.31,.065)*spill;
+   lighting+=vec3(.44,.13,.031)*spill;
    reflectedLight+=vec3(.09,.035,.009)*spill;
    #ifdef LANTERN
      if(h>2.0456 && h<2.396 && tint.b>.052 && tint.r>.32){
@@ -237,8 +256,70 @@ void main(){
      reflectedLight+=vec3(.037,.082,.105)*pool*ambient*exposed;
    #endif
  #endif
+ // Probe from the visible side of the surface to avoid self-shadow.
+ vec3 normalLocal=normalize(mat3(floorInverse)*n);
+ vec3 probe=volumeReady?lightAt(local+normalLocal*.129):vec3(0.,1.,0.);
+ // Wall faces run diagonally across voxels. Sample into the hall rather
+ // than mixing visibility from inside a neighbouring room.
+ float direct=mix(exposed,mix(probe.g,1.,.55*wall),raised);
+ float sun=mix(shadow.g,probe.r,raised);
+ vec2 centerDelta=local.xz-vec2(.24,-.50);
+ float radial=length(centerDelta);
+ float angle=atan(centerDelta.y,centerDelta.x+.00001);
+ // The sign ring acts like an eight-sided theatre light over the seal.
+ float spokes=pow(max(0.,.5+.5*cos(angle*8.)),4.);
+ float proscenium=exp(-pow(abs(radial-2.67)*.94,2.));
+ vec3 footlights=vec3(1.,.31,.071)*proscenium*(.17+.58*spokes);
+ #ifndef LIGHT_SOURCE
+   lighting*=mix(vec3(.55,.57,.77),vec3(.96,1.,1.01),direct);
+   lighting+=footlights*hub*ambient;
+   // Pick up the octagonal marquee in the lacquer, including the gaps
+   // between the eight strips. Evaluate the reflected ray in floor space.
+   if(!isOrthographic && h<.045 && hub>.001){
+     vec3 down=normalize(mat3(floorInverse)*sight);
+     vec2 hit=centerDelta+down.xz*2.36/max(.08,-down.y);
+     vec2 fold=abs(hit);
+     float border=max(max(fold.x,fold.y),.707107*(fold.x+fold.y));
+     float smear=abs(border-2.72);
+     float glint=.18*exp(-smear*9.)+.06*exp(-smear*2.7);
+     reflectedLight+=vec3(1.,.57,.17)*glint*hub*ambient;
+   }
+   lighting+=vec3(.78,.32,.085)*exp(-radial*radial*.39)*ambient;
+   lighting+=vec3(.36,.015,.062)*hub*wall*(1.-pool);
+   lighting+=vec3(1.45,.51,.095)*probe.b;
+   lighting+=vec3(1.72,1.32,.79)*sun*ambient;
+   reflectedLight+=vec3(.13,.041,.005)*probe.b;
+   // A narrow veil at the luminaire height, framed by darker wainscoting.
+   float slit=1.-smoothstep(.0,.145,abs(h-2.22));
+   reflectedLight+=vec3(.145,.047,.006)*slit*probe.b*probe.b;
+   // Glancing amber reflections pick out varnish and brushed metal.
+   float brassMask=smoothstep(.025,.18,c.r-c.b)*smoothstep(.04,.32,c.g);
+   reflectedLight+=vec3(1.,.52,.13)*brassMask*(.02+.48*rim*rim)*(probe.b+hub*.56+sun);
+ #endif
+ // Integrate only illuminated portions of the ray up to the visible surface.
+ // Fixed midpoints keep the shafts steady when the camera stops.
+ if(volumeReady && !isOrthographic && dist>.15 && h<3.35){
+   vec3 path=mat3(floorInverse)*(world-cameraPosition);
+   float span=min(length(path),8.);
+   vec3 stepRay=normalize(path)*(span/8.);
+   vec3 origin=local-path+stepRay*.5;
+   vec2 scatter=vec2(0.);
+   for(int i=0;i<8;i++){
+     vec3 sampleAt=origin+stepRay*float(i);
+     if(sampleAt.y>.0 && sampleAt.y<3.32)
+       scatter+=lightAt(sampleAt).rb;
+   }
+   scatter*=span/8.;
+   reflectedLight+=vec3(.047,.036,.019)*scatter.x+vec3(.052,.013,.002)*scatter.y;
+ }
  if(isOrthographic)lighting=mix(lighting,vec3(.89),.42);
+ // Keep violet in the unlit recesses and cyan under the strips.
+ float low=1.-smoothstep(.12,.75,dot(lighting,vec3(.25,.64,.11)));
+ lighting*=mix(vec3(1.),vec3(.86,.73,1.08),low);
  c=c*lighting+reflectedLight;
+ // Compress highlights while preserving the hue of the golden trim.
+ vec3 over=max(c-.65,vec3(0.));
+ c=min(c,vec3(.65))+over/(1.+over*2.75);
  float band=floor(local.y*19.);
  float pulse=hash(vec2(floor(tick*2.),46.));
  if(level>=15.)c*=1.-step(.84,pulse)*.18;
@@ -257,7 +338,7 @@ void main(){
    float chunkId=hash(floor(local.xz*2.)+floor(h*2.));
    if(chunkId>.68)c=vec3(.018,.003,.046)+vec3(1.,.01,.26)*step(.96,max(f.x,max(f.y,f.z)));
  }
- c=mix(c,vec3(.048,.024,.074),smoothstep(3.,23.,dist)*.85);
+ c=mix(c,vec3(.048,.024,.074),smoothstep(4.,26.,dist)*.68);
  gl_FragColor=vec4(c,1.);
  #include <colorspace_fragment>
 }
@@ -297,6 +378,8 @@ export function residence(invalidate) {
     proximity: { value: null },
     irradiance: { value: null },
     baked: { value: false },
+    lightVolume: { value: null },
+    volumeReady: { value: false },
     level: { value: 0 },
     tick: { value: 0 },
   };
@@ -330,6 +413,9 @@ export function residence(invalidate) {
     uniforms.irradiance.value?.dispose();
     uniforms.irradiance.value = null;
     uniforms.baked.value = false;
+    uniforms.lightVolume.value?.dispose();
+    uniforms.lightVolume.value = null;
+    uniforms.volumeReady.value = false;
     floorFile = null;
   }
   function galleryFinish(o) {
@@ -415,6 +501,23 @@ export function residence(invalidate) {
         atlas.flipY = false;
         atlas.colorSpace = T.NoColorSpace;
         uniforms.irradiance.value = atlas;
+        const volume = new T.TextureLoader().load(
+          new URL(
+            "../assets/school/1F-volume.png?v=light1-" +
+              encodeURIComponent(piece.revision || "floor"),
+            import.meta.url,
+          ).href,
+          (loaded) => {
+            if (loaded !== uniforms.lightVolume.value) return;
+            uniforms.volumeReady.value = true;
+            invalidate();
+          },
+        );
+        volume.flipY = false;
+        volume.generateMipmaps = false;
+        volume.minFilter = T.LinearFilter;
+        volume.colorSpace = T.NoColorSpace;
+        uniforms.lightVolume.value = volume;
         floorFile = piece.file;
       }
       floorRoot = root;

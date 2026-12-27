@@ -99,6 +99,13 @@ assert.deepEqual(
   [light.readUInt32BE(16), light.readUInt32BE(20)],
   [1792, 2048],
 );
+// The shader addresses 16 altitude slices in a 4 x 4 grid.
+const volume = readFileSync("assets/school/1F-volume.png");
+assert.deepEqual(
+  [volume.readUInt32BE(16), volume.readUInt32BE(20)],
+  [448 * 4, 256 * 4],
+);
+assert.equal(volume[25], 2, "volume must have three independent RGB channels");
 const panels = scene.nodes.filter((n) => n.name.startsWith("Door_"));
 const openings = new Set(panels.map((n) => n.name.split("_")[1]));
 assert.equal(openings.size, 34);

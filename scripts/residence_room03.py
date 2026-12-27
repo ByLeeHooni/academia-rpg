@@ -64,7 +64,10 @@ def detailing(box, face, paint, disk, models):
     def window(w):
         # Continue the wainscot and crown right up to the jambs.
         box(0,0,0,w,2,21,walnut)
-        box(0,0,71,w,2,12,dark)
+        box(0,0,71,w,2,5,dark)
+        # Continue the separate crown bands across the window header.
+        for z,h,c in [(76,1,"332635"),(77,.8,gold),(77.8,3.2,"332635"),(81,2,"181623")]:
+            box(0,.125,z,w,2.8,h,c)
         box(0,0,0,w,2.55,3,dark)
         box(0,0,3,w,2.55,.65,gold)
         dado(w,1)
@@ -81,7 +84,6 @@ def detailing(box, face, paint, disk, models):
                                (73.87,gold,.31,7.87),(74.18,dark,1.15,8.2)]:
             box(0,2,h,w+9,d,depth,col)
         box(0,1.52,75.52,w,.71,.62,brass)
-        box(0,1.19,77,w,.18,.8,gold)
         # Curved pleats gather at a shaped brass tie, clear of the desk top.
         for k in [-1,1]:
             last = None
@@ -139,6 +141,9 @@ def detailing(box, face, paint, disk, models):
         ring(15.95,.5,"c2a06b")
         ring(12.1,.22,"58769c")
         ring(8,.48,"182948")
+        # Neighbouring points meet on a bisector instead of crossing over
+        # each other on the same plane.
+        half_base = 4 * sin(pi/8) / cos(pi/8)
         for i in range(32):
             a=i*tau/32
             x,y=cos(a),sin(a)
@@ -147,7 +152,7 @@ def detailing(box, face, paint, disk, models):
             length=12 if i%8 else 19
             for k,col in [(-1,"9f8056"),(1,"e1bc7e")]:
                 face([(0,0,.344),(x*length,y*length,.344),
-                      (x*4+y*2*k,y*4-x*2*k,.344)],col)
+                      (x*4+y*half_base*k,y*4-x*half_base*k,.344)],col)
         disk(0,0,.36,3.5,navy)
         disk(0,0,.38,2.68,gold)
         disk(0,0,.4,2,blue)

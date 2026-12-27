@@ -159,6 +159,64 @@ for (const fixture of ["writing_desk", "wardrobe", "lounge"]) {
 }
 const dormTex = scene.images.find((i) => i.name === "103_8");
 const bin = 20 + glb.readUInt32LE(12) + 8;
+// Check the actual crown geometry in the GLB. A gold strip drawn over an
+// identically placed dark face disappears as the camera moves by millimetres.
+const trimNode = scene.nodes.find((n) => n.name === "Quarto_03");
+const trimPrimitive = scene.meshes[trimNode.mesh].primitives[0];
+function elements(id, type) {
+  const acc = scene.accessors[id];
+  const view = scene.bufferViews[acc.bufferView];
+  const start = bin + (view.byteOffset || 0) + (acc.byteOffset || 0);
+  return new type(
+    glb.buffer,
+    glb.byteOffset + start,
+    acc.count * (acc.type === "VEC3" ? 3 : 1),
+  );
+}
+const trim = new T.BufferGeometry();
+trim.setAttribute(
+  "position",
+  new T.BufferAttribute(
+    elements(trimPrimitive.attributes.POSITION, Float32Array),
+    3,
+  ),
+);
+const indexType =
+  scene.accessors[trimPrimitive.indices].componentType === 5123
+    ? Uint16Array
+    : Uint32Array;
+trim.setIndex(
+  new T.BufferAttribute(elements(trimPrimitive.indices, indexType), 1),
+);
+const wallMesh = new T.Mesh(
+  trim,
+  new T.MeshBasicMaterial({ side: T.DoubleSide }),
+);
+const [cx, cz] = trimNode.extras.readingRoom;
+for (const [dx, dz] of [
+  [-1, 0],
+  [1, 0],
+  [0, -1],
+  [0, 1],
+]) {
+  for (const offset of [-45.1, -11.6, 39.8]) {
+    if (dz === 1 && Math.abs(offset) < 21) continue; // doorway
+    const origin = new T.Vector3(
+      cx + dz * offset * 0.04,
+      77.31 * 0.04,
+      cz + dx * offset * 0.04,
+    );
+    const ray = new T.Raycaster(origin, new T.Vector3(dx, 0, dz));
+    const hits = ray.intersectObject(wallMesh, false);
+    assert.ok(hits.length > 0, "Missing crown");
+    // The inside surface must be in front of the gallery's shared trim.
+    assert.ok(hits[0].distance < (60 - 1.365) * 0.04, "Gallery covers crown");
+    assert.ok(
+      hits.length < 2 || hits[1].distance - hits[0].distance > 0.0005,
+      "Overlapping crown faces at " + [dx, dz, offset],
+    );
+  }
+}
 const png = bin + scene.bufferViews[dormTex.bufferView].byteOffset;
 assert.deepEqual(
   [glb.readUInt32BE(png + 16), glb.readUInt32BE(png + 20)],

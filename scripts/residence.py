@@ -441,8 +441,17 @@ def wall(p,q,c):
     hall=zone=='Galeria'
     box(0,0,0,w+.04,1.93 if hall else 1.7,83,c)
     box(0,0,0,w,2.38 if hall else 2.2,24,trim)
-    for h,t,col in [(0,3,black),(3,.65,gold),(21,2,wood),(23,1,gold),(76,5,trim),(77,.8,gold),(81,2,black)]:
-        box(0,0,h,w,2.73 if hall else 2.55,t,col)
+    # Split the pilot crown into successive bands. The old inset put two
+    # different colours at exactly the same depth over the full wall.
+    crown = [(76,1,trim),(77,.8,gold),(77.8,3.2,trim)] if zone==pilot else [(76,5,trim),(77,.8,gold)]
+    for h,t,col in [(0,3,black),(3,.65,gold),(21,2,wood),(23,1,gold),*crown,(81,2,black)]:
+        if zone==pilot and h>=76:
+            # The gallery shares the entrance wall. Clear its 1.365-unit
+            # return on the inside only, without moving the corridor face.
+            side = 1 if rooms[zone][0].contains(Point(*coord(0,2))) else -1
+            box(0,side*.125,h,w,2.8,t,col)
+        else:
+            box(0,0,h,w,2.73 if hall else 2.55,t,col)
     wallskin(w)
     if zone=='Galeria' and w>60:
         n=max(1,round(w/95))

@@ -220,7 +220,7 @@ def wallskin(w):
                     elif all(dist(pt)>331 for pt in clear_bays):
                         # Keep an empty bay between displays without relocating the signs.
                         clear_bays.append((cx,cy))
-                    elif all(dist(pt)>165 for pt in badges):
+                    elif hypot(cx-872,cy-325)>8 and all(dist(pt)>165 for pt in badges):
                         badges.append((cx,cy))
                         place(gallery.crest,px,0,0,yaw)
                         frame(cx,cy,saved[2]+yaw)
@@ -308,6 +308,53 @@ def lever(name, x, side):
           for j in range(segments)],'d3a360',1,name)
 
 
+def dining_leaf(left,right,name):
+    global zone
+    saved=zone
+    zone=name
+    gold,dark,wood='ecb660','301522','782a21'
+    mid=(left+right)/2
+    side=1 if mid>0 else -1
+    width=right-left
+    box(mid,0,.4,width,1.64,59.1,wood)
+    if side>0:box(0,.93,.4,.54,.18,59.1,dark)
+    for k in (-1,1):
+        # Inset panels with fluted side stiles, a fanlight and leaded diamonds.
+        for z,h,c in [(1,3.22,'af6930'),(5,.42,gold),(23,1.22,dark),(24.3,.43,gold),(57,.6,gold)]:
+            box(mid,.94*k,z,width-.5,.29,h,c)
+        for j in (-1,1):
+            x=mid+j*(width/2-1.6)
+            box(x,.95*k,5.6,1.75,.25,51,'531521')
+            for dx in (-.54,.54):box(x+dx,1.12*k,5.7,.13,.16,50.8,'aa6638')
+        for w,h,d,c in [(19,15,.9,dark),(18.2,14.2,1.04,gold),(17.6,13.6,1.17,'51171a'),(16,12,1.3,'873525')]:
+            box(mid,d*k,14-h/2,w,.15,h,c)
+        for j in range(18):
+            a,b=j*pi/18,(j+1)*pi/18
+            def rim(t):return (mid+8.94*cos(t),1.19*k,47+8.24*sin(t))
+            face([(mid,k*.99,46.9),rim(a),rim(b)],'2e6669',.86+.25*sin(j*1.8))
+            models.rod(rim(a),rim(b),.31,gold)
+            if j%3==0:models.rod((mid,k*1.24,47),rim(a),.14,dark)
+        box(mid,.94*k,26,18,.23,21,'205359')
+        for x in (-9,9):box(mid+x,1.16*k,25.8,.55,.44,21.2,gold)
+        for z in (26,47):box(mid,1.22*k,z,18.3,.39,.56,gold)
+        for u in (-1,1):
+            for v in (-1,1):
+                for z,h,w,c in [(36.5,10.5,9,'c48d45'),(36.5,6,4.7,'e3b05e'),(14,4.6,5.6,'bd783b')]:
+                    models.rod((mid+w*u,1.52*k,z),(mid,1.52*k,z+h*v),.18,c)
+        for z in (14,36.5):
+            models.ball(mid,1.51*k,z,1.09,.38,1.4,gold)
+            models.ball(mid,1.83*k,z,.63,.17,.85,'951c32')
+    zone='Handle_'+name[5:]
+    for k in (-1,1):
+        x=side*2.14
+        for z in (21,37):
+            models.rod((x,k,z),(x,1.86*k,z),1.04,gold,16)
+        def curve(j):
+            a=j*pi/22
+            return (x+.38*side*sin(a),k*(1.82+2.14*sin(a)),29-8*cos(a))
+        for j in range(22):models.rod(curve(j),curve(j+1),.49,gold if j<5 or j>=17 else '593024',12)
+    zone=saved
+
 def doorway(i,label,w,part):
     tex='103_8' if i<14 else {'REFEITÓRIO':'101_7','COZINHA':'101_11','LAVANDERIA':'101_12','DEPÓSITO':'101_9','BANHO':'101_15','SAÍDA':'101_20','TRIBUNAL':'101_7'}.get(label,'014_0')
     # The brass casing is stationary. The source atlases include some of it
@@ -331,6 +378,9 @@ def doorway(i,label,w,part):
                     disk(k*a,-.86,z,.47,'efd7a3',.24,12)
     box(0,0,59.54,w-2.2,9.7,.53,'ba8345')
     for left,right,name in leaves:
+        if label=='REFEITÓRIO':
+            dining_leaf(left,right,name)
+            continue
         lo=u0+(u1-u0)*(left+a)/(2*a)
         hi=u0+(u1-u0)*(right+a)/(2*a)
         # Keep the original glazing, cropping away the painted pull bars.
@@ -375,13 +425,7 @@ def doorway(i,label,w,part):
             box(k*(w*.5+3.8),k*3,22,4,5,8,black)
             box(k*(w*.5+3.8),k*5.45,26,2.5,1,1,gold)
     if i<14:
-        place(gallery.casing,-w*.5-6.4,0,36.5)
-    elif label=='REFEITÓRIO':
-        box(-w*.5-9,3,37,13,4.8,15,black)
-        art('101_6',-w*.5-9,5.5,37,13,15)
-    elif label.startswith('WC'):
-        box(-w*.5-9,3,35,14,4.8,14,black)
-        art('101_43',-w*.5-9,5.5,35,14,14)
+        place(gallery.casing,(1 if i==13 else -1)*(w*.5+6.4),0,36.5)
 def table(x,y,w,d,h=19):
     for u in [-1,1]:
         for v in [-1,1]:box(x+u*(w/2-2),y+v*(d/2-2),0,2,2,h-1,trim)
@@ -539,14 +583,21 @@ for i,(x,y,r,label,w,locked) in enumerate(doors):
     for k in [-1,1]:
         box(k*(w/2+.5),0,0,3.3,9.8,62,black)
         box(k*(w/2+.5),0,2,.9,10.2,58,gold)
-    box(0,0,61,w+4,10,22,trim)
+    # Carry the corridor frieze and crown across each lintel.
+    box(0,0,61,w+4,9.6,22,trim)
+    for k in [-1,1]:
+        art('001_31',0,k*4.84,61,w*k,4,w/54,4/52,.69)
+        art('001_29',0,k*4.84,65,w*k,11,w/42,1,.55)
+        for h,t,col in [(64.3,.48,wood),(64.78,.47,gold),(75,.61,'ac7440'),(76,1,trim),(77,.8,gold),(77.8,3.2,trim),(81,2,black)]:
+            box(0,k*4.94,h,w+4,.38,t,col)
     box(0,0,60,w+5,11,1.4,gold)
     box(0,0,.13,w,11,.19,gold)
-    for j in [0,1]:
-        frame(x,y,r+pi*j)
-        box(0,5,64,max(w-3,31),1.5,13,black)
-        sign(0,7.12 if i<14 and j==0 else 5.85,70.5,label,10 if len(label)==2 else min(6.2,(w-2)/len(label)*1.48))
-    frame(x,y,r)
+    # Side plates face the approach, clear of readers and hinge barrels.
+    if i==14:
+        # The lift opens flush against the narrow return beside the atrium.
+        place(gallery.directory,-43,17,51,-pi/2)
+    else:
+        place(gallery.directory,(1 if i<13 else -1)*(w*.5+14),4 if i in (23,24,26,28) else 0,41)
     if not locked:place(gallery.surround,0,0,0,0,w,i<14)
     if locked:
         for k in range(-30,31,5):box(k,0,0,2,3,60,black)
@@ -767,7 +818,7 @@ for k in [-1,1]:
     for h in [8,36,65]:box(915+56*k,919,h,23,3,3,steel)
     box(915+2*k,919,0,2,4,78,trim)
 
-frame(915,915,pi);box(0,0,64,61,3,11,black);sign(0,2,69,'LACRADA',7)
+
 zone='Atrio'
 frame(0,0)
 for k in [-1,1]:
@@ -922,6 +973,9 @@ for name,(vs,fs,cs) in batches.items():
             item.name=title+('_finish' if '__' in name else '')
             item.location=pos
             item.rotation_euler.z=r
+            if base=='Solid_directory':
+                item['directory']=i
+                item['caption']=doors[i][3]
             item['fixture']=base
             item['enamel']=name==base
 fitting=sc.objects['BrassLever']
@@ -1008,7 +1062,7 @@ frame(0,0)
 finished={}
 for obj in sc.objects:
     kind=obj.get('fixture','')
-    if kind.startswith('Solid_drape') or (obj.name.startswith('Refeitorio_') and obj.get('enamel') and kind not in ('Solid_monitor','Solid_camera','Solid_clock')) or obj.name in ('Galeria','Atrio','GaleriaCobertura') or kind.startswith(('Solid_pier','Solid_mural','Solid_crest','Solid_casing','Solid_surround','Solid_lightbox')):
+    if obj.name.startswith(('Door_25_','Handle_25_')) or kind.startswith('Solid_drape') or (obj.name.startswith('Refeitorio_') and obj.get('enamel') and kind not in ('Solid_monitor','Solid_camera','Solid_clock')) or obj.name in ('Galeria','Atrio','GaleriaCobertura') or kind.startswith(('Solid_directory','Solid_pier','Solid_mural','Solid_crest','Solid_casing','Solid_surround','Solid_lightbox')):
         mesh=obj.data
         if mesh not in finished:
             map_sheet(obj,sheet,(0,0))

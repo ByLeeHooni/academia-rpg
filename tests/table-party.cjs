@@ -62,6 +62,19 @@ async function run() {
     }
     const m = await tab("master"),
       p = await tab("player");
+    assert.equal(await m.locator("#dorms select").count(), 14);
+    assert.equal(await p.locator("#dorms select").count(), 0);
+    const linked = m.waitForResponse((r) =>
+      r.url().includes("&portrait&card=hero"),
+    );
+    await m
+      .locator("#dorms select")
+      .first()
+      .evaluate((s) => {
+        s.value = "hero";
+        s.dispatchEvent(new Event("change"));
+      });
+    assert.ok((await linked).ok());
     const rejected = await p.evaluate(
       () =>
         new Promise((resolve, reject) => {

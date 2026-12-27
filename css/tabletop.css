@@ -1185,6 +1185,35 @@ footer {
 #scope {
   font-size: 13px;
 }
+#housing {
+  margin-top: 14px;
+  padding-top: 12px;
+  border-top: 1px solid #484554;
+}
+#housing summary {
+  color: #ffd483;
+  cursor: pointer;
+  font-weight: bold;
+}
+#housing p {
+  font-size: 13px;
+}
+#dorms {
+  display: grid;
+  gap: 6px;
+  max-height: 32vh;
+  overflow: auto;
+}
+#dorms label {
+  display: grid;
+  grid-template-columns: 32px 1fr;
+  align-items: center;
+  color: #ffd483;
+}
+#dorms select {
+  min-width: 0;
+}
+#dorms select,
 #jump {
   width: 100%;
   padding: 10px;

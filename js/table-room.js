@@ -158,6 +158,7 @@ export function connectTable(
     refreshBuiltins,
     atmosphere,
     interact,
+    directory,
     spawn,
   },
 ) {
@@ -318,6 +319,18 @@ export function connectTable(
       }
       if (msg.refreshArt) images.clear();
       if (msg.sync) {
+        directory(
+          msg.sync,
+          role,
+          async (card) =>
+            (
+              await (
+                await request("&portrait&card=" + encodeURIComponent(card))
+              ).json()
+            ).photo,
+          (roomNumber, occupant) => send({ roomNumber, occupant }),
+          msg.refreshPortraits,
+        );
         interact?.(msg.sync.objects);
         atmosphere(msg.sync.level ?? 0);
         sync(msg.sync);
@@ -341,6 +354,7 @@ export function connectTable(
       status.textContent = "Desconectado";
       if (e.code === 1008) {
         roleChanged(null);
+        directory({ cards: [] });
         party([]);
         $("partyOpen").hidden = true;
         notify("Sem acesso à mesa. Entre pela campanha.");
@@ -360,6 +374,7 @@ export function connectTable(
     old?.close();
     ready = false;
     roleChanged(null);
+    directory({ cards: [] });
     published = false;
     user = u;
     epoch++;

@@ -38,10 +38,38 @@ const start = require("./edge.cjs");
         data: { ownerUid: "master", members: ["player"] },
       }),
     });
+    await fetch(base + "seed", {
+      method: "POST",
+      body: JSON.stringify({
+        path: "cards/lia",
+        data: {
+          ownerUid: "player",
+          character: {
+            name: "Lia",
+            camp: "a",
+            avatar: "data:image/jpeg;base64,AAAA",
+          },
+        },
+      }),
+    });
     const a = connect("master"),
       b = connect("player");
     assert.equal((await a.next()).role, "master");
     assert.deepEqual((await b.next()).sync.objects, {});
+    b.send({ roomNumber: 1, occupant: "lia" });
+    assert.equal((await b.next()).error, true);
+    for (const roomNumber of [1, 3]) {
+      a.send({ roomNumber, occupant: "lia" });
+      for (const peer of [a, b])
+        assert.deepEqual((await peer.next()).sync.rooms, {
+          [roomNumber]: "lia",
+        });
+    }
+    const photo = await fetch(base + "table?campaign=a&card=lia&portrait", {
+      method: "POST",
+      headers: { Authorization: "Bearer player" },
+    });
+    assert.equal((await photo.json()).photo, "data:image/jpeg;base64,AAAA");
     for (const [use, value] of [
       ["door25", false],
       ["north", true],

@@ -1,3 +1,4 @@
+import { plates } from "./residence-plates.js";
 import { fixtures } from "./residence-actions.js";
 import * as T from "three";
 import { hingedDoors } from "./residence-doors.js";
@@ -391,6 +392,7 @@ function buildOcclusion(lines) {
 }
 export function residence(invalidate, actions) {
   const dining = new T.Vector3();
+  const directory = plates(actions, invalidate);
   const controls = fixtures(actions, dining, invalidate);
   let floorFile, floorRoot;
   const uniforms = {
@@ -495,6 +497,7 @@ export function residence(invalidate, actions) {
   return {
     reset(retainFloor = false) {
       if (!retainFloor) release();
+      directory.reset();
       controls.reset();
       animateDoors = undefined;
       roofs = [];
@@ -571,6 +574,7 @@ export function residence(invalidate, actions) {
         )
           roofs.push(o);
       });
+      directory.install(root);
       animateDoors = hingedDoors(root);
     },
     draw(camera, actors, level, time) {
@@ -580,6 +584,7 @@ export function residence(invalidate, actions) {
         floorRoot.updateWorldMatrix(true, false);
         uniforms.floorInverse.value.copy(floorRoot.matrixWorld).invert();
       }
+      directory.update();
       uniforms.level.value = level;
       uniforms.tick.value = reduced.matches ? 0 : time * 0.001;
       const inside = camera.isPerspectiveCamera === true;

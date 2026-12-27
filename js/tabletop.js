@@ -1,5 +1,5 @@
-import { tableActions } from "./table-actions.js?v=dine1";
-import { createLibrary, applyAsset } from "./table-library.js?v=dine1";
+import { tableActions } from "./table-actions.js?v=plates1";
+import { createLibrary, applyAsset } from "./table-library.js?v=plates1";
 import { flatPick } from "./table-hit.js?v=world1";
 import {
   addWall,
@@ -7,7 +7,7 @@ import {
   travel,
   upgrade,
   walls,
-} from "./table-world.js?v=dine1";
+} from "./table-world.js?v=plates1";
 const $ = (id) => document.getElementById(id),
   board = $("board"),
   view = $("viewport");
@@ -76,7 +76,7 @@ let state = empty(),
   engine;
 async function ensureVolume() {
   if (!volume) {
-    engine = await import("./table-volume.js?v=dine1");
+    engine = await import("./table-volume.js?v=plates1");
     volume = engine.createVolume(
       view,
       url,
@@ -281,6 +281,7 @@ spots.push(
   ["Saída", 915, 866, Math.PI],
 );
 const galleries = new Map([
+  ["refeitorio", ["Entrada do refeitório", 1250, 418, 0]],
   ["norte", ["Corredor norte", 226, 326, Math.PI / 2]],
   ["leste", ["Corredor leste", 1600, 464, Math.PI]],
   ["sul", ["Corredor sul", 1447, 938, -Math.PI / 2]],
@@ -1397,11 +1398,12 @@ if (id && !demo) {
     }
     fn();
   };
-  import("./table-room.js?v=dine1")
+  import("./table-room.js?v=plates1")
     .then(({ connectTable }) => {
       sendPose = connectTable(id, {
         notify,
         interact: actions.update,
+        directory: actions.directory,
         refreshBuiltins: (pieces) => library.sync(pieces, true),
         atmosphere,
         roleChanged(role) {

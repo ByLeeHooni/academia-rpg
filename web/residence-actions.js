@@ -52,7 +52,7 @@ export function fixtures(actions, lighting, invalidate) {
       if (!camera.isPerspectiveCamera || eye.y > 3.45 || eye.y < 0 || d > range)
         return;
       const dot = (dx * forward.x + dy * forward.z) / Math.max(1, d);
-      if (dot < 0.08 && d > 18) return;
+      if (dot < (id.startsWith("door") ? 0.86 : 0.08) && d > 18) return;
       options.push({ id, label, on, rank: d - 27 * dot });
     }
     actions.closed.length = 0;

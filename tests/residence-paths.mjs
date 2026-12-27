@@ -78,6 +78,7 @@ for (const [key, min] of [
   ["crest", 1],
   ["lightbox", 30],
   ["casing", 14],
+  ["directory", 35],
   ["surround_36_True", 14],
 ]) {
   const copies = scene.nodes.filter(

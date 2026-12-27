@@ -69,14 +69,29 @@ def details(face, box, disk, models):
                 box(x,5.28,z,l,1.02,h,c)
             for dx in (-1,1):
                 rod((x+dx,5.79,4.55),(x+dx,5.79,56.85),.22,gilt,8)
-        if number:
-            panel(0,5.81,70.45,32,13.25,2,.76,bronze)
-            panel(0,6.57,70.45,31.1,12.35,1.76,.33,"18131f")
-            for k in (-1,1):
-                gem(k*11.55,6.97,70.45,1.89,3.16,gilt)
-                gem(k*11.55,7.03,70.45,1.11,2.11,"832443")
-                for z in (65.44,75.46):
-                    box(0,6.99,z,24,.12,.18,gilt)
+
+    def directory():
+        # Dark vitreous enamel set in an aged, stepped brass rim.
+        panel(0,1.3,0,19.2,23.9,2.3,2.94,shadow)
+        panel(0,4.24,0,18.89,23.57,2.18,.59,bronze)
+        panel(0,4.83,0,18.22,22.9,1.98,.38,gilt)
+        panel(0,5.21,0,17.79,22.43,1.79,.24,ink)
+        panel(0,5.45,0,16.79,21.36,1.32,.22,"0a141f")
+        for side in (-1,1):
+            for end in (-1,1):
+                x,z=side*8.39,end*9.98
+                ball(x,5.5,z,.35,.17,.35,gilt,8)
+                rod((x-.19,5.663,z-.09*side),(x+.19,5.663,z+.09*side),.052,shadow,5)
+            for j in range(9):
+                x=side*(8.96+.09*sin(j*2.42))
+                z=8.4*sin(2.54*j+side)
+                rod((x,5.213,z),(x+.046,5.22,z+.25+.18*cos(j)),.036,bronze,5)
+        for i in range(18):
+            t=i*pi/18
+            rod((4.7*cos(t),4.72,11.4+2.21*sin(t)),
+                (4.7*cos(t+pi/18),4.72,11.4+2.21*sin(t+pi/18)),.24,bronze)
+        gem(0,5.53,11.75,1.1,1.92,gilt)
+        gem(0,5.56,11.75,.62,1.12,"8c0b28")
 
     def lightbox():
         # Recessed twin tubes with ceramic sockets, louvres and retaining clips.
@@ -127,4 +142,4 @@ def details(face, box, disk, models):
         gem(0,3.39,45,1.71,1.71,amber)
         box(0,3.36,36.9,14,.15,.22,gilt)
 
-    return SimpleNamespace(**{f.__name__:f for f in (pier,casing,surround,lightbox,mural,crest)})
+    return SimpleNamespace(**{f.__name__:f for f in (pier,casing,directory,surround,lightbox,mural,crest)})

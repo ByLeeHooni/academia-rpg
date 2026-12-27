@@ -14,7 +14,7 @@ function access(sql, id, uid) {
 }
 function init(sql) {
   sql.exec(
-    "CREATE TABLE IF NOT EXISTS table_controls(camp TEXT,control TEXT,value INTEGER NOT NULL,PRIMARY KEY(camp,control));CREATE TABLE IF NOT EXISTS table_atmosphere(camp TEXT PRIMARY KEY,level INTEGER NOT NULL);CREATE TABLE IF NOT EXISTS table_players(camp TEXT,uid TEXT,pose TEXT,PRIMARY KEY(camp,uid));CREATE TABLE IF NOT EXISTS table_assets(camp TEXT,part INTEGER,data BLOB,PRIMARY KEY(camp,part))",
+    "CREATE TABLE IF NOT EXISTS table_dorms(camp TEXT,room INTEGER,card TEXT,PRIMARY KEY(camp,room),UNIQUE(camp,card));CREATE TABLE IF NOT EXISTS table_controls(camp TEXT,control TEXT,value INTEGER NOT NULL,PRIMARY KEY(camp,control));CREATE TABLE IF NOT EXISTS table_atmosphere(camp TEXT PRIMARY KEY,level INTEGER NOT NULL);CREATE TABLE IF NOT EXISTS table_players(camp TEXT,uid TEXT,pose TEXT,PRIMARY KEY(camp,uid));CREATE TABLE IF NOT EXISTS table_assets(camp TEXT,part INTEGER,data BLOB,PRIMARY KEY(camp,part))",
   );
 }
 function roster(sql, id) {
@@ -39,6 +39,12 @@ function snapshot(sql, table) {
       poses.push(pose);
   }
   return {
+    rooms: Object.fromEntries(
+      Array.from(
+        sql.exec("SELECT room,card FROM table_dorms WHERE camp=?", table),
+        ({ room, card }) => [room, card],
+      ).filter(([, id]) => cards.some((c) => c.id === id)),
+    ),
     objects: Object.fromEntries(
       Array.from(
         sql.exec(
@@ -81,6 +87,7 @@ export function refreshTables(game, roots) {
     init(game.sql);
     publish(game, table, {
       sync: snapshot(game.sql, table),
+      refreshPortraits: roots.includes("cards"),
       refreshArt: roots.includes("cast") || roots.includes("frames"),
     });
   }
@@ -98,6 +105,32 @@ export function tableMessage(game, ws, state, packet) {
     return send({ role, sync: snapshot(sql, table) });
   }
   if (packet?.ping) return;
+  if (packet?.roomNumber !== undefined) {
+    const { roomNumber, occupant } = packet;
+    if (
+      role !== "master" ||
+      !Number.isInteger(roomNumber) ||
+      roomNumber < 1 ||
+      roomNumber > 14 ||
+      (occupant !== "" && !roster(sql, table).some((c) => c.id === occupant))
+    )
+      return send({ error: true });
+    init(sql);
+    if (occupant)
+      sql.exec(
+        "INSERT OR REPLACE INTO table_dorms VALUES(?,?,?)",
+        table,
+        roomNumber,
+        occupant,
+      );
+    else
+      sql.exec(
+        "DELETE FROM table_dorms WHERE camp=? AND room=?",
+        table,
+        roomNumber,
+      );
+    return publish(game, table, { sync: snapshot(sql, table) });
+  }
   if (packet?.use !== undefined) {
     const { use, value } = packet;
     if (
@@ -193,6 +226,26 @@ export async function tableFile(game, uid, req) {
   if (card !== null) {
     if (!valid(card) || !roster(sql, table).some((c) => c.id === card))
       return denied();
+    if (params.has("portrait")) {
+      if (
+        ![
+          ...sql.exec(
+            "SELECT 1 FROM table_dorms WHERE camp=? AND card=?",
+            table,
+            card,
+          ),
+        ].length
+      )
+        return denied();
+      const photo = read(sql, "cards/" + card)?.character?.avatar;
+      return Response.json({
+        photo:
+          typeof photo === "string" &&
+          /^data:image\/(?:png|jpeg|webp);base64,/.test(photo)
+            ? photo
+            : null,
+      });
+    }
     const pack = read(sql, "campaigns/" + table + "/cast/" + card)?.pack;
     const frame = valid(pack)
       ? read(sql, "spritePacks/" + pack + "/frames/idle")

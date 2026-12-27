@@ -74,7 +74,63 @@ export function tableActions(notify, broadcast, redraw) {
       }),
     );
   }
+  let residents = {};
+  const photos = new Map();
+  function directory({ cards, rooms = {} }, role, portrait, assign, refresh) {
+    const panel = document.getElementById("housing"),
+      list = document.getElementById("dorms");
+    panel.hidden = role !== "master";
+    if (refresh || !role) photos.clear();
+    const scroll = list.scrollTop;
+    list.replaceChildren();
+    residents = {};
+    for (let n = 1; n <= 14; n++) {
+      const person = cards.find((c) => c.id === rooms[n]);
+      if (person) {
+        const entry = (residents[n] = { name: person.name || "Sem nome" });
+        if (!photos.has(person.id))
+          photos.set(
+            person.id,
+            portrait(person.id).catch(() => {
+              photos.delete(person.id);
+              return null;
+            }),
+          );
+        photos.get(person.id).then((photo) => {
+          if (photo && residents[n] === entry) {
+            entry.photo = photo;
+            redraw();
+          }
+        });
+      }
+      if (!panel.hidden) {
+        const row = document.createElement("label"),
+          choice = document.createElement("select");
+        choice.add(new Option("Vago", ""));
+        for (const c of cards) {
+          const assigned = Object.keys(rooms).find((i) => rooms[i] === c.id);
+          choice.add(
+            new Option(
+              (c.name || "Sem nome") +
+                (assigned && +assigned !== n ? " · Quarto " + assigned : ""),
+              c.id,
+            ),
+          );
+        }
+        choice.value = person?.id || "";
+        choice.onchange = () => assign(n, choice.value);
+        row.append(String(n).padStart(2, "0"), choice);
+        list.append(row);
+      }
+    }
+    list.scrollTop = scroll;
+    redraw();
+  }
   return {
+    directory,
+    get residents() {
+      return residents;
+    },
     show,
     update,
     get values() {

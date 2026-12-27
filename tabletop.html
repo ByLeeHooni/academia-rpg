@@ -4,7 +4,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width,initial-scale=1" />
     <title>Mesa virtual • Shattered Reverie</title>
-    <link rel="stylesheet" href="css/tabletop.css?v=dine1" />
+    <link rel="stylesheet" href="css/tabletop.css?v=plates1" />
   </head>
   <body>
     <header>
@@ -214,6 +214,11 @@
       <select id="jump">
         <option value="">Escolha o destino…</option>
       </select>
+      <details id="housing" hidden>
+        <summary>Placas dos dormitórios</summary>
+        <p>Escolha uma ficha para exibir o nome e a foto no corredor. Cada personagem ocupa um quarto.</p>
+        <div id="dorms"></div>
+      </details>
     </dialog>
     <dialog id="library" aria-labelledby="libraryTitle">
       <div class="title">
@@ -370,6 +375,6 @@
       </footer>
     </dialog>
     <script src="js/sfx.js?v=cue1"></script>
-    <script type="module" src="js/tabletop.js?v=dine1"></script>
+    <script type="module" src="js/tabletop.js?v=plates1"></script>
   </body>
 </html>

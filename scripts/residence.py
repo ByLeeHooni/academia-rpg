@@ -747,7 +747,6 @@ for k in [-1,1]:
     monitor(915+k*63,507,45,k*.21)
 # Arched transoms and lamp posts over the main passageways.
 for j in range(8):
-    if j==6:continue
     frame(915,618,j*pi/4)
     place(models.arch,0,-141*cos(pi/8))
 frame(915,618)
@@ -773,25 +772,15 @@ for j in range(8):
     tip=19 if j%2==0 else 11
     for side,shade in [(-1,'c08543'),(1,'ffe3ab')]:
         face([(0,tip,.42),(side*2.85,6.9,.42),(0,4.5,.42)],shade)
-# Cornice pylons, backlit wayfinding and a suspended octagonal clock ring
+# A continuous ceiling arcade. The hall's radial exits do not follow the
+# octagon, so only the actual wall returns below carry floor-height trim.
 for i in range(8):
-    a=tau*i/8+pi/8
-    frame(915,618,a)
-    for y,z,r,h,c in [(141,0,10,6,black),(141,6,9,2,gold),(141,8,7,62,'7b343d'),(141,70,9,5,gold),(141,75,10,8,black)]:
-        disk(0,y,z,r,c,h,8)
-    for j in range(8):
-        t=tau*j/8
-        a,b=6.71*cos(t),141+6.71*sin(t)
-        models.rod((a,b,8),(a,b,70),.42,'c08a54',6)
-    for h in (9,11,67,69):disk(0,141,h,7.63,'c68f56',.64,16)
-    # Stepped capitals seat both arch reveals inside the same support.
-    for h,t,r1,r2,c in [(59,.58,7.34,7.72,gold),(59.58,1.8,7.72,8.65,'74372c'),
-                         (61.38,.62,8.65,8.84,gold),(62,1.32,8.84,8.84,trim)]:
-        models.rod((0,141,h),(0,141,h+t),r1,c,16,r2)
-    pt=coord(0,141)
-    for j in range(8):
-        def side(t):return (pt[0]+8*cos(t*tau/8),pt[1]+8*sin(t*tau/8))
-        obstacles.append([side(j),side(j+1)])
+    frame(915,618,tau*i/8+pi/8)
+    for lo,hi,lower,upper,shade in [
+        (61.5,62.4,2.4,3.7,gold),(62.4,64,3.7,4.2,trim),
+        (64,64.6,4.25,4.65,gold),(64.6,68,4.65,5.3,'76332c'),
+        (68,69,5.3,5.8,gold),(69,81,5.8,5.8,trim),(81,83,5.8,6.3,black)]:
+        models.rod((0,141,lo),(0,141,hi),lower,shade,16,upper)
 # Cover exposed panel ends on the angled approaches, including the tiny
 # returns where a straight corridor joins a diagonal wall.
 frame(0,0)

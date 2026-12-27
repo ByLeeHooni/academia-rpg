@@ -360,6 +360,55 @@ for (let i = 0; i < queue.length; i++)
       queue.push(n);
     }
   }
+// Traversable paths must pass through the former column footprints, not
+// simply reach the destination by walking around them.
+for (const route of [
+  [
+    [915, 618],
+    [1045, 564],
+    [1200, 388],
+    [1257, 388],
+    [1257, 316],
+  ],
+  [
+    [915, 618],
+    [915, 420],
+  ],
+  [
+    [915, 618],
+    [1200, 620],
+  ],
+  [
+    [915, 618],
+    [915, 865],
+  ],
+  [
+    [915, 618],
+    [850, 546],
+    [620, 776],
+  ],
+  [
+    [915, 618],
+    [850, 429],
+    [746, 325],
+  ],
+  [
+    [915, 618],
+    [934, 753],
+    [1120, 939],
+  ],
+]) {
+  for (let i = 1; i < route.length; i++) {
+    const [x, y] = route[i - 1],
+      [u, v] = route[i];
+    const steps = Math.ceil(Math.hypot(u - x, v - y) / 2);
+    for (let j = 0; j <= steps; j++) {
+      const a = x + ((u - x) * j) / steps,
+        b = y + ((v - y) * j) / steps;
+      assert.equal(grid[index(a, b)], 2, "Blocked hall at " + [a, b]);
+    }
+  }
+}
 const destinations = [
   [915, 243],
   [467, 462],

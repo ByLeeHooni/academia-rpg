@@ -1,4 +1,5 @@
 import * as T from "three";
+import { hingedDoors } from "./residence-doors.js";
 
 // A continuous field rendered through the glazing. Sample it in world space,
 // so the view follows the eye rather than sticking to individual panes.
@@ -46,9 +47,7 @@ uniform sampler2D proximity;
 uniform sampler2D irradiance;
 uniform bool baked;
 uniform mat4 floorInverse;
-#ifdef SLIDE
-uniform vec3 doorClip;
-#endif
+
 varying vec3 tint;
 varying vec3 local;
 #ifdef SCHOOL_MAP
@@ -56,9 +55,7 @@ varying vec3 local;
  uniform sampler2D schoolMap;
 #endif
 void main(){
- #ifdef SLIDE
- if(dot(local.xz,doorClip.xy)>doorClip.z)discard;
- #endif
+
  vec3 c=tint;
  #ifdef SCHOOL_MAP
    vec4 surface=texture2D(schoolMap,texCoord);
@@ -264,15 +261,15 @@ export function residence(invalidate) {
     wall = shader(interior),
     emit = shader(interior);
   emit.defines.LIGHT_SOURCE = 1;
-  let doors = [],
+  let animateDoors,
     roofs = [],
     count = 0;
-  const here = new T.Vector3();
+
   const reduced = matchMedia("(prefers-reduced-motion: reduce)");
   return {
     reset(retainFloor = false) {
       if (!retainFloor) release();
-      doors = [];
+      animateDoors = undefined;
       roofs = [];
       floorRoot = null;
       count = 0;
@@ -287,7 +284,7 @@ export function residence(invalidate) {
         const atlas = new T.TextureLoader().load(
           new URL(
             "../assets/school/1F-light.png?v=" +
-              encodeURIComponent(piece.revision || "lumen1"),
+              encodeURIComponent(piece.revision || "hinge1"),
             import.meta.url,
           ).href,
           (loaded) => {
@@ -305,7 +302,7 @@ export function residence(invalidate) {
       count++;
       root.traverse((o) => {
         if (!o.isMesh) return;
-        const map = o.material.map;
+
         o.material =
           o.name === "Lights"
             ? emit
@@ -315,29 +312,8 @@ export function residence(invalidate) {
                 ? textured(o.material.map, o.userData.enamel)
                 : wall;
         if (o.name === "Ceiling" || o.name === "Lights") roofs.push(o);
-        if (o.name.startsWith("Slide_")) {
-          const { slideX, slideZ, split } = o.userData;
-          const move = new T.Vector3(slideX, 0, slideZ);
-          const span = move.length();
-          const axis = move.clone().normalize();
-          // A rigid panel enters the jamb at its original scale. Clip the part
-          // inside the wall to avoid protrusions on the other side of a corner.
-          if (!materials.has(o.name)) {
-            const door = shader(interior, map);
-            door.defines.SLIDE = 1;
-            door.uniforms.doorClip = {
-              value: new T.Vector3(
-                axis.x,
-                axis.z,
-                axis.dot(o.position) + span / 2,
-              ),
-            };
-            materials.set(o.name, door);
-          }
-          o.material = materials.get(o.name);
-          doors.push({ o, move: move.multiplyScalar(split ? 0.5 : 1) });
-        }
       });
+      animateDoors = hingedDoors(root);
     },
     draw(camera, actors, level, time) {
       // Linked Blender meshes have their own transforms, but lighting,
@@ -350,23 +326,16 @@ export function residence(invalidate) {
       uniforms.tick.value = reduced.matches ? 0 : time * 0.001;
       const inside = camera.isPerspectiveCamera === true;
       for (const o of roofs) o.visible = inside;
-      for (const { o, move } of doors) {
-        o.parent.localToWorld(here.copy(o.position));
-        const distance = (p) => Math.hypot(p.x - here.x, p.z - here.z);
-        const range = Math.min(
-          inside ? distance(camera.position) : Infinity,
-          ...actors.map(distance),
-        );
-        const amount = T.MathUtils.smoothstep(range, 0.65, 1.9);
-        const shift = 1 - amount;
-        o.visible = amount > 0.002;
-        o.matrixAutoUpdate = false;
-        o.matrix.makeTranslation(
-          o.position.x + move.x * shift,
-          o.position.y,
-          o.position.z + move.z * shift,
-        );
-        o.matrixWorldNeedsUpdate = true;
+      if (
+        animateDoors?.(
+          inside ? camera.position : null,
+          actors,
+          time,
+          reduced.matches,
+        )
+      ) {
+        invalidate();
+        return false;
       }
       return inside && !reduced.matches;
     },

@@ -165,37 +165,81 @@ def wallskin(w):
     # shared wall edges, regardless of which way the polygon winds.
     for k in [-1,1]:
         if not rooms[zone][0].contains(Point(*coord(0,k*2))):continue
-        y=k*1.12
+        y=k*(1.39 if hall else 1.12)
         if hall:
             art('001_30',0,y,3.7,w*k,17, w/38,1,[.82,.82,.37,.37])
-            art('001_31',0,y,24,w*k,52,w/54,1,[.81,.81,.54,.54])
-            art('001_29',0,y+k*.06,66,w*k,9,w/39,1,.83)
-            art('001_28',0,y+k*.08,59,w*k,7,w/48,.12,.96)
+            art('001_31',0,y,24,w*k,35,w/54,35/52,[.72,.72,.54,.54])
+            art('001_29',0,y,66,w*k,10,w/39,1,.83)
+            art('001_28',0,y,59,w*k,7,w/48,.12,.96)
         else:
             art(tex,0,y,24,w*k,52,w/(39 if guest else 57),1.34 if guest else 1,[.74,.74,1,1])
             art('135_15',0,k*1.26,4,w*k,17,w/34,1,[.72,.72,.34,.34])
 def doorway(i,label,w,part):
     tex='103_8' if i<14 else {'REFEITÓRIO':'101_7','COZINHA':'101_11','LAVANDERIA':'101_12','DEPÓSITO':'101_9','BANHO':'101_15','SAÍDA':'101_20','TRIBUNAL':'101_7'}.get(label,'014_0')
-    # Both sides of the same leaf use the same physical hinge position.
-    # Split double doors at their centre seam, with a separate edge on each.
-    a=(w-1)/2
-    leaves=[(-a,0,part+'_L'),(0,a,part+'_R')] if tex in ['101_7','101_11','101_12','101_15'] else [(-a,a,part)]
+    # The brass casing is stationary. The source atlases include some of it
+    # around the door, so only map the inset rectangle onto the moving leaf.
+    u0,v0,u1,v1={
+        '103_8':(.162,.069,.887,.994),'101_7':(.064,.093,.941,.992),
+        '101_11':(.047,.055,.946,.988),'101_12':(.067,.056,.936,.991),
+        '101_20':(.039,.049,.956,.977)
+    }.get(tex,(.007,.008,.993,.992))
+    double=tex in ['101_7','101_11','101_12','101_15']
+    a=w/2-2.22
+    leaves=[(-a,-.06,part+'_L'),(.06,a,part+'_R')] if double else [(-a,a,part)]
+    for k in [-1,1]:
+        # Stop on the corridor side, with enough clearance for the hinge barrel.
+        box(k*(a+.33),1.38,.3,1.6,.84,59.7,'71452a')
+        box(k*(a+1.48),0,.32,.6,9.7,59.7,'bf8c4a')
+        if k<0 or double:
+            for h in [9,29,49]:
+                disk(k*a,-.86,h,.43,'633f25',4,12)
+                for z in [h,h+1.9,h+3.8]:
+                    disk(k*a,-.86,z,.47,'efd7a3',.24,12)
+    box(0,0,59.54,w-2.2,9.7,.53,'ba8345')
     for left,right,name in leaves:
-        for u in [left,right]:
-            paint(tex,[(u,-.98,.27),(u,.98,.27),(u,.98,60.1),(u,-.98,60.1)],[(.05,.95),(.08,.95),(.08,.05),(.05,.05)],.5,name)
-        for h in [.27,60.1]:
-            paint(tex,[(left,-.98,h),(right,-.98,h),(right,.98,h),(left,.98,h)],[(.05,.1),(.95,.1),(.95,.13),(.05,.13)],.6,name)
+        lo=u0+(u1-u0)*(left+a)/(2*a)
+        hi=u0+(u1-u0)*(right+a)/(2*a)
+        for u,sample in [(left,lo+.02),(right,hi-.02)]:
+            paint(tex,[(u,-.82,.4),(u,.82,.4),(u,.82,59.57),(u,-.82,59.57)],
+                 [(sample,.92),(sample+.008,.92),(sample+.008,.15),(sample,.15)],.42,name)
+        for h in [.4,59.57]:
+            paint(tex,[(left,-.82,h),(right,-.82,h),(right,.82,h),(left,.82,h)],
+                 [(lo,.1),(hi,.1),(hi,.12),(lo,.12)],.62,name)
         for k in [-1,1]:
-            art(tex,(left+right)/2,k*.98,.27,right-left,59.83,(right-left)/(2*a),1,[.98,.98,.62,.62],name,(left+a)/(2*a))
+            y=k*.82
+            paint(tex,[(left,y,59.57),(right,y,59.57),(right,y,.4),(left,y,.4)],
+                  [(lo,v0),(hi,v0),(hi,v1),(lo,v1)],[.97,.97,.65,.65],name)
+        # A metal fitting belongs to the leaf, so neither the lever nor the
+        # pull changes sides when the door opens or is seen from the room.
+        handle='Handle_'+name[5:]
+        if tex in ['103_8','014_0']:
+            cx=right-(2.38 if i<14 else 3.6)
+            hz=24.7
+            for k in [-1,1]:
+                box(cx,k*1.0,hz-2.15,3.9,.42,4.34,'40394a',handle)
+                box(cx,k*1.23,hz-1.88,3.43,.21,3.86,'b8b5bb',handle)
+                box(cx,k*1.94,hz-.58,1.36,1.58,1.28,'827c81',handle)
+                box(cx-3.53,k*2.74,hz-.45,8.25,1.12,.94,'cfc6bd',handle)
+                box(cx-3.53,k*2.74,hz+.48,8.25,1.12,.11,'fff3d9',handle)
+        elif double:
+            hx=(1 if left>0 else -1)*max(1.3,a*.062)
+            for k in [-1,1]:
+                for h in (21.4,36.4):box(hx,1.48*k,h,.81,1.55,1.11,black,handle)
+                box(hx,2.37*k,21.36,1.06,.94,16.15,'49404a',handle)
+                box(hx,2.85*k,21.47,.52,.17,15.86,'c6a76f',handle)
     if tex in ['014_0','101_12']:
         for k in [-1,1]:
-            box(k*(w*.5+3.8),k*4,22,4,3,8,black)
+            box(k*(w*.5+3.8),k*3,22,4,5,8,black)
             box(k*(w*.5+3.8),k*5.45,26,2.5,1,1,gold)
     if i<14:
-        box(-w*.5-6,4,32,6,3,9,black)
+        box(-w*.5-6,3,32,6,5,9,black)
         art('101_3',-w*.5-6,5.62,32,6,9)
-    elif label=='REFEITÓRIO':art('101_6',-w*.5-9,5.5,37,13,15)
-    elif label.startswith('WC'):art('101_43',-w*.5-9,5.5,35,14,14)
+    elif label=='REFEITÓRIO':
+        box(-w*.5-9,3,37,13,4.8,15,black)
+        art('101_6',-w*.5-9,5.5,37,13,15)
+    elif label.startswith('WC'):
+        box(-w*.5-9,3,35,14,4.8,14,black)
+        art('101_43',-w*.5-9,5.5,35,14,14)
 def table(x,y,w,d,h=19):
     for u in [-1,1]:
         for v in [-1,1]:box(x+u*(w/2-2),y+v*(d/2-2),0,2,2,h-1,trim)
@@ -276,15 +320,44 @@ def segments(lines):
     for ln in getattr(lines,'geoms',[lines]):
         for p,q in zip(ln.coords, list(ln.coords)[1:]):
             if math.dist(p,q)>.04:yield p,q
+# A 1-unit step between neighbouring rooms used to expose the end of the
+# next wall through the corridor finish. Align the render contours only;
+# keep the original plan for navigation, openings and the floor surfaces.
+def flush_gallery(poly):
+    def align(ring):
+        pts=[list(p) for p in ring.coords[:-1]]
+        n=len(pts)
+        for i,p in enumerate(pts):
+            q=pts[(i+1)%n]
+            if not .01<math.dist(p,q)<=1.05:continue
+            axis=0 if abs(q[0]-p[0])>.99 else 1
+            if abs(p[1-axis]-q[1-axis])>.01:continue
+            # Project the entire straight run, not just the two corners.
+            axisValues=(p[axis],q[axis])
+            probe=p.copy()
+            probe[axis]=max(axisValues)+2
+            value=max(axisValues) if poly.contains(Point(*probe)) else min(axisValues)
+            for step,start in [(-1,i),(1,i+1)]:
+                for j in range(n):
+                    pt=pts[(start+step*j)%n]
+                    if min(abs(pt[axis]-a) for a in axisValues)>.01:break
+                    pt[axis]=value
+        return pts
+    result=Polygon(align(poly.exterior),[align(hole) for hole in poly.interiors]).simplify(.015)
+    assert result.is_valid and result.hausdorff_distance(poly)<1.6
+    return result
+
+gallery_lining=flush_gallery(corridor)
 def wall(p,q,c):
     x,y=p;u,v=q
     frame((x+u)*.5,(y+v)*.5,atan2(v-y,u-x))
     w=hypot(u-x,v-y)
     # Recessed wall panels, dark plinth, brass trim and crown.
-    box(0,0,0,w+.04,1.7,83,c)
-    box(0,0,0,w,2.2,24,trim)
+    hall=zone=='Galeria'
+    box(0,0,0,w+.04,1.93 if hall else 1.7,83,c)
+    box(0,0,0,w,2.38 if hall else 2.2,24,trim)
     for h,t,col in [(0,3,black),(3,.65,gold),(21,2,wood),(23,1,gold),(76,5,trim),(77,.8,gold),(81,2,black)]:
-        box(0,0,h,w,2.55,t,col)
+        box(0,0,h,w,2.73 if hall else 2.55,t,col)
     wallskin(w)
     if zone=='Galeria' and w>60:
         n=max(1,round(w/95))
@@ -302,7 +375,8 @@ for zone,(poly,c,tile) in rooms.items():
     floorpoly(poly,0,trim,zone)
     floorpoly(poly,83,'e4d4bc','Ceiling')
     surface(poly)
-    for p,q in segments(poly.boundary.difference(allCuts)):wall(p,q,c)
+    visible=gallery_lining if zone=='Galeria' else poly
+    for p,q in segments(visible.boundary.difference(allCuts)):wall(p,q,c)
     for p,q in segments(poly.boundary.difference(doorCuts)):
         obstacles.append([p,q])
     frame(0,0)
@@ -331,7 +405,7 @@ for i,(x,y,r,label,w,locked) in enumerate(doors):
             box(0,0,h,w,6,4,red)
             for k in range(-30,31,8):box(k,0,h,4,6.5,4,gold)
         continue
-    part=f'Slide_{i:02}'
+    part=f'Door_{i:02}'
     doorway(i,label,w,part)
 for x,y,r,w in windows:
     frame(x,y,r)
@@ -616,13 +690,20 @@ for name,(vs,fs,cs) in batches.items():
         mesh.materials.append(matfile(layers[name]))
     else:mesh.materials.append(mat)
     obj=bpy.data.objects.new(name,mesh);sc.collection.objects.link(obj)
-    if name.startswith('Slide_'):
+    if name.startswith('Door_'):
         x,y,r,_,w,_=doors[int(name.split('_')[1])]
-        obj.location=point(x,y,0)
+        side=1 if name.endswith('_R') else -1
+        pivot=side*(w/2-2.22)
+        obj.location=point(x+pivot*cos(r)+.86*sin(r),y+pivot*sin(r)-.86*cos(r),0)
         mesh.transform(Matrix.Translation(-obj.location))
-        direction=-1 if name.endswith('_L') else 1
-        obj['slideX']=direction*cos(r)*w*s;obj['slideZ']=direction*sin(r)*w*s
+        cx,cy,_=point(x,y,0)
+        obj['centerX']=cx;obj['centerZ']=-cy
+        obj['swing']=-side
         obj['split']=name.endswith(('_L','_R'))
+    if name.startswith('Handle_'):
+        parent=sc.objects['Door_'+name[7:]]
+        mesh.transform(Matrix.Translation(-parent.location))
+        obj.parent=parent
     mesh.update()
     base=name.split('__')[0]
     if base in placements:

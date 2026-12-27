@@ -36,7 +36,7 @@ def bake(path, rooms, windows, lamps, origin, scale):
     bpy.context.view_layer.update()
     verts, polys = [], []
     for obj in bpy.context.scene.objects:
-        if obj.type != "MESH" or obj.name in ("Horizon", "Lights") or obj.name.startswith("Slide_"):
+        if obj.type != "MESH" or obj.name in ("Horizon", "Lights") or obj.name.startswith(("Door_", "Handle_")):
             continue
         mesh = obj.data
         offset = len(verts)

@@ -1,4 +1,6 @@
 // Check navigability of the exported map using the actual obstacle segments.
+import * as T from "three";
+import { hingedDoors } from "../web/residence-doors.js";
 import { readFileSync } from "node:fs";
 import { distanceToLine } from "../js/table-world.js";
 import assert from "node:assert/strict";
@@ -53,17 +55,67 @@ assert.deepEqual(
   [light.readUInt32BE(16), light.readUInt32BE(20)],
   [1792, 2048],
 );
-const panels = scene.nodes.filter((n) => n.name.startsWith("Slide_"));
+const panels = scene.nodes.filter((n) => n.name.startsWith("Door_"));
 const openings = new Set(panels.map((n) => n.name.split("_")[1]));
 assert.equal(openings.size, 34);
 for (const id of openings) {
   const leaves = panels.filter((n) => n.name.split("_")[1] === id);
   const [a, b] = leaves.map((n) => n.extras);
   assert.equal(leaves.length, a.split ? 2 : 1);
-  if (b) {
-    assert.ok(Math.hypot(a.slideX + b.slideX, a.slideZ + b.slideZ) < 1e-5);
-    assert.deepEqual(leaves[0].translation, leaves[1].translation);
+  for (const panel of leaves) {
+    assert.ok([-1, 1].includes(panel.extras.swing));
+    assert.ok(
+      Math.hypot(
+        panel.translation[0] - a.centerX,
+        panel.translation[2] - a.centerZ,
+      ) > 0.5,
+    );
   }
+  if (b) {
+    assert.equal(a.swing, -b.swing);
+    assert.equal(a.centerX, b.centerX);
+    assert.equal(a.centerZ, b.centerZ);
+    assert.notDeepEqual(leaves[0].translation, leaves[1].translation);
+  }
+
+  // Exercise real exported pivots on a translated and rotated table.
+  const group = new T.Group();
+  group.position.set(7, 0, -4);
+  group.rotation.y = 0.7;
+  const objects = leaves.map((n) => {
+    const o = new T.Mesh();
+    o.position.fromArray(n.translation);
+    o.userData = n.extras;
+    o.name = n.name;
+    group.add(o);
+    return o;
+  });
+  group.updateMatrixWorld();
+  const pivots = objects.map((o) => o.getWorldPosition(new T.Vector3()));
+  const center = new T.Vector3(a.centerX, 0, a.centerZ).applyMatrix4(
+    group.matrixWorld,
+  );
+  const draw = hingedDoors(group);
+  draw(null, [], 0, false);
+  draw(center.clone().addScalar(1), [], 70, false);
+  assert.ok(
+    objects.every(
+      (o) => Math.abs(o.rotation.y) > 0 && Math.abs(o.rotation.y) < Math.PI / 2,
+    ),
+  );
+  for (let t = 100; t <= 700; t += 50) draw(center, [], t, false);
+  draw(null, [center], 800, false);
+  for (const [index, leaf] of objects.entries()) {
+    assert.equal(leaf.rotation.y, (leaf.userData.swing * Math.PI) / 2);
+    assert.ok(
+      leaf.getWorldPosition(new T.Vector3()).distanceTo(pivots[index]) < 1e-6,
+    );
+    assert.deepEqual(leaf.scale.toArray(), [1, 1, 1]);
+  }
+  for (let t = 900; t <= 1800; t += 50) draw(null, [], t, false);
+  assert.ok(objects.every((o) => o.rotation.y === 0));
+  draw(null, [center], 1850, true);
+  assert.ok(objects.every((o) => Math.abs(o.rotation.y) === Math.PI / 2));
 }
 const dormTex = scene.images.find((i) => i.name === "103_8");
 const bin = 20 + glb.readUInt32LE(12) + 8;

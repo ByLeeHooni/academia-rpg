@@ -75,7 +75,7 @@ let state = empty(),
   engine;
 async function ensureVolume() {
   if (!volume) {
-    engine = await import("./table-volume.js?v=gallery1");
+    engine = await import("./table-volume.js?v=walk2");
     volume = engine.createVolume(view, url, notify, (a, b) =>
       travel(state, players, null, a, b),
     );
@@ -185,6 +185,11 @@ const floorOne = () =>
 let master = !id,
   level = 0;
 function directorVisibility() {
+  $("sprint").hidden = $("noclip").hidden = $("masterKeys").hidden = !master;
+  if (!master || dimension !== "space") {
+    stopSprint();
+    setNoclip(false);
+  }
   $("director").hidden = !master || !floorOne();
   $("hall").hidden = !!floorOne();
   if ($("director").hidden) $("ambience").close();
@@ -202,6 +207,7 @@ $("scope").textContent = residenceDemo
     : "Prévia local. A mudança fica neste navegador.";
 $("director").onclick = () => {
   held.clear();
+  stopSprint();
   $("ambience").showModal();
 };
 for (const [v, title] of [
@@ -403,6 +409,7 @@ for (const id of ["flat", "tilt", "space"])
     switching = true;
     try {
       held.clear();
+      stopSprint();
       if (aimLocked()) document.exitPointerLock();
       setClean(false);
       const center =
@@ -927,6 +934,7 @@ view.onpointerdown = (e) => {
   if (action === "piece") {
     if (dimension === "space" && drag.p.kind !== "map") {
       held.clear();
+      stopSprint();
       drag.feet = volume.footOffset(selected, e);
       drag.x = drag.p.x;
       drag.y = drag.p.y;
@@ -1107,6 +1115,36 @@ window.onkeydown = (e) => {
   if (code === "delete") $("remove").click();
 };
 const held = new Set();
+const boosts = new Set();
+let noclip = false;
+function sprint(source, on) {
+  if (on && master && dimension === "space") boosts.add(source);
+  else boosts.delete(source);
+  $("sprint").setAttribute("aria-pressed", boosts.size > 0);
+}
+function stopSprint() {
+  boosts.clear();
+  $("sprint").setAttribute("aria-pressed", "false");
+}
+function setNoclip(on) {
+  const active = on && master && dimension === "space";
+  if (active === noclip) return;
+  noclip = active;
+  $("noclip").setAttribute("aria-pressed", active);
+  if (!active) volume?.resumeWalk();
+  notify(
+    active
+      ? "Noclip ligado · E sobe, Q desce · F4 para sair"
+      : "Noclip desligado",
+  );
+}
+$("sprint").onpointerdown = (e) => {
+  if (!master || e.button !== 0) return;
+  e.currentTarget.setPointerCapture(e.pointerId);
+  sprint(e.pointerId, true);
+};
+$("sprint").onlostpointercapture = (e) => sprint(e.pointerId, false);
+$("noclip").onclick = () => setNoclip(!noclip);
 let loop, last;
 function step(now) {
   if (dimension !== "space" || !held.size) {
@@ -1119,6 +1157,8 @@ function step(now) {
     dir("w", "s"),
     dir("e", "q"),
     Math.min((now - last) / 1000, 0.06),
+    master && boosts.size > 0,
+    master && noclip,
   );
   if (aimLocked()) volume.hover(pickAt(aimPoint()) ?? -1);
   last = now;
@@ -1157,6 +1197,7 @@ document.addEventListener("pointerlockerror", lockError);
 document.addEventListener("pointerlockchange", () => {
   const locked = aimLocked();
   held.clear();
+  stopSprint();
   clearHover();
   $("reticle").hidden = !locked;
   for (const button of document.querySelectorAll("[data-aim]")) {
@@ -1209,6 +1250,15 @@ addEventListener(
     )
       return;
     const key = e.key.toLowerCase();
+    if (master && key === "shift") {
+      sprint(e.code || key, true);
+      return;
+    }
+    if (master && key === "f4") {
+      e.preventDefault();
+      if (!e.repeat) setNoclip(!noclip);
+      return;
+    }
     if (key === "l" && !e.repeat) {
       e.preventDefault();
       toggleAim();
@@ -1233,9 +1283,14 @@ addEventListener(
   },
   true,
 );
-addEventListener("keyup", (e) => held.delete(e.key.toLowerCase()));
+addEventListener("keyup", (e) => {
+  const key = e.key.toLowerCase();
+  if (key === "shift") sprint(e.code || key, false);
+  held.delete(key);
+});
 addEventListener("blur", () => {
   held.clear();
+  stopSprint();
   if (aimLocked()) document.exitPointerLock();
 });
 for (const b of document.querySelectorAll("[data-key]")) {

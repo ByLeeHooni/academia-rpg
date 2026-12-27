@@ -544,15 +544,29 @@ export function createVolume(view, url, notify, travel) {
       }
     },
     preview,
-    move(side, forward, vertical, dt) {
+    resumeWalk() {
+      eye.y = T.MathUtils.clamp(eye.y, 0.42, 3.1);
+      if (inHall) {
+        eye.x = T.MathUtils.clamp(eye.x, -7.65, 7.65);
+        eye.z = T.MathUtils.clamp(eye.z, -1.4, 1.62);
+      }
+      if (camera?.isPerspectiveCamera) updateWalk();
+    },
+    move(side, forward, vertical, dt, fast = false, fly = false) {
       if (!camera?.isPerspectiveCamera) return;
-      const speed = (dt * 2.65) / Math.max(1, Math.hypot(side, forward));
+      const speed =
+        (dt * (fast ? 5.3 : 2.65)) / Math.max(1, Math.hypot(side, forward));
       const destX =
         eye.x +
         (Math.cos(heading) * side + Math.sin(heading) * forward) * speed;
       const destZ =
         eye.z +
         (Math.sin(heading) * side - Math.cos(heading) * forward) * speed;
+      if (fly) {
+        eye.set(destX, eye.y + vertical * speed * 0.65, destZ);
+        updateWalk();
+        return;
+      }
       const [x, y] = travel(
         [800 + eye.x * 100, 450 + (eye.z * 900) / depth],
         [800 + destX * 100, 450 + (destZ * 900) / depth],

@@ -555,12 +555,14 @@ def fixtures(face, box, disk, paint):
             rod((k, 2.33, 23), (k, 2.33, 29), 0.5, ink)
 
     def arch():
+        # Tangent chords between the centres of the octagonal hall's columns.
+        span = 141 * sin(pi / 8)
         for j in range(28):
             a = j * pi / 28
             b = (j + 1) * pi / 28
             for i in range(2):
-                u = 45 * cos(a)
-                v = 45 * cos(b)
+                u = span * cos(a)
+                v = span * cos(b)
                 l = 53 + 19 * sin(a)
                 r = 53 + 19 * sin(b)
                 if i == 0:
@@ -572,8 +574,7 @@ def fixtures(face, box, disk, paint):
                         [(u, 2 * k, h1), (v, 2 * k, h2), (v, 2 * k, t2), (u, 2 * k, t1)],
                         "362433" if i else gold,
                     )
-        for k in [-1, 1]:
-            box(45.4 * k, 0, 53, 0.8, 4, 30, black)
+
 
     return SimpleNamespace(
         rod=rod, ball=ball, profile=profile, shell=shell,

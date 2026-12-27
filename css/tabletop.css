@@ -832,6 +832,13 @@ footer {
 #pad button {
   font-size: 20px;
 }
+#pad :is(#sprint, #noclip) {
+  font-size: 12px;
+  font-weight: 700;
+  user-select: none;
+  touch-action: none;
+}
+#pad button[aria-pressed="true"],
 #pad button:active {
   background: var(--gold);
   color: #16161e;

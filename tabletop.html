@@ -4,7 +4,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width,initial-scale=1" />
     <title>Mesa virtual • Shattered Reverie</title>
-    <link rel="stylesheet" href="css/tabletop.css?v=tower1" />
+    <link rel="stylesheet" href="css/tabletop.css?v=walk2" />
   </head>
   <body>
     <header>
@@ -70,6 +70,24 @@
       <button id="hud" title="Ocultar controles (H)">Ocultar · H</button>
     </div>
     <div id="pad" hidden>
+      <button
+        hidden
+        id="sprint"
+        aria-pressed="false"
+        aria-keyshortcuts="Shift"
+        title="Segure para andar em dobro (Shift)"
+      >
+        Shift ×2
+      </button>
+      <button
+        hidden
+        id="noclip"
+        aria-pressed="false"
+        aria-keyshortcuts="F4"
+        title="Alternar voo sem colisão (F4)"
+      >
+        Noclip · F4
+      </button>
       <button data-key="a">←</button><button data-key="w">↑</button
       ><button data-key="s">↓</button><button data-key="d">→</button>
     </div>
@@ -319,6 +337,10 @@
         câmera.
       </p>
       <p>
+        <span id="masterKeys" hidden
+          >Como mestre, segure Shift para andar em dobro. F4 alterna o voo sem
+          colisão. E sobe e Q desce.</span
+        >
         Use o botão de mira ou L para olhar com o mouse livremente. Na mesa,
         clique para selecionar a peça no centro da mira. Esc solta o mouse. No
         3D, use a barra de ferramentas para marcar e apagar.
@@ -348,6 +370,6 @@
       </footer>
     </dialog>
     <script src="js/sfx.js?v=cue1"></script>
-    <script type="module" src="js/tabletop.js?v=gallery1"></script>
+    <script type="module" src="js/tabletop.js?v=walk2"></script>
   </body>
 </html>

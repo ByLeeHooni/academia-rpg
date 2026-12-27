@@ -749,10 +749,7 @@ for k in [-1,1]:
 for j in range(8):
     if j==6:continue
     frame(915,618,j*pi/4)
-    for k in [-1,1]:
-        for h,rad,shade in [(7,7.2,gold),(12,7.1,'4b2932'),(68,7.3,gold)]:
-            disk(k*54,-130,h,rad,shade,2,8)
-    place(models.arch,0,-131)
+    place(models.arch,0,-141*cos(pi/8))
 frame(915,618)
 for i,(radius,col) in enumerate([(124,black),(121,gold),(119,trim),(110,'6d2437'),(105,gold),(104,'341a32'),(84,black),(82,'92243f'),(80,trim),(51,gold),(50,black),(31,'b5284e'),(29,trim)]):
     disk(0,0,.12+.014*i,radius,col,0,64)
@@ -787,10 +784,28 @@ for i in range(8):
         a,b=6.71*cos(t),141+6.71*sin(t)
         models.rod((a,b,8),(a,b,70),.42,'c08a54',6)
     for h in (9,11,67,69):disk(0,141,h,7.63,'c68f56',.64,16)
+    # Stepped capitals seat both arch reveals inside the same support.
+    for h,t,r1,r2,c in [(59,.58,7.34,7.72,gold),(59.58,1.8,7.72,8.65,'74372c'),
+                         (61.38,.62,8.65,8.84,gold),(62,1.32,8.84,8.84,trim)]:
+        models.rod((0,141,h),(0,141,h+t),r1,c,16,r2)
     pt=coord(0,141)
     for j in range(8):
         def side(t):return (pt[0]+8*cos(t*tau/8),pt[1]+8*sin(t*tau/8))
         obstacles.append([side(j),side(j+1)])
+# Cover exposed panel ends on the angled approaches, including the tiny
+# returns where a straight corridor joins a diagonal wall.
+frame(0,0)
+corner_caps=[]
+for ring in [gallery_lining.exterior,*gallery_lining.interiors]:
+    for x,y in list(ring.coords)[:-1]:
+        if not 130<hypot(x-915,y-618)<166:continue
+        if any(hypot(x-a,y-b)<6 for a,b in corner_caps):continue
+        if min(hypot(x-a,y-b)-w*.5 for a,b,r,w in windows)<1:continue
+        corner_caps.append((x,y))
+        for lo,hi,r,c in [(0,3,3.38,trim),(3,3.68,3.32,gold),(3.68,21,2.96,wood),
+                         (21,23.8,3.26,trim),(23.8,24.5,3.38,gold),(24.5,75,2.91,'583032'),
+                         (75,76,3.32,gold),(76,83,3.38,trim)]:
+            models.rod((x,y,lo),(x,y,hi),r,c,12)
 for j,title in enumerate(['TRIBUNAL','REFEITÓRIO','ALA LESTE','08  -  14','SAÍDA','BANHOS','01  -  07','ENFERMARIA']):
     frame(915,618,tau*j/8)
     box(0,-67,60,56,3,23,trim,'Ceiling')

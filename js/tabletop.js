@@ -75,7 +75,7 @@ let state = empty(),
   engine;
 async function ensureVolume() {
   if (!volume) {
-    engine = await import("./table-volume.js?v=hinge1");
+    engine = await import("./table-volume.js?v=room03a");
     volume = engine.createVolume(view, url, notify, (a, b) =>
       travel(state, players, null, a, b),
     );
@@ -1245,7 +1245,12 @@ if (residenceDemo) {
   document.querySelector(".brand small").textContent = "Prévia do 1º andar";
   try {
     camera(); // Establish board dimensions before converting the viewport centre.
-    await addItems("model", [await library.previewFloor()]);
+    const floor = await library.previewFloor();
+    if (new URLSearchParams(location.search).get("quarto") === "03") {
+      const [, x, y, h] = spots.find(([name]) => name === "Dormitório 03");
+      floor.spawn = [(x - 909) * 0.04, (y - 630.5) * 0.04, h];
+    }
+    await addItems("model", [floor]);
   } catch {
     notify("Erro ao carregar a prévia. Confira a conexão e o WebGL 2.");
   }

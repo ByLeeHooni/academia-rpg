@@ -576,6 +576,7 @@ def fixtures(face, box, disk, paint):
             box(45.4 * k, 0, 53, 0.8, 4, 30, black)
 
     return SimpleNamespace(
+        rod=rod, ball=ball, profile=profile, shell=shell,
         monitor=monitor,
         camera=camera,
         clock=clock,

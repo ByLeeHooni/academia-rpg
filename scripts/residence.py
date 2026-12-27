@@ -106,6 +106,9 @@ def prop(id,materials,x,y,h,w,d,height,turn=0,crop=None,lit=1):
 sys.path.insert(0,str(Path(__file__).parent))
 from residence_props import fixtures
 models=fixtures(face,box,disk,paint)
+from residence_room03 import detailing
+suite=detailing(box,face,paint,disk,models)
+pilot='Quarto_03'
 placements=defaultdict(list)
 def place(draw,x,y,z=0,turn=0,*args):
     global trans,zone
@@ -165,6 +168,9 @@ def wallskin(w):
     # shared wall edges, regardless of which way the polygon winds.
     for k in [-1,1]:
         if not rooms[zone][0].contains(Point(*coord(0,k*2))):continue
+        if zone==pilot:
+            suite.lining(w,k)
+            continue
         y=k*(1.39 if hall else 1.12)
         if hall:
             art('001_30',0,y,3.7,w*k,17, w/38,1,[.82,.82,.37,.37])
@@ -453,7 +459,7 @@ for zone,(poly,c,tile) in rooms.items():
     frame(0,0)
     floorpoly(poly,0,trim,zone)
     floorpoly(poly,83,'e4d4bc','Ceiling')
-    surface(poly)
+    if zone!=pilot:surface(poly)
     visible=gallery_lining if zone=='Galeria' else poly
     for p,q in segments(visible.boundary.difference(allCuts)):wall(p,q,c)
     for p,q in segments(poly.boundary.difference(doorCuts)):
@@ -486,21 +492,56 @@ for i,(x,y,r,label,w,locked) in enumerate(doors):
         continue
     part=f'Door_{i:02}'
     doorway(i,label,w,part)
-for x,y,r,w in windows:
+for idx,(x,y,r,w) in enumerate(windows):
     frame(x,y,r)
+    # Both window styles look out over the same field.
+    for bottom,top,c,t in [(21,41.9,'8bc746',[.72,.72,1.4,1.4]),(41.9,71,'8dd3ff',[1.5,1.5,.73,.73])]:
+        face([(-w/2,0,bottom),(w/2,0,bottom),(w/2,0,top),(-w/2,0,top)],c,t,'Horizon')
+    # The first windows follow the bedrooms in plan order.
+    if idx<len(beds) and beds[idx][0]==pilot:
+        zone=pilot
+        suite.window(w)
+        zone='Portais'
+        continue
     box(0,0,0,w,2,21,trim);box(0,0,71,w,2,12,trim)
     box(0,0,20,w+4,7,2,'fce4b4')
     for u in [-.5,-.25,0,.25,.5]:box(u*w,0,21,1.5,3,50,trim)
     box(0,0,58,w,3,1.1,trim)
-    # Flat landscape for the Blender material preview. WebGL adds parallax and wind.
-    for bottom,top,c,t in [(21,41.9,'8bc746',[.72,.72,1.4,1.4]),(41.9,71,'8dd3ff',[1.5,1.5,.73,.73])]:
-        face([(-w/2,0,bottom),(w/2,0,bottom),(w/2,0,top),(-w/2,0,top)],c,t,'Horizon')
     for k in [-1,1]:
         for j in range(5):box((w/2-1.4*j)*k,2+(j%2),10,1.6,1.8,63,'f7edd8' if j%2 else 'd5bbaa')
     box(0,2,70,w+6,5,3,wood)
 for i,(zone,x,y,r) in enumerate(beds):
     frame(x,y,r)
     c='3384d9' if i<7 else 'e4538b'
+    if zone==pilot:
+        suite.parquet()
+        suite.carpet()
+        place(models.dorm_bed,-40,-25)
+        furniture(-40,-25,26,52)
+        place(suite.writing_desk,24,-45)
+        furniture(24,-45,47,18)
+        place(models.chair,26,-26,-.11,0,0)
+        place(models.bin,49,-24,-.27)
+        place(models.lamp,7,3)
+        lamps.append((*coord(7,3),55,r,14,14,'pendant'))
+        camera(-41,-47)
+        place(models.pipes,-56,-25)
+        dial(47,-57.86,48)
+        place(suite.wardrobe,-43,39,0,-pi/2)
+        furniture(-43,39,23,24)
+        place(models.pot,42,43,-.23)
+        frame(*coord(55,0),r+pi/2);monitor(0,0,36);frame(x,y,r)
+        place(models.side_table,28,10,-.77)
+        place(suite.lounge,28,10,-.77)
+        place(models.nightstand,-19,-43)
+        box(-19,-40.94,14.96,5.9,.1,1.98,c)
+        suite.finish()
+        furniture(-19,-43,13.8,17.8)
+        furniture(26,-26,12,12)
+        for cx,cy,radius in [(28,10,13.5),(42,43,7),(49,-24,4.7)]:
+            outline=[coord(cx+radius*cos(j*tau/16),cy+radius*sin(j*tau/16)) for j in range(16)]
+            obstacles.extend(list(pair) for pair in zip(outline,outline[1:]+outline[:1]))
+        continue
     slab(-40,-24,.16,30,60,'926247')
     slab(23,-43,.16,53,28,'926247')
     slab(0,0,.22,60,73,trim);slab(0,0,.23,58,71,c)
@@ -806,6 +847,11 @@ for i,(name,doorName,center,r) in enumerate(leverMounts):
         for v in item.data.vertices:
             v.co.y+=math.copysign(.82*s*(1/.82-1),v.co.y)
         item.data.update()
+# The renderer only applies the reading lamp to this room's own meshes.
+_,cx,cy,_=next(b for b in beds if b[0]==pilot)
+for obj in sc.objects:
+    if obj.name==pilot or obj.name.startswith(pilot+'_'):
+        obj['readingRoom']=[(cx-origin[0])*s,(cy-origin[1])*s]
 from residence_light import bake
 bake(out/'1F-light.png',rooms,windows,lamps,origin,s)
 print('Architecture',len(batches),'groups',len(obstacles),'collisions',flush=True)

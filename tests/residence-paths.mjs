@@ -146,6 +146,17 @@ const levers = scene.nodes.filter((n) =>
 );
 assert.equal(levers.length, 14);
 assert.equal(new Set(levers.map((n) => n.mesh)).size, 1);
+// The room 03 pilot must not alter the lighting or furniture of its neighbours.
+const pilot = scene.nodes.filter((n) => n.extras?.readingRoom);
+assert.ok(pilot.length > 0);
+assert.ok(pilot.every((n) => n.name.startsWith("Quarto_03")));
+for (const fixture of ["writing_desk", "wardrobe", "lounge"]) {
+  const models = scene.nodes.filter(
+    (n) => n.extras?.fixture === "Solid_" + fixture && n.extras.enamel,
+  );
+  assert.equal(models.length, 1, fixture);
+  assert.ok(pilot.includes(models[0]));
+}
 const dormTex = scene.images.find((i) => i.name === "103_8");
 const bin = 20 + glb.readUInt32LE(12) + 8;
 const png = bin + scene.bufferViews[dormTex.bufferView].byteOffset;
@@ -219,5 +230,13 @@ console.log(
   grid[index(1250, 780)],
 );
 assert.deepEqual(missed, []);
+// Walk to the bedside, wardrobe and desk, but never through the round table.
+for (const [x, y] of [
+  [553, 213],
+  [552, 262],
+  [577, 200],
+])
+  assert.equal(grid[index(x, y)], 2);
+assert.equal(grid[index(600, 233)], 0);
 assert.equal(grid[1], 0);
 assert.equal(grid[index(1250, 780)], 0);

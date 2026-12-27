@@ -46,6 +46,13 @@ const interior = `
 uniform sampler2D proximity;
 uniform sampler2D irradiance;
 uniform bool baked;
+#ifdef READING_ROOM
+ uniform vec2 roomCenter;
+ float poolAt(vec2 delta, vec2 radius){
+    vec2 unit=delta/radius;
+    return exp(-dot(unit,unit));
+ }
+#endif
 uniform mat4 floorInverse;
 
 varying vec3 tint;
@@ -152,6 +159,32 @@ void main(){
    float glow=textureLod(irradiance,clamp(tubeUV,vec2(.01),vec2(.99))*vec2(1.,.5)+vec2(.0,.5),3.2).b;
    reflectedLight+=key*glow*.32*smoothstep(2.8,3.12,h);
  }
+ #ifdef READING_ROOM
+ // Furniture positions in the same plan coordinates as the Blender drawing.
+ // Keep the desk pool low, with just a little bounce on the nearby panelling.
+ vec2 room=(local.xz-roomCenter)*25.;
+ float z=h*25.;
+ vec2 lampOffset=room-vec2(40.55,-47.61);
+ float beam=poolAt(lampOffset+vec2(4.,-1.5),vec2(14.,10.))*
+            smoothstep(13.,19.,z)*(1.-smoothstep(28.,34.,z));
+ float glow3=poolAt(lampOffset,vec2(12.,10.))*exp(-pow(abs(z-30.)*.078,2.));
+ float trimShade=smoothstep(42.,59.,max(abs(room.x),abs(room.y)));
+ lighting*=1.-.22*trimShade;
+ lighting+=vec3(1.1,.61,.18)*beam+vec3(.38,.24,.096)*glow3;
+ reflectedLight+=vec3(.063,.04,.009)*glow3;
+ // Cool window fill and gentle contact shadows at the two tabletops.
+ lighting+=vec3(.19,.27,.39)*poolAt(room-vec2(0.,-53.),vec2(27.,26.))*smoothstep(9.,26.,z);
+ if(z>19.3 && z<19.58 && abs(room.x-24.)<23.5 && abs(room.y+45.)<9.){
+   lighting*=1.-.62*poolAt(lampOffset,vec2(5.1,4.3));
+   lighting*=1.-.56*poolAt(room-vec2(8.9,-48.4),vec2(8.2,4.));
+ }
+ float teaTable=length(room-vec2(28.,10.));
+ if(z>16.1 && z<16.22 && teaTable<13.4){
+   lighting*=1.-.65*poolAt(room-vec2(34.2,7.62),vec2(4.7));
+   lighting*=1.-.48*poolAt(room-vec2(25.7,11.57),vec2(5.9,7.));
+ }
+ if(teaTable<13.7 && z>16. && z<21.)lighting*=.73;
+ #endif
  if(isOrthographic)lighting=mix(lighting,vec3(.89),.42);
  c=c*lighting+reflectedLight;
  float band=floor(local.y*19.);
@@ -247,12 +280,19 @@ export function residence(invalidate) {
     uniforms.baked.value = false;
     floorFile = null;
   }
-  function textured(map, enamel) {
-    const key = enamel ? map.uuid + ":enamel" : map.uuid;
+  function textured(map, enamel, center) {
+    const key = [map?.uuid, enamel, center].join(":");
     if (!materials.has(key)) {
-      map.anisotropy = 4;
+      if (map) map.anisotropy = 4;
       const mat = shader(interior, map);
       if (enamel) mat.defines.ENAMEL = 1;
+      if (center) {
+        mat.defines.READING_ROOM = 1;
+        mat.uniforms = {
+          ...mat.uniforms,
+          roomCenter: { value: new T.Vector2(...center) },
+        };
+      }
       materials.set(key, mat);
     }
     return materials.get(key);
@@ -308,8 +348,12 @@ export function residence(invalidate) {
             ? emit
             : o.name === "Horizon"
               ? field
-              : o.material.map
-                ? textured(o.material.map, o.userData.enamel)
+              : o.material.map || o.userData.readingRoom
+                ? textured(
+                    o.material.map,
+                    o.userData.enamel,
+                    o.userData.readingRoom,
+                  )
                 : wall;
         if (o.name === "Ceiling" || o.name === "Lights") roofs.push(o);
       });

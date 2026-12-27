@@ -117,6 +117,11 @@ const { chromium } = require("playwright-core"),
     await p.keyboard.press("Escape");
     await p.keyboard.press("h");
     await shot("collapse");
+    await p.goto("http://localhost/tabletop.html?scene=residencial&quarto=03");
+    await p.waitForSelector("#director");
+    await p.waitForTimeout(2300);
+    await p.keyboard.press("h");
+    await shot("room03");
     await p.goto("http://localhost/tabletop.html");
     await p.waitForSelector("#pieces img.map", { state: "attached" });
     assert.equal(await p.locator("#pieces img.map").count(), 1);

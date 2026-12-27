@@ -63,7 +63,7 @@ export function releaseFiles(files) {
     }
 }
 
-export function createVolume(view, url, notify) {
+export function createVolume(view, url, notify, travel) {
   const renderer = new T.WebGLRenderer({ antialias: true, alpha: true });
   renderer.setPixelRatio(Math.min(2, devicePixelRatio));
   const canvas = renderer.domElement;
@@ -78,15 +78,17 @@ export function createVolume(view, url, notify) {
   let inHall = false,
     heading = 0,
     pitch = -0.18;
+  let start;
   const eye = new T.Vector3();
   function resetWalk() {
     heading = inHall ? 0.58 : 0;
     pitch = inHall ? -0.255 : -0.19;
     eye.set(
-      inHall ? -1.66 : 0,
+      inHall ? -1.66 : start ? (start[0] - 800) / 100 : 0,
       inHall ? 1.92 : 1.68,
-      inHall ? 1.58 : Math.min(3.2, depth * 0.4),
+      inHall ? 1.58 : 3.2 + (start ? ((start[1] - 450) * depth) / 900 : 0),
     );
+    start = null;
   }
   function updateWalk() {
     camera.position.copy(eye);
@@ -99,8 +101,22 @@ export function createVolume(view, url, notify) {
   scene.add(world);
   const ray = new T.Raycaster(),
     floor = new T.Plane(new T.Vector3(0, 1, 0), 0);
-  const ink = document.createElement("canvas"),
-    ctx = ink.getContext("2d");
+  const ground = new T.Group();
+  scene.add(ground);
+  const groundBase = mesh(
+    ground,
+    new T.PlaneGeometry(1, 1),
+    new T.MeshBasicMaterial({ color: 0x283045 }),
+    -0.009,
+  );
+  groundBase.rotation.x = -Math.PI / 2;
+  const grid = new T.GridHelper(256, 512, 0x9da5b7, 0x9da5b7);
+  grid.material.transparent = true;
+  grid.material.opacity = 0.38;
+  grid.material.depthWrite = false;
+  grid.renderOrder = -2;
+  grid.position.y = 0.006;
+  ground.add(grid);
   let camera,
     depth = 9,
     pieces = [],
@@ -120,6 +136,15 @@ export function createVolume(view, url, notify) {
     frame = requestAnimationFrame(() => {
       frame = null;
       if (!canvas.hidden) {
+        const span = camera.isOrthographicCamera
+          ? Math.max(camera.right, camera.top) / camera.zoom
+          : 120;
+        groundBase.scale.setScalar(Math.max(512, span * 5));
+        ground.position.set(
+          Math.round(camera.position.x),
+          0,
+          Math.round(camera.position.z - camera.position.y / Math.tan(0.85)),
+        );
         renderer.render(scene, camera);
         outline(scene, camera, pieces, selected, hovered);
       }
@@ -142,7 +167,7 @@ export function createVolume(view, url, notify) {
     )
       renderer.setSize(width, height, false);
     if (space) {
-      if (reset) resetWalk();
+      if (reset || start) resetWalk();
       scene.fog ??= new T.FogExp2(0x52434a, 0.047);
       camera = new T.PerspectiveCamera(55, r, 0.025, 120);
       camera.zoom = zoom;
@@ -168,7 +193,9 @@ export function createVolume(view, url, notify) {
     );
     camera.lookAt(0, 0, 0);
     camera.zoom = zoom * 0.9;
-    camera.setViewOffset(width, height, -dx, -dy, width, height);
+    const unit = span / (height * camera.zoom);
+    camera.position.x -= dx * unit;
+    camera.position.z -= (dy * unit) / Math.sin(0.85);
     camera.updateProjectionMatrix();
     camera.updateMatrixWorld();
 
@@ -202,12 +229,12 @@ export function createVolume(view, url, notify) {
       y: rect.top + ((1 - feet.y) * rect.height) / 2 - e.clientY,
     };
   }
-  function pick(e) {
+  function pick(e, maps) {
     cast(e);
     for (const hit of ray.intersectObjects(pieces, true)) {
       let node = hit.object;
       while (node && !node.userData.tablePiece) node = node.parent;
-      if (!node) continue;
+      if (!node || node.userData.map !== maps) continue;
 
       return pieces.indexOf(node);
     }
@@ -247,32 +274,67 @@ export function createVolume(view, url, notify) {
     camera = null;
     cleanup();
   }
-  function draw(state, preview) {
+  function draw(state, walls = [], preview) {
     if (!overlay) return;
-    ctx.clearRect(0, 0, ink.width, ink.height);
-    if (state.grid) {
-      ctx.strokeStyle = "#ffffff55";
-      ctx.lineWidth = 2;
-      ctx.beginPath();
-      for (let i = 0; i < ink.width; i += 50) {
-        ctx.moveTo(i, 0);
-        ctx.lineTo(i, ink.height);
-      }
-      for (let i = 0; i < ink.height; i += 50) {
-        ctx.moveTo(0, i);
-        ctx.lineTo(ink.width, i);
-      }
-      ctx.stroke();
+    grid.visible = state.grid;
+    for (const o of [...overlay.children]) {
+      o.geometry.dispose();
+      o.material.dispose();
     }
-    ctx.lineWidth = 5;
-    ctx.lineJoin = ctx.lineCap = "round";
-    ctx.strokeStyle = "#ffcf75";
-    for (const points of preview ? [...state.lines, preview] : state.lines) {
-      ctx.beginPath();
-      for (const [x, y] of points) ctx.lineTo(x, (y * ink.height) / 900);
-      ctx.stroke();
+    overlay.clear();
+    function strokes(lines, color, width, y) {
+      const vertices = [];
+      for (const points of lines)
+        for (let i = 1; i < points.length; i++) {
+          const a = (points[i - 1][0] - 800) / 100,
+            b = ((points[i - 1][1] - 450) * depth) / 900;
+          const c = (points[i][0] - 800) / 100,
+            d = ((points[i][1] - 450) * depth) / 900;
+          const size = Math.hypot(c - a, d - b);
+          if (!size) continue;
+          const x = (width * (b - d)) / size,
+            z = (width * (c - a)) / size;
+          vertices.push(
+            a + x,
+            y,
+            b + z,
+            a - x,
+            y,
+            b - z,
+            c + x,
+            y,
+            d + z,
+            c + x,
+            y,
+            d + z,
+            a - x,
+            y,
+            b - z,
+            c - x,
+            y,
+            d - z,
+          );
+        }
+      if (vertices.length) {
+        const geometry = new T.BufferGeometry();
+        geometry.setAttribute(
+          "position",
+          new T.Float32BufferAttribute(vertices, 3),
+        );
+        mesh(
+          overlay,
+          geometry,
+          new T.MeshBasicMaterial({ color, side: T.DoubleSide }),
+        );
+      }
     }
-    overlay.needsUpdate = true;
+    strokes(
+      preview ? [...state.lines, preview] : state.lines,
+      0xffcf75,
+      0.025,
+      0.009,
+    );
+    strokes(walls, 0xff6579, 0.035, 0.011);
     invalidate();
   }
   // The piece owns both angles. Camera transforms must never rewrite its pose.
@@ -284,7 +346,10 @@ export function createVolume(view, url, notify) {
     const yaw = -T.MathUtils.degToRad(p.rotation || 0);
     const pitch = T.MathUtils.degToRad(p.pitch || 0);
     const { face, height, model } = g.userData;
-    if (face) {
+    if (g.userData.map) {
+      g.position.y = 0.003;
+      face.rotation.set(-Math.PI / 2, yaw, 0, "YXZ");
+    } else if (face) {
       face.rotation.set(pitch, yaw, 0, "YXZ");
       const offset = p.slot !== undefined ? 0.483 : 0.5;
       face.position.set(
@@ -310,43 +375,14 @@ export function createVolume(view, url, notify) {
     cleanup();
     canvas.hidden = false;
     if (inHall) hall(world);
-    mesh(
-      world,
-      new T.BoxGeometry(16.09, 0.32, depth + 0.09),
-      new T.MeshStandardMaterial({ color: 0x252d41, roughness: 0.65 }),
-      -0.175,
-    );
-    mesh(
-      world,
-      new T.BoxGeometry(16.1, 0.025, depth + 0.1),
-      new T.MeshStandardMaterial({ color: 0xd3af70, metalness: 0.35 }),
-      -0.083,
-    );
-    const top = state.map
-      ? new T.MeshBasicMaterial({ map: texture(state.map.file) })
-      : new T.MeshStandardMaterial({ color: 0x374056, roughness: 1 });
-    const surface = mesh(world, new T.PlaneGeometry(16, depth), top);
-    surface.rotation.x = -Math.PI / 2;
-    ink.width = 1600;
-    ink.height = Math.max(1, Math.min(4096, Math.round(depth * 100)));
-    overlay = new T.CanvasTexture(ink);
-    overlay.colorSpace = T.SRGBColorSpace;
-    mesh(
-      world,
-      new T.PlaneGeometry(16, depth),
-      new T.MeshBasicMaterial({
-        map: overlay,
-        transparent: true,
-        depthWrite: false,
-      }),
-      0.006,
-    ).rotation.x = -Math.PI / 2;
-    draw(state);
+    overlay = new T.Group();
+    world.add(overlay);
     state.pieces.forEach((p, i) => {
       const g = new T.Group();
       world.add(g);
       pieces.push(g);
       g.userData.tablePiece = true;
+      g.userData.map = p.kind === "map";
       if (p.kind === "model") {
         const shadow = mesh(
           g,
@@ -394,6 +430,11 @@ export function createVolume(view, url, notify) {
           }
           face.material.color.set(0xe5d8ce);
         }
+        if (g.userData.map) {
+          face.position.y = 0;
+          face.renderOrder = -4 - 1 / (i + 1);
+          face.material.depthWrite = false;
+        }
         g.userData.face = face;
         g.userData.height = height;
         if (token) {
@@ -432,6 +473,9 @@ export function createVolume(view, url, notify) {
     build,
     resize,
     point,
+    startAt(center) {
+      start = center;
+    },
     placement() {
       // Put new pieces within reach even if the camera looks above the horizon.
       const distance = Math.min(3.2, eye.y / Math.max(0.01, -Math.tan(pitch)));
@@ -455,21 +499,23 @@ export function createVolume(view, url, notify) {
     preview,
     move(side, forward, vertical, dt) {
       if (!camera?.isPerspectiveCamera) return;
-      const speed = dt * 2.65;
-      eye.x = T.MathUtils.clamp(
+      const speed = (dt * 2.65) / Math.max(1, Math.hypot(side, forward));
+      const destX =
         eye.x +
-          (Math.cos(heading) * side + Math.sin(heading) * forward) * speed,
-        -7.65,
-        7.65,
-      );
-      const near = inHall ? -1.4 : -depth * 0.48,
-        far = inHall ? 1.62 : depth * 0.48;
-      eye.z = T.MathUtils.clamp(
+        (Math.cos(heading) * side + Math.sin(heading) * forward) * speed;
+      const destZ =
         eye.z +
-          (Math.sin(heading) * side - Math.cos(heading) * forward) * speed,
-        near,
-        far,
+        (Math.sin(heading) * side - Math.cos(heading) * forward) * speed;
+      const [x, y] = travel(
+        [800 + eye.x * 100, 450 + (eye.z * 900) / depth],
+        [800 + destX * 100, 450 + (destZ * 900) / depth],
       );
+      eye.x = (x - 800) / 100;
+      eye.z = ((y - 450) * depth) / 900;
+      if (inHall) {
+        eye.x = T.MathUtils.clamp(eye.x, -7.65, 7.65);
+        eye.z = T.MathUtils.clamp(eye.z, -1.4, 1.62);
+      }
       eye.y = T.MathUtils.clamp(eye.y + vertical * speed * 0.65, 0.42, 3.1);
       updateWalk();
     },

@@ -1,6 +1,7 @@
-export function flatPick(container, e) {
+export function flatPick(container, e, maps) {
   for (let i = container.children.length - 1; i >= 0; i--) {
     const img = container.children[i];
+    if (img.classList.contains("map") !== maps) continue;
     const rect = img.getBoundingClientRect();
     if (
       !rect.width ||

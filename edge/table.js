@@ -112,10 +112,8 @@ export function tableMessage(game, ws, state, packet) {
   if (!joining && previous?.card !== card) return send({ error: true });
   if (
     ![x, y, rotation, pitch, size].every(Number.isFinite) ||
-    x < 0 ||
-    x > 1600 ||
-    y < 0 ||
-    y > 900 ||
+    Math.abs(x) > 1e8 ||
+    Math.abs(y) > 1e8 ||
     rotation < 0 ||
     rotation > 360 ||
     pitch < 0 ||

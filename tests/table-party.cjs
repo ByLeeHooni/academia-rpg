@@ -138,10 +138,53 @@ async function run() {
     await m.click('[data-kind="object"]');
     await (await chooser).setFiles("assets/affirmation.png");
     await m.waitForSelector("#import:enabled");
+    await m.uncheck("#solid");
+    await m.click("#import");
+    const map = m.waitForEvent("filechooser");
+    await m.click('[data-kind="map"]');
+    await (await map).setFiles("assets/affirmation.png");
+    await m.waitForSelector("#import:enabled");
+    await m.click('[data-tool="wall"]');
+    await m.mouse.move(820, 300);
+    await m.mouse.down();
+    await m.mouse.move(820, 555);
+    await m.mouse.up();
     await m.click("#partyOpen");
     await m.click("#publish");
     await p.waitForSelector("body.shared", { state: "attached" });
-    assert.equal(await p.locator("#pieces img").count(), 2);
+    assert.equal(await p.locator("#pieces img").count(), 3);
+    await p.click("#flat");
+    await p.waitForSelector("#board");
+    assert.ok(!(await p.locator('[data-tool="wall"]').isVisible()));
+    const heroX = () => hero.evaluate((el) => parseFloat(el.style.left));
+    await p.mouse.move(680, 424);
+    await p.mouse.down();
+    await p.mouse.move(980, 424);
+    await p.mouse.up();
+    assert.ok((await heroX()) > 55 && (await heroX()) < 61);
+    // Zoom out before dragging the character beyond the original left edge.
+    for (let i = 0; i < 6; i++) await p.click("#minus");
+    await p.waitForTimeout(650);
+    const current = await hero.boundingBox();
+    await p.mouse.move(
+      current.x + current.width / 2,
+      current.y + current.height / 2,
+    );
+    await p.mouse.down();
+    await p.mouse.move(225, 424);
+    await p.mouse.up();
+    await m.waitForFunction(
+      () =>
+        parseFloat(document.querySelector('[data-card="hero"]').style.left) < 0,
+    );
+    await p.reload();
+    await p.waitForSelector("body.shared");
+    await hero.waitFor({ state: "attached" });
+    assert.ok((await heroX()) < 0);
+    await p.click("#partyOpen");
+    await p.click("#take");
+    const centered = await hero.boundingBox();
+    assert.ok(Math.abs(centered.x + centered.width / 2 - 680) < 2);
     for (const [uid, query] of [
       ["visitor", ""],
       ["player", "&publish=1"],

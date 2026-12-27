@@ -1,8 +1,16 @@
-import { flatPick } from "./table-hit.js?v=walk3";
+import { flatPick } from "./table-hit.js?v=world1";
+import {
+  addWall,
+  distanceToLine,
+  travel,
+  upgrade,
+  walls,
+} from "./table-world.js?v=world1";
 const $ = (id) => document.getElementById(id),
   board = $("board"),
   view = $("viewport");
 const paths = {
+  wall: "M2 5h20v14H2zM2 12h20M8 5v7m8-7v7m-4 0v7",
   close: "M5 5l14 14M5 19 19 5",
   back: "M19 12H5m7-7-7 7 7 7",
   undo: "M9 5 3 11l6 6M3 11h11q7 0 7 8",
@@ -45,7 +53,7 @@ if (id) $("back").href = "./#campanha-" + encodeURIComponent(id);
 const demo = new URLSearchParams(location.search).get("scene") === "corredor";
 if (id) $("demo").href += "&campaign=" + encodeURIComponent(id);
 const key = JSON.stringify(id),
-  empty = () => ({ map: null, pieces: [], lines: [], grid: false });
+  empty = () => ({ pieces: [], lines: [], walls: [], grid: false });
 let state = empty(),
   db,
   selected = -1,
@@ -61,8 +69,10 @@ let state = empty(),
   engine;
 async function ensureVolume() {
   if (!volume) {
-    engine = await import("./table-volume.js?v=walk3");
-    volume = engine.createVolume(view, url, notify);
+    engine = await import("./table-volume.js?v=world1");
+    volume = engine.createVolume(view, url, notify, (a, b) =>
+      travel(state, players, null, a, b),
+    );
   }
   return volume;
 }
@@ -113,7 +123,7 @@ try {
   if (!demo)
     state = await new Promise((resolve, reject) => {
       const req = db.transaction("tables").objectStore("tables").get(key);
-      req.onsuccess = () => resolve(req.result || empty());
+      req.onsuccess = () => resolve(upgrade(req.result || empty()));
       req.onerror = reject;
     });
 } catch {
@@ -125,7 +135,6 @@ function historyButtons() {
   $("redo").disabled = !future.length;
   const assets = new Set(
     [state, ...past, ...future].flatMap((s) => [
-      s.map?.file,
       ...s.pieces.flatMap((p) => [p.file, p.preview]),
     ]),
   );
@@ -166,12 +175,14 @@ $("redo").onclick = () => restore(future, past);
 function camera() {
   const vw = view.clientWidth,
     vh = view.clientHeight,
-    aspect = state.map?.aspect || 16 / 9;
+    aspect = state.aspect || 16 / 9;
   w = zoom * Math.min(vw, vh * aspect);
   h = w / aspect;
 
-  dx = clamp(dx, -w * 0.55, w * 0.55);
-  dy = clamp(dy, -h * 0.55, h * 0.55);
+  if (dimension === "space") {
+    dx = clamp(dx, -vw, vw);
+    dy = clamp(dy, -vh, vh);
+  }
   $("scale").value =
     zoom < 10000
       ? Math.round(zoom * 100) + "%"
@@ -192,7 +203,17 @@ function camera() {
     left: (vw - w) / 2 + dx + "px",
     top: (vh - h) / 2 + dy + "px",
   });
-  $("grid").style.backgroundSize = "3.125% " + w / 32 + "px";
+  const cell = w / 32,
+    left = (vw - w) / 2 + dx,
+    top = (vh - h) / 2 + dy;
+  Object.assign($("grid").style, {
+    width: vw + "px",
+    height: vh + "px",
+    left: -left + "px",
+    top: -top + "px",
+    backgroundSize: cell + "px " + cell + "px",
+    backgroundPosition: (left % cell) + "px " + (top % cell) + "px",
+  });
 }
 // Invert the perspective projection before moving pieces or measuring.
 function point(e) {
@@ -274,12 +295,14 @@ for (const id of ["flat", "tilt", "space"])
       held.clear();
       if (aimLocked()) document.exitPointerLock();
       setClean(false);
+      const center =
+        dimension === "space" ? volume.placement() : point(aimPoint());
       if (id !== "flat") await ensureVolume();
       else volume?.hide();
       dimension = id;
       resetZoom();
       dx = dy = 0;
-      volume?.reset();
+      centerOn(center);
       render();
     } catch (error) {
       dimension = "flat";
@@ -291,12 +314,57 @@ for (const id of ["flat", "tilt", "space"])
       switching = false;
     }
   };
-window.onresize = camera;
+window.onresize = () => {
+  if (dimension !== "space" && w) {
+    const ratio =
+      (zoom *
+        Math.min(
+          view.clientWidth,
+          view.clientHeight * (state.aspect || 16 / 9),
+        )) /
+      w;
+    dx *= ratio;
+    dy *= ratio;
+  }
+  camera();
+};
+function centerOn(center) {
+  if (dimension === "space") {
+    volume.startAt(center);
+    return;
+  }
+  const aspect = state.aspect || 16 / 9;
+  const width = Math.min(view.clientWidth, view.clientHeight * aspect);
+  const factor = dimension === "tilt" ? 0.9 : 1;
+  dx = (((800 - center[0]) * width) / 1600) * factor;
+  dy =
+    (((450 - center[1]) * width) / aspect / 900) *
+    factor *
+    (dimension === "tilt" ? Math.sin(0.85) : 1);
+}
+$("mapList").onchange = () => {
+  if (!$("mapList").value) return;
+  const i = Number($("mapList").value),
+    map = state.pieces[i];
+  $("mapList").value = "";
+  $("mapList").blur();
+  if (map?.kind !== "map") return;
+  focusPiece(i);
+};
+function focusPiece(i) {
+  const piece = pieces()[i];
+  if (!piece) return;
+  resetZoom();
+  dx = dy = 0;
+  centerOn([piece.x, piece.y]);
+  camera();
+  select(i);
+}
 function url(file) {
   if (!urls.has(file)) urls.set(file, URL.createObjectURL(file));
   return urls.get(file);
 }
-function stroke(points) {
+function stroke(points, wall = false) {
   const el = document.createElementNS("http://www.w3.org/2000/svg", "polyline");
   for (const [a, b] of Object.entries({
     points: points.join(" "),
@@ -307,6 +375,7 @@ function stroke(points) {
     "stroke-linejoin": "round",
   }))
     el.setAttribute(a, b);
+  if (wall) el.classList.add("wall-line");
   el.style.filter = "drop-shadow(0 1px 2px #000)";
   $("ink").append(el);
   return el;
@@ -328,15 +397,19 @@ function select(i) {
     el.classList.toggle("active", i === j),
   );
   if (p) {
+    $("size").max = p.kind === "map" ? 2000 : 100;
+    $("solidRow").hidden = !["object", "model"].includes(p.kind);
+    $("solid").checked = p.solid !== false;
     $("selectedName").textContent = p.name;
     $("size").value = p.size;
+    $("sizeValue").value = $("size").value + "%";
     for (const prop of ["rotation", "pitch"]) {
       const n = p[prop] || 0;
       $(prop).value = n < 0 ? n + 360 : n;
       $(prop + "Value").value = $(prop).value + "°";
     }
     $("remove").hidden = $("duplicate").hidden = !!p.card;
-    $("pitch").parentElement.hidden = dimension === "flat";
+    $("pitch").parentElement.hidden = dimension === "flat" || p.kind === "map";
   }
 }
 function render() {
@@ -350,16 +423,14 @@ function render() {
   }
   camera();
   if (board.hidden) volume.build({ ...state, pieces: pieces() });
-  board.classList.toggle("has-map", !!state.map);
-  board.style.backgroundImage = state.map
-    ? "url(" + url(state.map.file) + ")"
-    : "none";
   $("ink").setAttribute("preserveAspectRatio", "none");
   $("grid").hidden = !state.grid;
   $("lines").setAttribute("aria-pressed", state.grid);
   $("ink").replaceChildren();
-  state.lines.forEach(stroke);
+  state.lines.forEach((line) => stroke(line));
+  drawWalls();
   $("pieces").replaceChildren();
+  $("mapList").replaceChildren(new Option("Localizar mapa…", ""));
   pieces().forEach((p, i) => {
     const el = new Image();
     el.src = url(p.preview || p.file);
@@ -369,6 +440,10 @@ function render() {
     el.draggable = false;
     el.dataset.piece = i;
     if (p.kind === "token") el.className = "round";
+    if (p.kind === "map") {
+      el.className = "map";
+      $("mapList").add(new Option($("mapList").length + " · " + p.name, i));
+    }
     if (p.slot !== undefined) {
       el.style.aspectRatio = "384 / 1024";
       el.style.objectFit = "cover";
@@ -379,14 +454,29 @@ function render() {
   });
   select(selected);
 }
+function drawWalls() {
+  $("ink")
+    .querySelectorAll(".wall-line")
+    .forEach((el) => el.remove());
+  const show = !shared && ["wall", "erase", "map"].includes(tool);
+  const visible = show ? walls(state).map(({ points }) => points) : [];
+  for (const line of visible) stroke(line, true);
+  if (board.hidden) volume.draw(state, visible);
+}
 function mode(t) {
+  if (shared && (t === "wall" || t === "map")) return;
   clearHover();
   tool = t;
   for (const b of document.querySelectorAll("[data-tool]"))
     b.setAttribute("aria-pressed", b.dataset.tool === t);
   view.style.cursor = t === "select" || t === "hand" ? "grab" : "crosshair";
   board.dataset.tool = t;
-  if (t !== "select") select(-1);
+  $("mapList").hidden = t !== "map";
+  if (t !== "select" || pieces()[selected]?.kind === "map") select(-1);
+  drawWalls();
+  if (t === "wall")
+    notify("Arraste para criar uma parede · Borracha para remover");
+  if (t === "map") notify("Arraste o mapa · V para voltar às peças");
 }
 for (const b of document.querySelectorAll("[data-tool]"))
   b.onclick = () => mode(b.dataset.tool);
@@ -397,6 +487,13 @@ $("lines").onclick = () => {
   save();
 };
 $("dismiss").onclick = () => select(-1);
+$("solid").onchange = () => {
+  const p = state.pieces[selected];
+  if (!editable(p)) return;
+  remember();
+  p.solid = $("solid").checked;
+  save();
+};
 $("remove").onclick = () => {
   if (selected < 0 || shared || selected >= state.pieces.length) return;
   remember();
@@ -412,8 +509,8 @@ $("duplicate").onclick = () => {
   selected =
     state.pieces.push({
       ...p,
-      x: clamp(p.x + 65, 0, 1600),
-      y: clamp(p.y + 50, 0, 900),
+      x: p.x + 65,
+      y: p.y + 50,
     }) - 1;
   render();
   save();
@@ -423,6 +520,7 @@ $("straight").onclick = () => {
   if (!editable(p)) return;
   if (!p.card) remember();
   p.rotation = p.pitch = 0;
+  if (p.kind === "map") drawWalls();
   place($("pieces").children[selected], p);
   select(selected);
   if (p.card) sendPose(p);
@@ -437,7 +535,8 @@ for (const prop of ["size", "rotation", "pitch"]) {
     if (!changing && !p.card) remember();
     changing = true;
     p[prop] = +field.value;
-    if (prop !== "size") $(prop + "Value").value = field.value + "°";
+    if (p.kind === "map") drawWalls();
+    $(prop + "Value").value = field.value + (prop === "size" ? "%" : "°");
     if (p.card) sendPose(p, false);
     place($("pieces").children[selected], p);
   };
@@ -455,7 +554,7 @@ for (const b of document.querySelectorAll("[data-kind]"))
     kind = b.dataset.kind;
     $("files").accept =
       kind === "model" ? ".glb" : "image/png,image/jpeg,image/webp";
-    $("files").multiple = kind !== "map";
+    $("files").multiple = true;
     $("files").click();
   };
 $("files").onchange = async (e) => {
@@ -490,39 +589,41 @@ $("files").onchange = async (e) => {
       });
     }
     remember();
-    mode("select");
+    mode(type === "map" ? "map" : "select");
     selected = -1;
-    if (type === "map") {
-      state.map = items[0];
-      state.hall = false;
-      dx = dy = 0;
-      resetZoom();
-    } else {
-      const [x, y] =
-        dimension === "space"
-          ? volume.placement()
-          : point({
-              clientX: view.clientWidth / 2,
-              clientY: view.offsetTop + view.clientHeight / 2,
-            });
-      for (const [i, item] of items.entries())
-        selected =
-          state.pieces.push({
-            ...item,
-            kind: type,
-            x: clamp(x + (i % 5) * 105, 50, 1550),
-            y: clamp(y + Math.floor(i / 5) * 110, 50, 850),
-            size:
-              type === "actor"
+    const [x, y] =
+      dimension === "space"
+        ? volume.placement()
+        : point({
+            clientX: view.clientWidth / 2,
+            clientY: view.offsetTop + view.clientHeight / 2,
+          });
+    let mapEdge = x;
+    for (const [i, item] of items.entries()) {
+      const mapSize = clamp(56.25 * item.aspect, 2, 100);
+      const mapX = i === 0 ? x : mapEdge + mapSize * 8;
+      selected =
+        state.pieces.push({
+          ...item,
+          kind: type,
+          x: type === "map" ? mapX : x + (i % 5) * 105,
+          y: type === "map" ? y : y + Math.floor(i / 5) * 110,
+          size:
+            type === "map"
+              ? mapSize
+              : type === "actor"
                 ? clamp(11 * item.aspect, 2, 30)
                 : type === "token"
                   ? 6
                   : clamp((26 * item.aspect * h) / w, 2, 16),
-            rotation: 0,
-          }) - 1;
+          rotation: 0,
+        }) - 1;
+      mapEdge = mapX + mapSize * 8;
     }
+    if (type === "map") selected -= items.length - 1;
     if (type === "model" && dimension === "flat") {
       dimension = "space";
+      volume.startAt([state.pieces[selected].x, state.pieces[selected].y]);
       dx = dy = 0;
       resetZoom();
     }
@@ -570,10 +671,10 @@ view.onpointerdown = (e) => {
   stopZoom();
   clearHover();
   const [x, y] = point(e),
-    i = tool === "select" ? pickAt(e) : undefined;
+    i = tool === "select" || tool === "map" ? pickAt(e) : undefined;
   let action = e.button === 1 || tool === "hand" ? "pan" : tool;
   if (e.button === 2) action = "orbit";
-  if (action === "select") {
+  if (action === "select" || action === "map") {
     selectAt(i);
     action = selected >= 0 ? "piece" : dimension === "space" ? "orbit" : "pan";
   }
@@ -587,6 +688,18 @@ view.onpointerdown = (e) => {
     return;
   }
   if (action === "erase") {
+    if (!shared) {
+      const wall = walls(state).find(
+        ({ points }) => (distanceToLine(x, y, points) * w) / 1600 < 14,
+      );
+      if (wall) {
+        remember();
+        wall.owner.walls = wall.owner.walls.filter((_, i) => i !== wall.i);
+        drawWalls();
+        save();
+        return;
+      }
+    }
     const hits = state.lines
       .map((points, i) => ({
         i,
@@ -622,7 +735,7 @@ view.onpointerdown = (e) => {
     points: [[x, y]],
   };
   if (action === "piece") {
-    if (dimension === "space") {
+    if (dimension === "space" && drag.p.kind !== "map") {
       held.clear();
       drag.feet = volume.footOffset(selected, e);
       drag.x = drag.p.x;
@@ -631,7 +744,8 @@ view.onpointerdown = (e) => {
     drag.ox = drag.p.x;
     drag.oy = drag.p.y;
   }
-  if (action === "pen" || action === "ruler") drag.el = stroke(drag.points);
+  if (["pen", "ruler", "wall"].includes(action))
+    drag.el = stroke(drag.points, action === "wall");
 };
 function selectAt(i) {
   const piece = pieces()[i];
@@ -639,7 +753,9 @@ function selectAt(i) {
   select(editable(piece) ? +i : -1);
 }
 function pickAt(e) {
-  return board.hidden ? volume.pick(e) : flatPick($("pieces"), e);
+  return board.hidden
+    ? volume.pick(e, tool === "map")
+    : flatPick($("pieces"), e, tool === "map");
 }
 function clearHover() {
   volume?.hover(-1);
@@ -648,7 +764,11 @@ function clearHover() {
 view.onpointerleave = clearHover;
 view.onpointermove = (e) => {
   if (aimLocked()) return;
-  if (!drag && tool === "select" && e.pointerType !== "touch") {
+  if (
+    !drag &&
+    (tool === "select" || tool === "map") &&
+    e.pointerType !== "touch"
+  ) {
     const i = pickAt(e) ?? -1;
     if (board.hidden) volume.hover(i);
     else {
@@ -683,12 +803,15 @@ view.onpointermove = (e) => {
   if (d.action === "piece") {
     if (!d.moved && !d.p.card) remember();
     d.moved = true;
-    d.p.x = clamp(d.ox + x - d.x, 0, 1600);
-    d.p.y = clamp(d.oy + y - d.y, 0, 900);
+    const target = [d.ox + x - d.x, d.oy + y - d.y];
+    [d.p.x, d.p.y] = ["actor", "token"].includes(d.p.kind)
+      ? travel(state, players, d.p, [d.p.x, d.p.y], target)
+      : target;
     place($("pieces").children[selected], d.p);
+    if (d.p.kind === "map" && d.p.walls?.length) drawWalls();
     if (d.p.card) sendPose(d.p, false);
   }
-  if (d.action === "pen" || d.action === "ruler") {
+  if (d.el) {
     if (d.action === "pen") d.points.push([x, y]);
     else {
       d.points[1] = [x, y];
@@ -697,14 +820,29 @@ view.onpointermove = (e) => {
       notify(meters.toFixed(1).replace(".", ",") + " m");
     }
     d.el.setAttribute("points", d.points.join(" "));
-    if (board.hidden) volume.draw(state, d.points);
+    if (board.hidden)
+      volume.draw(
+        state,
+        d.action === "wall"
+          ? [...walls(state).map((w) => w.points), d.points]
+          : [],
+        d.action === "wall" ? null : d.points,
+      );
   }
 };
 view.onlostpointercapture = (e) => {
   const d = drag;
   if (!d || e.pointerId !== d.id) return;
   drag = null;
-  if (d.action === "pen" && d.points.length > 1) {
+  if (
+    d.action === "wall" &&
+    d.points.length === 2 &&
+    Math.hypot(d.points[1][0] - d.x, d.points[1][1] - d.y) > 1
+  ) {
+    remember();
+    addWall(state, d.points);
+    save();
+  } else if (d.action === "pen" && d.points.length > 1) {
     remember();
     state.lines.push(d.points);
     save();
@@ -713,7 +851,7 @@ view.onlostpointercapture = (e) => {
     if (d.p.card) sendPose(d.p);
     else save();
   }
-  if (board.hidden && d.el) volume.draw(state);
+  if (d.el) drawWalls();
 };
 let sides = 20;
 for (const n of [4, 6, 8, 10, 12, 20]) {
@@ -760,6 +898,8 @@ window.onkeydown = (e) => {
     return;
   }
   const tools = {
+    m: "map",
+    b: "wall",
     v: "select",
     h: "hand",
     r: "ruler",
@@ -963,13 +1103,15 @@ if (id && !demo) {
     }
     fn();
   };
-  import("./table-room.js?v=party1")
+  import("./table-room.js?v=world1")
     .then(({ connectTable }) => {
       sendPose = connectTable(id, {
         notify,
         scene: () => state,
-        focus: (card) =>
-          select(pieces().findIndex((p) => p.card === card && p.mine)),
+        focus: (card) => {
+          mode("select");
+          focusPiece(pieces().findIndex((p) => p.card === card && p.mine));
+        },
         party: (list) =>
           apply(() => {
             const prev = pieces()[selected];
@@ -992,7 +1134,7 @@ if (id && !demo) {
         showScene: (data) =>
           apply(() => {
             shared = true;
-            state = data;
+            state = upgrade(data);
             selected = -1;
             past.length = future.length = 0;
             document.body.classList.add("shared");

@@ -156,7 +156,8 @@ server.listen(0, "127.0.0.1", async () => {
     if (process.env.SHOT) await p.screenshot({ path: "../outputs/mesa3.png" });
     await p.click("#flat");
     await p.waitForSelector("#board");
-    assert.equal(await p.locator("#pieces img").count(), 3);
+    assert.equal(await p.locator("#pieces img:not(.map)").count(), 3);
+    assert.equal(await p.locator("#pieces img.map").count(), 1);
     await p.reload();
     await p.waitForSelector("#pieces img:nth-child(3)");
     await p.click("#space");
@@ -232,6 +233,76 @@ server.listen(0, "127.0.0.1", async () => {
     await p.waitForSelector("#tilt[aria-pressed=true]");
     assert.ok(!(await p.locator("#orbit").isVisible()));
     assert.ok(!(await p.locator("#pad").isVisible()));
+    assert.deepEqual(errors, []);
+    await p.goto(base + "world");
+    await p.waitForSelector("#dice button");
+    async function drag(x, y, tx, ty) {
+      await p.mouse.move(x, y);
+      await p.mouse.down();
+      await p.mouse.move(tx, ty);
+      await p.mouse.up();
+    }
+    async function put(kind, files) {
+      await p.click("#import");
+      const choose = p.waitForEvent("filechooser");
+      await p.click('[data-kind="' + kind + '"]');
+      await (await choose).setFiles(files);
+      await p.waitForSelector("#import:enabled");
+    }
+    await put("map", ["assets/affirmation.png", "assets/investigadores.png"]);
+    assert.equal(await p.locator("img.map").count(), 2);
+    await p.click("#dismiss");
+    await p.click('[data-tool="wall"]');
+    await drag(780, 320, 780, 520);
+    const wall = p.locator(".wall-line");
+    await p.waitForSelector(".wall-line", { state: "attached" });
+    await p.click('[data-tool="map"]');
+    await drag(660, 424, 720, 424);
+    if (process.env.SHOT)
+      await p.screenshot({ path: "../outputs/map-wall.png" });
+    assert.ok(Math.abs((await wall.boundingBox()).x - 840) < 4);
+    await put("token", "assets/affirmation.png");
+    await drag(660, 424, 990, 424);
+    const moved = await p.locator(".round").boundingBox();
+    assert.ok(
+      moved.x > 720 && moved.x + moved.width / 2 < 840,
+      "fast drag stops at wall",
+    );
+    await p.click('[data-tool="erase"]');
+    await p.mouse.click(840, 420);
+    assert.equal(await wall.count(), 0);
+    await p.click("#undo");
+    assert.equal(await wall.count(), 1);
+    await p.click('[data-tool="hand"]');
+    for (let n = 0; n < 3; n++) await drag(1050, 420, 180, 420);
+    await put("map", "assets/affirmation.png");
+    const distant = p.locator("img.map").last();
+    assert.ok(await distant.evaluate((el) => parseFloat(el.style.left) > 200));
+    await p.click("#tilt");
+    await p.waitForSelector("#tilt[aria-pressed=true]");
+    await p.click("#dismiss");
+    await p.mouse.click(660, 424);
+    assert.ok(await p.locator("#properties").isVisible());
+    await p.click("#space");
+    await p.waitForSelector("#orbit");
+    await p.click("#flat");
+    await p.waitForSelector("#board");
+    const box3 = await distant.boundingBox();
+    assert.ok(Math.abs(box3.x + box3.width / 2 - 660) < 3);
+    await p.reload();
+    await p.waitForSelector("#dice button");
+    assert.equal(await p.locator("img.map").count(), 3);
+    await p.click('[data-tool="map"]');
+    await p.selectOption("#mapList", { index: 3 });
+    assert.ok(
+      Math.abs(
+        (await distant.boundingBox()).x +
+          (await distant.boundingBox()).width / 2 -
+          660,
+      ) < 3,
+    );
+    await p.click('[data-tool="wall"]');
+    assert.equal(await wall.count(), 1);
     assert.deepEqual(errors, []);
     console.log("Tabletop OK");
   } catch (e) {

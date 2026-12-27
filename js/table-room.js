@@ -23,7 +23,8 @@ function pack(state) {
   }
   const piece = (p) => ({ ...p, file: file(p.file), preview: file(p.preview) });
   const info = {
-    map: state.map ? piece(state.map) : null,
+    aspect: state.aspect,
+    walls: state.walls,
     pieces: state.pieces.map(piece),
     grid: state.grid,
     lines: state.lines,
@@ -55,6 +56,22 @@ async function unpack(blob) {
     end += size;
     return part;
   });
+  function checkWalls(lines = []) {
+    if (
+      !Array.isArray(lines) ||
+      !lines.every(
+        (line) =>
+          Array.isArray(line) &&
+          line.length === 2 &&
+          line.every(
+            (p) =>
+              Array.isArray(p) && p.length === 2 && p.every(Number.isFinite),
+          ),
+      )
+    )
+      throw Error();
+    return lines;
+  }
   function piece(p) {
     if (!files[p.file] || ![p.aspect].every(Number.isFinite) || p.aspect <= 0)
       throw Error();
@@ -68,6 +85,8 @@ async function unpack(blob) {
       pitch,
       rotation,
       aspect,
+      solid: p.solid !== false,
+      walls: kind === "map" ? checkWalls(p.walls) : undefined,
       file: files[p.file],
       preview: files[p.preview],
     };
@@ -76,7 +95,9 @@ async function unpack(blob) {
   if (
     pieces.some(
       (p) =>
-        !["actor", "token", "model", "object"].includes(p.kind) ||
+        !["map", "actor", "token", "model", "object"].includes(p.kind) ||
+        p.size <= 0 ||
+        p.size > 2000 ||
         ![p.x, p.y, p.size, p.rotation].every(Number.isFinite),
     )
   )
@@ -95,6 +116,9 @@ async function unpack(blob) {
   )
     throw Error();
   return {
+    aspect:
+      Number.isFinite(info.aspect) && info.aspect > 0 ? info.aspect : undefined,
+    walls: checkWalls(info.walls),
     map: info.map ? piece(info.map) : null,
     pieces,
     grid: !!info.grid,

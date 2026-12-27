@@ -509,10 +509,91 @@ footer {
 #board:not([data-tool="select"]) #pieces img {
   pointer-events: none;
 }
-#board.has-map {
-  box-shadow:
-    0 6px #403435,
-    0 10px 35px #05071477;
+#grid {
+  z-index: 1;
+}
+#mapList {
+  position: fixed;
+  top: calc(var(--top) + 12px);
+  left: 20px;
+  max-width: min(260px, 50vw);
+  padding: 9px 12px;
+  font: inherit;
+  background: var(--panel);
+  color: var(--gold);
+  border: 1px solid var(--edge);
+  border-radius: 10px;
+}
+.clean #mapList {
+  display: none;
+}
+@media (max-width: 980px), (max-height: 700px) {
+  #mapList {
+    top: auto;
+    bottom: 90px;
+    left: 50%;
+    transform: translateX(-50%);
+    max-width: 38vw;
+  }
+}
+@media (max-height: 720px) {
+  #tools button {
+    height: 32px;
+  }
+  #tools {
+    gap: 2px;
+  }
+}
+#ink {
+  z-index: 2;
+  overflow: visible;
+}
+#pieces img:not(.map) {
+  z-index: 3;
+}
+#pieces img.map {
+  pointer-events: none;
+}
+#board[data-tool="map"] #pieces img.map {
+  pointer-events: auto;
+  cursor: move;
+}
+#pieces img.map:is(.active, .hovered) {
+  filter: none;
+  outline: 2px solid var(--gold);
+  outline-offset: 2px;
+}
+#ink .wall-line {
+  stroke: #ff6579;
+  stroke-width: 6;
+  stroke-dasharray: 16 5;
+}
+#solidRow {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 14px;
+}
+#solid {
+  width: 17px;
+  height: 17px;
+  margin: 0;
+}
+.shared :is([data-tool="wall"], [data-tool="map"]) {
+  display: none;
+}
+#tools {
+  max-height: calc(100dvh - var(--top) - 36px);
+  overflow: auto;
+  scrollbar-width: thin;
+}
+#tools button {
+  flex-shrink: 0;
+}
+@media (max-height: 500px) {
+  #tools {
+    max-width: calc(100vw - 16px);
+  }
 }
 .ping {
   position: absolute;

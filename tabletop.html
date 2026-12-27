@@ -4,7 +4,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width,initial-scale=1" />
     <title>Mesa virtual • Shattered Reverie</title>
-    <link rel="stylesheet" href="css/tabletop.css?v=walk3" />
+    <link rel="stylesheet" href="css/tabletop.css?v=world1" />
   </head>
   <body>
     <header>
@@ -108,7 +108,17 @@
       <button
         data-tool="hand"
         data-icon="hand"
-        title="Arrastar mapa (H)"
+        title="Mover a câmera (H)"
+      ></button>
+      <button
+        data-tool="map"
+        data-icon="map"
+        title="Mover e ajustar mapas (M)"
+      ></button>
+      <button
+        data-tool="wall"
+        data-icon="wall"
+        title="Desenhar paredes de colisão (B)"
       ></button>
       <button
         data-tool="ruler"
@@ -130,13 +140,15 @@
         aria-pressed="false"
       ></button>
     </nav>
+    <select id="mapList" aria-label="Localizar mapa" hidden></select>
     <aside class="glass" hidden id="properties">
       <div class="title">
         <strong id="selectedName"></strong
         ><button id="dismiss" title="Fechar" data-icon="close"></button>
       </div>
       <label
-        >Tamanho<input type="range" id="size" min="2" max="100" step=".25"
+        >Tamanho <output id="sizeValue"></output
+        ><input type="range" id="size" min="2" max="100" step=".25"
       /></label>
       <label
         >Horizontal <output id="rotationValue"></output
@@ -147,6 +159,9 @@
         ><input type="range" id="pitch" min="0" max="360"
       /></label>
       <button id="straight">Zerar rotação</button>
+      <label id="solidRow"
+        ><input type="checkbox" id="solid" /> Bloquear passagem</label
+      >
       <div class="row">
         <button id="duplicate">Duplicar</button
         ><button id="remove">Remover</button>
@@ -169,7 +184,12 @@
         <button data-close data-icon="close" title="Fechar"></button>
       </div>
       <button data-kind="map" data-icon="map">
-        <span>Mapa<small>Define o fundo da mesa</small></span>
+        <span
+          >Mapas<small
+            >Adicione imagens ao chão e arraste com a ferramenta Mapas
+            (M)</small
+          ></span
+        >
       </button>
       <button data-kind="object" data-icon="layers">
         <span>Objetos<small>Imagens móveis com transparência</small></span>
@@ -227,6 +247,17 @@
     <dialog id="guide">
       <h2>Mesa virtual</h2>
       <p>
+        Importe um ou mais mapas. Use M para mover, girar ou redimensionar cada
+        imagem e V para voltar às peças. Arraste com o botão do meio para
+        percorrer a mesa. F volta à origem.
+      </p>
+      <p>
+        Use B e arraste de ponta a ponta para desenhar uma parede. Deixe
+        aberturas nas portas. Paredes dentro de um mapa acompanham a imagem. Use
+        a borracha para remover trechos. Desmarque Bloquear passagem em objetos
+        decorativos.
+      </p>
+      <p>
         Na campanha, abra Minha ficha para colocar seu personagem na mesa.
         Posição e rotação são compartilhadas. O mestre pode publicar o cenário
         pelo mesmo menu. A mesa avulsa fica neste navegador.
@@ -266,6 +297,6 @@
       </footer>
     </dialog>
     <script src="js/sfx.js?v=cue1"></script>
-    <script type="module" src="js/tabletop.js?v=walk3"></script>
+    <script type="module" src="js/tabletop.js?v=world1"></script>
   </body>
 </html>

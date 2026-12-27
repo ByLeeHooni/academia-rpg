@@ -554,9 +554,7 @@ def fixtures(face, box, disk, paint):
             box(1.49 * k, 1.63, 22, 2.8, 0.81, 9, steel)
             rod((k, 2.33, 23), (k, 2.33, 29), 0.5, ink)
 
-    def arch():
-        # Tangent chords between the centres of the octagonal hall's ceiling brackets.
-        span = 141 * sin(pi / 8)
+    def arch(span):
         for j in range(28):
             a = j * pi / 28
             b = (j + 1) * pi / 28

@@ -745,10 +745,6 @@ for k in [-1,1]:
     leafy(915+29*k,328)
     camera(915+k*35,346)
     monitor(915+k*63,507,45,k*.21)
-# Arched transoms and lamp posts over the main passageways.
-for j in range(8):
-    frame(915,618,j*pi/4)
-    place(models.arch,0,-141*cos(pi/8))
 frame(915,618)
 for i,(radius,col) in enumerate([(124,black),(121,gold),(119,trim),(110,'6d2437'),(105,gold),(104,'341a32'),(84,black),(82,'92243f'),(80,trim),(51,gold),(50,black),(31,'b5284e'),(29,trim)]):
     disk(0,0,.12+.014*i,radius,col,0,64)
@@ -772,18 +768,8 @@ for j in range(8):
     tip=19 if j%2==0 else 11
     for side,shade in [(-1,'c08543'),(1,'ffe3ab')]:
         face([(0,tip,.42),(side*2.85,6.9,.42),(0,4.5,.42)],shade)
-# A continuous ceiling arcade. The hall's radial exits do not follow the
-# octagon, so only the actual wall returns below carry floor-height trim.
-for i in range(8):
-    frame(915,618,tau*i/8+pi/8)
-    for lo,hi,lower,upper,shade in [
-        (61.5,62.4,2.4,3.7,gold),(62.4,64,3.7,4.2,trim),
-        (64,64.6,4.25,4.65,gold),(64.6,68,4.65,5.3,'76332c'),
-        (68,69,5.3,5.8,gold),(69,81,5.8,5.8,trim),(81,83,5.8,6.3,black)]:
-        models.rod((0,141,lo),(0,141,hi),lower,shade,16,upper)
-# Cover exposed panel ends on the angled approaches, including the tiny
-# returns where a straight corridor joins a diagonal wall.
-frame(0,0)
+# The wall contour is the single source of truth for the piers and
+# spring points. Each passage has its own width and orientation.
 corner_caps=[]
 for ring in [gallery_lining.exterior,*gallery_lining.interiors]:
     for x,y in list(ring.coords)[:-1]:
@@ -791,10 +777,32 @@ for ring in [gallery_lining.exterior,*gallery_lining.interiors]:
         if any(hypot(x-a,y-b)<6 for a,b in corner_caps):continue
         if min(hypot(x-a,y-b)-w*.5 for a,b,r,w in windows)<1:continue
         corner_caps.append((x,y))
-        for lo,hi,r,c in [(0,3,3.38,trim),(3,3.68,3.32,gold),(3.68,21,2.96,wood),
-                         (21,23.8,3.26,trim),(23.8,24.5,3.38,gold),(24.5,75,2.91,'583032'),
-                         (75,76,3.32,gold),(76,83,3.38,trim)]:
-            models.rod((x,y,lo),(x,y,hi),r,c,12)
+def jamb(near):
+    p=min(corner_caps,key=lambda point:math.dist(point,near))
+    assert math.dist(p,near)<3, (near,p)
+    return p
+supports=set()
+for left,right in [
+    ((848,488),(958,478)),       # tribunal / north
+    ((1011,517),(1071,578)),     # dining room
+    ((1071,578),(1055,662)),     # east wing
+    ((986,744),(872,758)),       # south wing and exit
+    ((778,678),(820,516)),       # west wing
+]:
+    a,b=jamb(left),jamb(right)
+    supports.update((a,b))
+    frame((a[0]+b[0])/2,(a[1]+b[1])/2,atan2(b[1]-a[1],b[0]-a[0]))
+    place(models.arch,0,0,0,0,math.dist(a,b)/2)
+frame(0,0)
+for x,y in corner_caps:
+    for lo,hi,r,c in [(0,3,3.38,trim),(3,3.68,3.32,gold),(3.68,21,2.96,wood),
+                      (21,23.8,3.26,trim),(23.8,24.5,3.38,gold),(24.5,75,2.91,'583032'),
+                      (75,76,3.32,gold),(76,83,3.38,trim)]:
+        models.rod((x,y,lo),(x,y,hi),r,c,12)
+    if (x,y) in supports:
+        for lo,hi,r1,r2,c in [(59,59.66,3.11,3.4,gold),(59.66,62.5,3.4,4.38,trim),
+                              (62.5,63.22,4.38,4.38,gold),(63.22,64,4.38,3.27,wood)]:
+            models.rod((x,y,lo),(x,y,hi),r1,c,16,r2)
 for j,title in enumerate(['TRIBUNAL','REFEITÓRIO','ALA LESTE','08  -  14','SAÍDA','BANHOS','01  -  07','ENFERMARIA']):
     frame(915,618,tau*j/8)
     box(0,-67,60,56,3,23,trim,'Ceiling')

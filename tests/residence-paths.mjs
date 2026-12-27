@@ -331,6 +331,32 @@ assert.deepEqual(
 const lines = m.barriers.map((l) =>
   l.map(([x, y]) => [x * 1708 + 909, y * 1708 + 630.5]),
 );
+// The centre of each arch end must sit on an actual gallery wall corner.
+// Check transformed GLB coordinates against the independent collision plan.
+const arches = scene.nodes.filter((n) =>
+  n.extras?.fixture?.startsWith("Solid_arch"),
+);
+assert.equal(arches.length, 5);
+for (const arch of arches) {
+  const bounds =
+    scene.accessors[scene.meshes[arch.mesh].primitives[0].attributes.POSITION];
+  for (const x of [bounds.min[0], bounds.max[0]]) {
+    const p = new T.Vector3(x, 0, 0)
+      .applyQuaternion(
+        new T.Quaternion().fromArray(arch.rotation ?? [0, 0, 0, 1]),
+      )
+      .add(new T.Vector3().fromArray(arch.translation));
+    const distance = Math.min(
+      ...lines
+        .flat()
+        .map(([u, v]) => Math.hypot(p.x * 25 + 909 - u, p.z * 25 + 630.5 - v)),
+    );
+    assert.ok(
+      distance < 1.1,
+      "Arch end off corner: " + arch.name + " " + distance,
+    );
+  }
+}
 const gap = 3,
   width = 600,
   height = 400;

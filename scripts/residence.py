@@ -225,12 +225,19 @@ def wallskin(w):
                 for h in (24,44,74):
                     box(0,1.44*k,h,w,.67,1.32,wood)
                     box(0,1.84*k,h+.67,w,.33,.35,gold)
-                bays=max(1,round(w/46))
-                for j in range(1,bays):
-                    px=w*(j/bays-.5)
-                    box(px,1.55*k,24,2.2,.71,51,trim)
-                    box(px,1.98*k,24,.34,.27,51,gold)
-            art(tex,0,y,24,w*k,52,w/(39 if guest else 57),1.34 if guest else 1,[.74,.74,1,1])
+                # The source is a framed wall panel. Mirror the plaster and
+                # wainscot separately so the frame never repeats in the room.
+                bays=max(1,round(w/57))
+                for j in range(bays):
+                    a=w*(j/bays-.5)
+                    b=w*((j+1)/bays-.5)
+                    u,v=(10/256,246/256) if j%2==0 else (246/256,10/256)
+                    for lo,hi,top,bottom in [(24,44,164,248),(44,76,10,151)]:
+                        paint(tex,[(a,y,hi),(b,y,hi),(b,y,lo),(a,y,lo)],
+                              [(u,top/256),(v,top/256),(v,bottom/256),(u,bottom/256)],
+                              [1,1,.79,.79])
+            else:
+                art(tex,0,y,24,w*k,52,w/(39 if guest else 57),1.34 if guest else 1,[.74,.74,1,1])
             art('135_15',0,k*1.26,4,w*k,17,w/34,1,[.72,.72,.34,.34])
 def dorm_panel(tex, name, half, side):
     # Mirror only clean wood from the left half of the original atlas. Its
@@ -749,8 +756,9 @@ place(dining.service,1218,346,0,pi)
 
 for x in (1108,1342):place(dining.palm,x,319)
 place(models.menu,1306,325,0,pi)
-camera(1107,200);camera(1328,182)
-monitor(1352,168,36)
+camera(1107,200);camera(1318,176)
+# Aim the suspended screen across all three tables, clear of the drapery.
+monitor(1357,179,40,atan2(110,70))
 zone='Cozinha'
 for y in [186,298]:furniture(1482,y,152,27)
 # Twin basins. The source counter also carried baked taps and shadows.

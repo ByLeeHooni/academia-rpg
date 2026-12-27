@@ -303,7 +303,7 @@ function elements(id, type) {
   return new type(
     glb.buffer,
     glb.byteOffset + start,
-    acc.count * (acc.type === "VEC3" ? 3 : 1),
+    acc.count * (acc.type === "VEC3" ? 3 : acc.type === "VEC2" ? 2 : 1),
   );
 }
 const trim = new T.BufferGeometry();
@@ -376,6 +376,58 @@ function exportedMesh(node) {
   if (node.scale) mesh.scale.fromArray(node.scale);
   mesh.updateMatrixWorld();
   return mesh;
+}
+// Do not repeat the dark outer frame of the original dining panel.
+const panelNode = scene.nodes.find((n) => n.name === "Refeitorio__135_30");
+const uvIndex =
+  scene.meshes[panelNode.mesh].primitives[0].attributes.TEXCOORD_0;
+const panelUV = elements(uvIndex, Float32Array);
+assert.ok(
+  panelUV.every((s, i) => i % 2 === 1 || (s > 0.03 && s < 0.97)),
+  "Dining plaster includes the vertical frame",
+);
+// At seated eye height even the end chairs should face the front of the CRT
+// with an unobstructed view across the other tables.
+const diningNodes = scene.nodes.filter((n) => n.name.startsWith("Refeitorio"));
+const tv = exportedMesh(
+  diningNodes.find((n) => n.name === "Refeitorio_monitor"),
+);
+const screen = tv.localToWorld(new T.Vector3(0, 0.4, 0.2672));
+const normal = new T.Vector3(0, 0, 1).applyQuaternion(tv.quaternion);
+const obstacles = diningNodes
+  .filter((n) => n.name !== "Refeitorio_monitor")
+  .map(exportedMesh);
+for (const chair of diningNodes.filter(
+  (n) => n.extras?.fixture === "Solid_banquet",
+)) {
+  const eye = new T.Vector3(...chair.translation);
+  eye.y = 1.42;
+  const line = screen.clone().sub(eye);
+  const ray = new T.Raycaster(eye, line.clone().normalize(), 0, line.length());
+  assert.ok(
+    ray.ray.direction.dot(normal) < -Math.cos(Math.PI / 4),
+    chair.name + " sees TV edge",
+  );
+  for (const x of [-0.36, 0.36])
+    for (const y of [0.18, 0.62]) {
+      const corner = tv.localToWorld(new T.Vector3(x, y, 0.2672)).sub(eye);
+      const sight = new T.Raycaster(
+        eye,
+        corner.clone().normalize(),
+        0,
+        corner.length(),
+      );
+      assert.equal(
+        sight.intersectObjects(obstacles, false).length,
+        0,
+        chair.name + " corner blocked",
+      );
+    }
+  assert.equal(
+    ray.intersectObjects(obstacles, false).length,
+    0,
+    chair.name + " has blocked sightline",
+  );
 }
 const diningWalls = ["Refeitorio", "Portais", "Galeria"].map((name) =>
   exportedMesh(scene.nodes.find((n) => n.name === name)),

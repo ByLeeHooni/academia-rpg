@@ -237,51 +237,121 @@ def fixtures(face, box, disk, paint):
         for h in [48, 72]:
             box(-1.5, -4, h, 1.3, 10, 1.2, black)
 
+    # One metre wide. Every profile is built bottom to top. Keep the
+    # perimeter continuous at material transitions, including the hem.
+    def profile(x, y, rows, fabric=False):
+        prev = None
+        for z, w, d, radius, c in rows:
+            row = []
+            for i, (sx, sy) in enumerate([(1, 1), (-1, 1), (-1, -1), (1, -1)]):
+                for j in range(9):
+                    a = (i + j / 8) * pi / 2
+                    u = sx * (w - radius) + radius * cos(a)
+                    v = sy * (d - radius) + radius * sin(a)
+                    row.append((x + u, y + v, z))
+            if prev is None:
+                face(row[::-1], c, .42)
+            else:
+                for j in range(len(row)):
+                    k = .82 + .12 * (row[j][1] - y) / d - .06 * (row[j][0] - x) / w
+                    face([prev[j-1], prev[j], row[j], row[j-1]], c, k)
+            prev = row
+        if fabric:
+            # Use the clean linen area, never the painted feet or pillow.
+            paint("103_2", row, [(.42 + (u-x)*.028, .58 + (v-y)*.012) for u,v,_ in row])
+        else:
+            face(row, c)
+
+
+    def nightstand():
+        profile(0,0,[
+            (.16,5.88,7.88,.65,"412324"),(.78,5.88,7.88,.65,wood),
+            (1.04,6.5,8.5,.92,"713822"),(1.25,6.5,8.5,.92,gold),
+            (1.43,6.45,8.45,.87,"653327"),(12.38,6.45,8.45,.87,"8c492c"),
+            (12.55,6.7,8.7,1.12,"582a23"),(12.82,6.8,8.8,1.22,bronze),
+            (13,6.94,8.94,1.36,cream),(13.53,6.94,8.94,1.36,"e6cb9c"),
+            (13.7,6.74,8.74,1.16,cream)
+        ])
+        for h in (4.44,9.74):
+            shell(0,8.45,h,[
+                (0,11.7,5,.28,ink),(.13,11.56,4.86,.26,"5b3027"),
+                (.34,11.18,4.48,.21,"a55d39"),(.34,10.37,3.67,.17,"8d4128"),
+                (.23,10.06,3.36,.14,"573025")
+            ])
+            for x in (-1.65,1.65):
+                rod((x,8.68,h),(x,9.52,h),.22,bronze,12)
+            rod((-1.86,9.52,h),(1.86,9.52,h),.24,gold,16)
+        shell(0,0,15.93,[
+            (-2,7.5,4,.32,black),(-1.74,8,4.46,.48,ink),
+            (1.84,8,4.46,.48,black),(2.05,7.61,4.07,.36,"674538"),
+            (2.06,6.29,2.36,.19,ink)
+        ])
+
     def dorm_bed():
-        box(0, 0, 3, 26, 52, 5, wood)
+        # The feet terminate under the rail. Inset brass ferrules have a
+        # small shoulder at each end instead of passing through the frame.
         for k in [-1, 1]:
             for m in [-1, 1]:
-                box(12 * k, 25 * m, 0.25, 2, 2, 9, bronze)
-            box(12 * k, -25, 8, 2, 2.6, 10, gold)
-        box(0, -25, 7, 24, 2, 10, "ba874e")
-        for j in range(18):
-            a = -12 + j * 24 / 18
-            b = a + 24 / 18
-            za = 17 + 5 * (1 - (a / 12) ** 2)
-            zb = 17 + 5 * (1 - (b / 12) ** 2)
-            for k in [-1, 1]:
-                y = -25 + k
-                face([(a, y, 17), (b, y, 17), (b, y, zb), (a, y, za)], "ba874e")
-                rod((a, y, za), (b, y, zb), 0.43, "ffda89", 6)
-                rod((a, y, za - 1.2), (b, y, zb - 1.2), 0.13, "673526", 5)
-            face([(a, -26, za), (a, -24, za), (b, -24, zb), (b, -26, zb)], gold)
-        box(0, 0, 8, 26, 51, 4, cream)
-        box(0, 6, 11, 26.65, 38, 2.5, "adbed7")
-        box(0, -11, 13.5, 26.68, 4, 0.36, "eef0ff")
-        box(0, 23, 13.5, 26.66, 0.67, 0.16, steel)
-        for j in range(10):
-            for k in range(6):
+                profile(11.35*k, 24*m, [
+                    (.16,.79,.79,.23,"4a2822"), (.35,.83,.83,.26,bronze),
+                    (.52,.83,.83,.26,gold), (.6,.81,.81,.24,"643420"),
+                    (2.58,.98,.98,.32,wood), (2.76,1.05,1.05,.34,bronze),
+                    (2.93,1.05,1.05,.34,gold), (3,1,1,.28,"5d3023")
+                ])
+        profile(0, 0, [
+            (3,12.65,25.65,1.12,"41202a"), (3.32,13,26,1.45,"5b2920"),
+            (3.56,13,26,1.45,"bc8943"), (3.66,12.94,25.94,1.4,"efcc85"),
+            (3.78,12.85,25.85,1.32,"56241e"), (6.92,12.85,25.85,1.32,"914226"),
+            (7.06,13.1,26.1,1.58,"592718"), (7.36,13.14,26.14,1.62,"a46736"),
+            (7.55,13,26,1.48,"dfae68"), (7.55,12.7,25.7,1.18,"60301e")
+        ])
 
-                def puff(i, m):
-                    u = i * 0.2 - 1
-                    v = m / 3 - 1
-                    return (
-                        u * (9 + v * v),
-                        -18 + v * (4.4 + 0.66 * u * u),
-                        12.5 + 3 * (1 - u * u) * (1 - v * v),
-                    )
+        # The moulded crown spans the entire headboard, with mitred ends.
+        prev = None
+        for j in range(25):
+            x = j - 12
+            h = 17.8 + 4.6 * (1 - (x / 12)**2)
+            rim = [(x,y,z) for y,z in [
+                (-25.92,7.55),(-25.92,h-.28),(-25.72,h),(-24.42,h),
+                (-24.16,h-.26),(-24.16,h-.65),(-24.35,h-.83),
+                (-24.54,h-.83),(-24.54,h-1.38),(-24.33,h-1.61),
+                (-24.33,h-1.86),(-24.57,h-2.13),(-24.57,7.55)
+            ]]
+            if prev:
+                for i,c in enumerate(["452621","733522",bronze,"edc078","ffde94",
+                                      "bd8047","572a22","673427","9c5930","ffcd73",
+                                      "a26c3b","51201b","8b482d"]):
+                    face([prev[i-1],rim[i-1],rim[i],prev[i]],c)
+            if j in [0,24]:
+                face(rim,"7b4329")
+            prev = rim
 
-                face(
-                    [puff(j, k), puff(j + 1, k), puff(j + 1, k + 1), puff(j, k + 1)],
-                    "e5efff",
-                    0.98 - abs(k - 2.5) * 0.06,
-                )
-        box(0, -18, 12, 18, 8.8, 0.5, "c7d4df")
-        paint(
-            "103_2",
-            [(-13, -8.9, 13.53), (13, -8.9, 13.53), (13, 24.7, 13.53), (-13, 24.7, 13.53)],
-            [(0.06, 0.36), (0.81, 0.36), (0.81, 0.81), (0.06, 0.81)],
-        )
+        profile(0,.55,[
+            (7.55,11.84,24.38,1.2,"968679"), (7.7,12.25,24.8,1.6,"dbcbaf"),
+            (8.07,12.52,25.05,1.88,cream), (8.35,12.54,25.07,1.9,"c4b59f"),
+            (8.5,12.52,25.05,1.88,"fff0d8"), (10.93,12.52,25.05,1.88,"fff4e1"),
+            (11.24,12.46,25,1.82,"c7bfae"), (11.36,12.48,25,1.82,cream),
+            (11.75,12.29,24.84,1.64,cream),(12.06,11.79,24.32,1.14,"fff4eb")
+        ])
+        profile(0,6.35,[
+            (11.43,12.4,19.22,1.63,"697184"),(11.51,12.88,19.63,2.1,"94a2b6"),
+            (11.68,12.98,19.72,2.2,"cbd7e7"),(11.82,12.99,19.74,2.21,"5f708e"),
+            (12.36,12.94,19.7,2.17,"a8bedb"),(12.96,12.6,19.36,1.84,"bccfe7"),
+            (13.32,12.12,18.88,1.36,"d1ddf0"),(13.48,11.5,18.26,.74,"dfe9f5")
+        ], True)
+        profile(0,-10.45,[
+            (13.48,11.49,1.43,.59,"7b8496"),(13.56,11.77,1.65,.65,"cad3e3"),
+            (13.86,11.67,1.6,.6,"eff2fc"),(13.99,11.35,1.36,.41,"fff9ec")
+        ])
+        # A sewn pillow with a rolled seam, rounded shoulders and a shallow
+        # central depression. Both sides close against the mattress.
+        profile(0,-18.67,[
+            (12.06,7.8,3.43,1.68,"acb3c4"),(12.36,9.05,4.35,1.8,"d4ddea"),
+            (12.92,9.64,4.78,1.55,"f7f4ef"),(13.05,9.8,4.94,1.55,"a8b4cb"),
+            (13.17,9.64,4.78,1.55,"e0eaf7"),(13.99,9.22,4.43,1.94,"eef2ff"),
+            (14.7,8.44,3.9,2.3,"f3f8ff"),(15.15,7.6,3,2.46,"fbfcff"),
+            (15.28,6.4,2.18,1.9,"ffffff"),(15.12,4.6,1.43,1.23,"e4eaf6")
+        ])
 
     def side_table():
         disk(0, 0, 1, 2.5, wood, 15, 12)
@@ -515,6 +585,7 @@ def fixtures(face, box, disk, paint):
         lamp=lamp,
         pipes=pipes,
         dorm_bed=dorm_bed,
+        nightstand=nightstand,
         side_table=side_table,
         shower=shower,
         hospital_bed=hospital_bed,

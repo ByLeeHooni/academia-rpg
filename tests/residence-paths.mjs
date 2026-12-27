@@ -25,6 +25,8 @@ for (const mesh of scene.meshes) {
 // Require the actual shared mesh to have depth, textured surfaces and no cutout.
 for (const [kind, total] of [
   ["monitor", 20],
+  ["dorm_bed", 14],
+  ["nightstand", 14],
   ["chair_0", 14],
   ["chair_1", 18],
   ["washer", 4],
@@ -78,6 +80,28 @@ for (const id of openings) {
     assert.notDeepEqual(leaves[0].translation, leaves[1].translation);
   }
 
+  if (Number(id) < 14) {
+    const leaf = leaves[0];
+    const fittings = leaf.children.map((i) => scene.nodes[i]);
+    assert.deepEqual(
+      fittings.map((n) => n.name),
+      ["Handle_" + id],
+    );
+    const primitive = scene.meshes[leaf.mesh].primitives[0];
+    // The old silver lever and its shadow are baked into the right half
+    // of the wood atlas. The new raised panels must sample clean grain.
+    const uv = scene.accessors[primitive.attributes.TEXCOORD_0];
+    const buf = scene.bufferViews[uv.bufferView];
+    const start =
+      28 + glb.readUInt32LE(12) + (buf.byteOffset || 0) + (uv.byteOffset || 0);
+    for (let i = 0; i < uv.count; i++) {
+      const p = start + i * (buf.byteStride || 8);
+      const u = glb.readFloatLE(p),
+        v = glb.readFloatLE(p + 4);
+      assert.ok(u < 0.46 || v < 0.45 || v > 0.72, leaf.name);
+    }
+  }
+
   // Exercise real exported pivots on a translated and rotated table.
   const group = new T.Group();
   group.position.set(7, 0, -4);
@@ -117,6 +141,11 @@ for (const id of openings) {
   draw(null, [center], 1850, true);
   assert.ok(objects.every((o) => Math.abs(o.rotation.y) === Math.PI / 2));
 }
+const levers = scene.nodes.filter((n) =>
+  /^Handle_0[0-9]$|^Handle_1[0-3]$/.test(n.name),
+);
+assert.equal(levers.length, 14);
+assert.equal(new Set(levers.map((n) => n.mesh)).size, 1);
 const dormTex = scene.images.find((i) => i.name === "103_8");
 const bin = 20 + glb.readUInt32LE(12) + 8;
 const png = bin + scene.bufferViews[dormTex.bufferView].byteOffset;

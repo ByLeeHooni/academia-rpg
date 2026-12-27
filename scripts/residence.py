@@ -174,6 +174,76 @@ def wallskin(w):
         else:
             art(tex,0,y,24,w*k,52,w/(39 if guest else 57),1.34 if guest else 1,[.74,.74,1,1])
             art('135_15',0,k*1.26,4,w*k,17,w/34,1,[.72,.72,.34,.34])
+def dorm_panel(tex, name, half, side):
+    # Mirror only clean wood from the left half of the original atlas. Its
+    # right half contains a painted lock, lever and drop shadow. Route the
+    # stepped moulding in the mesh on both sides instead.
+    last = None
+    for x, z, relief, shade in [
+        (half,29.585,0,.68),(half-.23,29.36,.11,1.24),
+        (half-.57,29.02,.11,.91),(half-.9,28.69,0,.64),
+        (8.4,22.5,0,1.03),(8.12,22.22,.16,1.69),
+        (7.85,21.95,.16,1.12),(7.7,21.8,.08,.52),
+        (7.58,21.68,.11,1.25),(7.24,21.34,-.19,.63),
+        (6.98,21.08,-.22,.5),(6.5,20.6,0,1.34),(6.38,20.48,0,.95)
+    ]:
+        rim=[(u*x,side*(.82+relief),29.985+v*z)
+             for u,v in [(-1,-1),(0,-1),(1,-1),(1,1),(0,1),(-1,1)]]
+        def surface(pts, light):
+            # Sample the flat grain between the hinge strip and the old panel.
+            uv=[(.278-.11*abs(p[0])/half,.907-.0133*p[2]) for p in pts]
+            paint(tex,pts,uv,[light*(.74+.006*p[2]) for p in pts],name)
+        if last:
+            for j in range(6):
+                surface([last[j-1],last[j],rim[j],rim[j-1]],shade)
+        last=rim
+    for j in [0,1]:
+        surface([rim[j],rim[j+1],rim[4-j],rim[5-j]],1.03)
+
+
+leverMounts=[]
+def lever(name, x, side):
+    # Revolved escutcheon and spindle through the wood, then a swept
+    # flattened grip. All dimensions use the same 25 units/m as the room.
+    z=0
+    segments=36
+    def sheen(t):
+        return .68+.31*sin(t)+.12*cos(t)+.29*max(0,sin(3*t))**8
+    def sweep(rings, axis):
+        prev=None
+        for center,rx,rz,tone in rings:
+            row=[]
+            for j in range(segments):
+                t=tau*j/segments
+                a,b=rx*cos(t),rz*sin(t)
+                row.append((x+a,side*center,z+b) if axis else (x-center,side*(2.81+a),z+b))
+            if prev:
+                for j in range(segments):
+                    t=tau*j/segments
+                    lo,hi=sheen(t-tau/segments),sheen(t)
+                    face([prev[j-1],prev[j],row[j],row[j-1]],tone,[lo,hi,hi,lo],name)
+            prev=row
+        face(prev,tone,.95,name)
+    sweep([(.81,1.32,1.32,'30202a'),(.92,1.32,1.32,'342531'),
+           (.98,1.26,1.26,'cd9b56'),(1.06,1.24,1.24,'ffe1a1'),
+           (1.12,1.17,1.17,'fff3c7'),(1.12,1.04,1.04,'b47733'),
+           (1.09,.98,.98,'55332e'),(1.09,.73,.73,'493337'),
+           (1.18,.66,.66,'f4c678'),(1.24,.56,.56,'fff5cb'),
+           (1.33,.54,.54,'7b5036'),(1.42,.48,.48,'e2aa5d'),
+           (2.8,.43,.43,'d9a769')],True)
+    sweep([(-.48,.16,.18,'d3a360'),(-.41,.36,.4,'bd854f'),
+           (-.25,.48,.5,'ffe2a5'),(.14,.51,.51,'f1bd75'),
+           (.5,.42,.4,'df9954'),(.92,.33,.29,'e0ac60'),
+           (1.19,.39,.34,'fff1b6'),(1.28,.39,.34,'a0673a'),
+           (1.38,.37,.32,'674136'),(3.9,.43,.37,'733f2a'),
+           (4.47,.46,.4,'975530'),(4.55,.47,.41,'503031'),
+           (4.66,.47,.41,'f7c476'),(4.76,.44,.38,'ffe5ab'),
+           (4.91,.3,.27,'d89952'),(4.96,.12,.12,'c18542')],False)
+    # Cap the end facing the jamb.
+    face([(x+.48,side*(2.81+.16*cos(tau*j/segments)),z+.18*sin(tau*j/segments))
+          for j in range(segments)],'d3a360',1,name)
+
+
 def doorway(i,label,w,part):
     tex='103_8' if i<14 else {'REFEITÓRIO':'101_7','COZINHA':'101_11','LAVANDERIA':'101_12','DEPÓSITO':'101_9','BANHO':'101_15','SAÍDA':'101_20','TRIBUNAL':'101_7'}.get(label,'014_0')
     # The brass casing is stationary. The source atlases include some of it
@@ -199,13 +269,22 @@ def doorway(i,label,w,part):
     for left,right,name in leaves:
         lo=u0+(u1-u0)*(left+a)/(2*a)
         hi=u0+(u1-u0)*(right+a)/(2*a)
+        # Keep the original glazing, cropping away the painted pull bars.
+        if tex in ['101_7','101_11']:
+            inset=.048 if tex=='101_7' else .082
+            if left>0:lo=.5+inset
+            else:hi=.5-inset
         for u,sample in [(left,lo+.02),(right,hi-.02)]:
+            if tex=='103_8':sample=.21
             paint(tex,[(u,-.82,.4),(u,.82,.4),(u,.82,59.57),(u,-.82,59.57)],
                  [(sample,.92),(sample+.008,.92),(sample+.008,.15),(sample,.15)],.42,name)
         for h in [.4,59.57]:
             paint(tex,[(left,-.82,h),(right,-.82,h),(right,.82,h),(left,.82,h)],
                  [(lo,.1),(hi,.1),(hi,.12),(lo,.12)],.62,name)
         for k in [-1,1]:
+            if tex=='103_8':
+                dorm_panel(tex,name,a,k)
+                continue
             y=k*.82
             paint(tex,[(left,y,59.57),(right,y,59.57),(right,y,.4),(left,y,.4)],
                   [(lo,v0),(hi,v0),(hi,v1),(lo,v1)],[.97,.97,.65,.65],name)
@@ -213,14 +292,14 @@ def doorway(i,label,w,part):
         # pull changes sides when the door opens or is seen from the room.
         handle='Handle_'+name[5:]
         if tex in ['103_8','014_0']:
-            cx=right-(2.38 if i<14 else 3.6)
-            hz=24.7
-            for k in [-1,1]:
-                box(cx,k*1.0,hz-2.15,3.9,.42,4.34,'40394a',handle)
-                box(cx,k*1.23,hz-1.88,3.43,.21,3.86,'b8b5bb',handle)
-                box(cx,k*1.94,hz-.58,1.36,1.58,1.28,'827c81',handle)
-                box(cx-3.53,k*2.74,hz-.45,8.25,1.12,.94,'cfc6bd',handle)
-                box(cx-3.53,k*2.74,hz+.48,8.25,1.12,.11,'fff3d9',handle)
+            # Build the fitting in spindle space once, then instance it under
+            # each leaf with its own hinge transform.
+            leverMounts.append((handle,name,point(right-3.6,0,25.6),trans[2]))
+            if len(leverMounts)==1:
+                saved=trans
+                frame(*origin)
+                for k in [-1,1]:lever('BrassLever',0,k)
+                frame(*saved)
         elif double:
             hx=(1 if left>0 else -1)*max(1.3,a*.062)
             for k in [-1,1]:
@@ -422,7 +501,7 @@ for x,y,r,w in windows:
 for i,(zone,x,y,r) in enumerate(beds):
     frame(x,y,r)
     c='3384d9' if i<7 else 'e4538b'
-    slab(-38,-24,.16,33,60,'926247')
+    slab(-40,-24,.16,30,60,'926247')
     slab(23,-43,.16,53,28,'926247')
     slab(0,0,.22,60,73,trim);slab(0,0,.23,58,71,c)
     slab(0,0,.24,54,67,cream);slab(0,0,.25,53,66,c)
@@ -452,10 +531,8 @@ for i,(zone,x,y,r) in enumerate(beds):
     paint('135_15',[(.5,-54,19.44),(47.5,-54,19.44),(47.5,-36,19.44),(.5,-36,19.44)],[(0,0),(1,0),(1,1),(0,1)])
     box(29,-47,19.6,10,7,.32,cream)
     for j in range(5):box(28,-49+j*.82,19.95,6,.15,.02,steel)
-    box(-19,-43,0,13,17,13,wood)
-    box(-19,-34,6,11,.5,5,trim);box(-19,-33.5,8,4,.6,.6,gold)
-    box(-19,-43,13,14,18,.6,cream)
-    box(-19,-43,14,8,4,4,black);box(-19,-40.8,15,6,.6,2,c)
+    place(models.nightstand,-19,-43)
+    box(-19,-40.94,14.96,5.9,.1,1.98,c)
     box(-57,2,29,2,31,33,trim);box(-55.7,2,30,1,29,31,cream)
     box(-54.9,2,31,.7,27,29,c)
     face([(-54.35,-8,45),(-54.35,2,57),(-54.35,12,45),(-54.35,2,33)],cream)
@@ -715,6 +792,20 @@ for name,(vs,fs,cs) in batches.items():
             item.rotation_euler.z=r
             item['fixture']=base
             item['enamel']=name==base
+fitting=sc.objects['BrassLever']
+for i,(name,doorName,center,r) in enumerate(leverMounts):
+    item=fitting if i==0 else bpy.data.objects.new(name,fitting.data)
+    if i:sc.collection.objects.link(item)
+    item.name=name
+    item.parent=sc.objects[doorName]
+    item.location=Vector(center)-item.parent.location
+    item.rotation_euler.z=-r
+    item.scale=(.81,.82,.81)
+    # Keep each escutcheon flush with the 65.6 mm leaf after scaling.
+    if i==0:
+        for v in item.data.vertices:
+            v.co.y+=math.copysign(.82*s*(1/.82-1),v.co.y)
+        item.data.update()
 from residence_light import bake
 bake(out/'1F-light.png',rooms,windows,lamps,origin,s)
 print('Architecture',len(batches),'groups',len(obstacles),'collisions',flush=True)

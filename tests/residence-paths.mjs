@@ -62,6 +62,13 @@ for (const [kind, total] of [
 for (const image of ["103_25", "103_27", "103_4", "135_1"]) {
   assert.ok(!scene.images.some((i) => i.name === image), image);
 }
+const clocks = scene.nodes.filter((n) => n.extras?.fixture === "Solid_clock");
+assert.ok(!clocks.some((n) => n.name.startsWith("Galeria")));
+assert.equal(
+  clocks.filter((n) => n.extras.enamel && n.extras.readingRoom).length,
+  14,
+);
+assert.ok(clocks.some((n) => n.name === "Refeitorio_clock"));
 // Hallway accents are linked fixtures with their own depth and UVs.
 for (const [key, min] of [
   ["pier", 40],

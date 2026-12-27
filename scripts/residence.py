@@ -111,7 +111,7 @@ suite=detailing(box,face,paint,disk,models)
 from residence_gallery import details
 gallery=details(face,box,disk,models)
 sconces=[]
-boards,clocks,badges=[],[],[]
+boards,clear_bays,badges=[],[],[]
 pilot='Quarto_03'
 placements=defaultdict(list)
 def place(draw,x,y,z=0,turn=0,*args):
@@ -215,9 +215,9 @@ def wallskin(w):
                         place(gallery.mural,px,0,0,yaw)
                         frame(cx,cy,saved[2]+yaw)
                         sign(0,3.33,52.65,'AVISOS',4.36)
-                    elif all(dist(pt)>331 for pt in clocks):
-                        clocks.append((cx,cy))
-                        place(models.clock,px,k*2.17,42,yaw)
+                    elif all(dist(pt)>331 for pt in clear_bays):
+                        # Keep an empty bay between displays without relocating the signs.
+                        clear_bays.append((cx,cy))
                     elif all(dist(pt)>165 for pt in badges):
                         badges.append((cx,cy))
                         place(gallery.crest,px,0,0,yaw)

@@ -48,6 +48,7 @@ uniform sampler2D irradiance;
 uniform bool baked;
 #ifdef READING_ROOM
  uniform vec2 roomCenter;
+ uniform vec2 roomAxis;
  float poolAt(vec2 delta, vec2 radius){
     vec2 unit=delta/radius;
     return exp(-dot(unit,unit));
@@ -164,7 +165,8 @@ void main(){
  #ifdef READING_ROOM
  // Furniture positions in the same plan coordinates as the Blender drawing.
  // Keep the desk pool low, with just a little bounce on the nearby panelling.
- vec2 room=(local.xz-roomCenter)*25.;
+ mat2 toRoom=mat2(roomAxis.x,-roomAxis.y,roomAxis.y,roomAxis.x);
+ vec2 room=toRoom*(local.xz-roomCenter)*25.;
  float z=h*25.;
  vec2 lampOffset=room-vec2(40.55,-47.61);
  float beam=poolAt(lampOffset+vec2(4.,-1.5),vec2(14.,10.))*
@@ -174,6 +176,7 @@ void main(){
  // Texture quadrants: walnut, twill, brushed brass, enamel. Keep broad
  // reflections on varnish and sharper highlights on the turned hardware.
  vec3 toLamp=normalize(vec3(7.-room.x,56.-z,3.-room.y));
+ toLamp.xz=transpose(toRoom)*toLamp.xz;
  vec3 halfVector=normalize(toLamp-mat3(floorInverse)*sight);
  float shine=max(dot(normalize(mat3(floorInverse)*n),halfVector),0.);
  bool alloy=texCoord.y>.5 && texCoord.x<.5;
@@ -301,8 +304,8 @@ export function residence(invalidate) {
     uniforms.baked.value = false;
     floorFile = null;
   }
-  function textured(map, enamel, center, sheet, quilt) {
-    const key = [map?.uuid, enamel, center, sheet, quilt].join(":");
+  function textured(map, enamel, center, sheet, quilt, angle = 0) {
+    const key = [map?.uuid, enamel, center, sheet, quilt, angle].join(":");
     if (!materials.has(key)) {
       if (map) map.anisotropy = 4;
       const mat = shader(interior, map);
@@ -314,6 +317,7 @@ export function residence(invalidate) {
         mat.uniforms = {
           ...mat.uniforms,
           roomCenter: { value: new T.Vector2(...center) },
+          roomAxis: { value: new T.Vector2(Math.cos(angle), Math.sin(angle)) },
         };
       }
       materials.set(key, mat);
@@ -378,6 +382,7 @@ export function residence(invalidate) {
                     o.userData.readingRoom,
                     o.userData.surfaceSheet,
                     o.userData.quilt,
+                    o.userData.roomAngle,
                   )
                 : wall;
         if (

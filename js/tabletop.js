@@ -75,7 +75,7 @@ let state = empty(),
   engine;
 async function ensureVolume() {
   if (!volume) {
-    engine = await import("./table-volume.js?v=room03b");
+    engine = await import("./table-volume.js?v=dorms14");
     volume = engine.createVolume(view, url, notify, (a, b) =>
       travel(state, players, null, a, b),
     );
@@ -1246,8 +1246,10 @@ if (residenceDemo) {
   try {
     camera(); // Establish board dimensions before converting the viewport centre.
     const floor = await library.previewFloor();
-    if (new URLSearchParams(location.search).get("quarto") === "03") {
-      const [, x, y, h] = spots.find(([name]) => name === "Dormitório 03");
+    const number = new URLSearchParams(location.search).get("quarto");
+    const bedroom = spots.find(([name]) => name === "Dormitório " + number);
+    if (bedroom) {
+      const [, x, y, h] = bedroom;
       floor.spawn = [(x - 909) * 0.04, (y - 630.5) * 0.04, h];
     }
     await addItems("model", [floor]);

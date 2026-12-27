@@ -9,7 +9,7 @@ const m = JSON.parse(readFileSync("assets/school/1F.json"));
 const glb = readFileSync("assets/school/1F.glb");
 assert.equal(glb.length, m.bytes);
 const scene = JSON.parse(glb.toString("utf8", 20, 20 + glb.readUInt32LE(12)));
-for (const name of ["103_19", "blue", "011_27", "144_6", "136_26"]) {
+for (const name of ["103_19", "blue", "rose", "011_27", "144_6", "136_26"]) {
   assert.ok(
     scene.images.some((i) => i.name === name && i.bufferView != null),
     name,
@@ -27,21 +27,25 @@ for (const [kind, total] of [
   ["monitor", 20],
   ["dorm_bed", 14],
   ["nightstand", 14],
-  ["chair_0", 13],
+  ["seat", 14],
   ["chair_1", 18],
   ["washer", 4],
-  ["lamp", 13],
+  ["pendant", 14],
 ]) {
   const objects = scene.nodes.filter(
     (n) => n.extras?.fixture === "Solid_" + kind && n.extras.enamel,
   );
   assert.equal(objects.length, total, kind);
   const shared = objects.filter((n) => !n.extras.readingRoom);
-  assert.equal(new Set(shared.map((n) => n.mesh)).size, 1, kind);
+  assert.equal(
+    new Set(shared.map((n) => n.mesh)).size,
+    shared.length ? 1 : 0,
+    kind,
+  );
   assert.ok(
     objects
       .filter((n) => n.extras.readingRoom)
-      .every((n) => n.mesh !== shared[0].mesh && n.extras.surfaceSheet),
+      .every((n) => n.mesh !== shared[0]?.mesh && n.extras.surfaceSheet),
     kind,
   );
   const p = scene.meshes[objects[0].mesh].primitives[0];
@@ -153,10 +157,44 @@ const levers = scene.nodes.filter((n) =>
 );
 assert.equal(levers.length, 14);
 assert.equal(new Set(levers.map((n) => n.mesh)).size, 1);
-// The room 03 pilot must not alter the lighting or furniture of its neighbours.
-const pilot = scene.nodes.filter((n) => n.extras?.readingRoom);
+// Linked copies must retain a full set of furnishings and room-local lighting.
+const dorms = scene.nodes.filter((n) => n.extras?.readingRoom);
+const pilot = dorms.filter((n) => n.name.startsWith("Quarto_03"));
 assert.ok(pilot.length > 0);
-assert.ok(pilot.every((n) => n.name.startsWith("Quarto_03")));
+assert.equal(dorms.length, pilot.length * 14);
+for (let i = 1; i <= 14; i++) {
+  const name = "Quarto_" + String(i).padStart(2, "0");
+  const members = dorms.filter((n) => n.name.startsWith(name));
+  assert.deepEqual(
+    members.map((n) => n.name.slice(name.length)).sort(),
+    pilot.map((n) => n.name.slice(name.length)).sort(),
+  );
+  const wall = members.find((n) => n.name === name + "__blue");
+  const material =
+    scene.materials[scene.meshes[wall.mesh].primitives[0].material];
+  assert.equal(
+    scene.images[
+      scene.textures[material.pbrMetallicRoughness.baseColorTexture.index]
+        .source
+    ].name,
+    i <= 7 ? "blue" : "rose",
+  );
+  assert.ok(
+    members.every(
+      (n) =>
+        Math.abs(
+          (n.extras.roomAngle || 0) -
+            (i <= 4
+              ? 0
+              : i <= 7
+                ? -Math.PI / 2
+                : i <= 10
+                  ? Math.PI / 2
+                  : Math.PI),
+        ) < 0.0001,
+    ),
+  );
+}
 for (const fixture of [
   "writing_desk",
   "wardrobe",
@@ -170,10 +208,11 @@ for (const fixture of [
   const models = scene.nodes.filter(
     (n) => n.extras?.fixture === "Solid_" + fixture && n.extras.enamel,
   );
-  assert.equal(models.length, 1, fixture);
-  assert.ok(pilot.includes(models[0]));
+  assert.equal(models.length, 14, fixture);
+  assert.ok(models.every((n) => dorms.includes(n)));
+  assert.ok(new Set(models.map((n) => n.mesh)).size <= 2);
 }
-for (const n of pilot) {
+for (const n of dorms) {
   for (const p of scene.meshes[n.mesh].primitives) {
     assert.ok(
       scene.materials[p.material].pbrMetallicRoughness?.baseColorTexture &&
@@ -325,12 +364,24 @@ console.log(
 );
 assert.deepEqual(missed, []);
 // Walk to the bedside, wardrobe and desk, but never through the round table.
-for (const [x, y] of [
-  [553, 213],
-  [552, 262],
-  [577, 200],
-])
-  assert.equal(grid[index(x, y)], 2);
-assert.equal(grid[index(600, 233)], 0);
+for (const node of dorms.filter((n) => /^Quarto_\d\d$/.test(n.name))) {
+  const [x, y] = node.extras.readingRoom;
+  const a = node.extras.roomAngle || 0;
+  function sample(u, v) {
+    return grid[
+      index(
+        909 + x * 25 + u * Math.cos(a) - v * Math.sin(a),
+        630.5 + y * 25 + v * Math.cos(a) + u * Math.sin(a),
+      )
+    ];
+  }
+  for (const [u, v] of [
+    [-19, -10],
+    [-20, 39],
+    [5, -23],
+  ])
+    assert.equal(sample(u, v), 2, node.name);
+  assert.equal(sample(28, 10), 0, node.name);
+}
 assert.equal(grid[1], 0);
 assert.equal(grid[index(1250, 780)], 0);

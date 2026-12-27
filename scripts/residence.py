@@ -466,6 +466,10 @@ def floorpoly(poly,z,c,part,k=1):
 lamps=[]
 for zone,(poly,c,tile) in rooms.items():
     frame(0,0)
+    if zone.startswith("Quarto") and zone!=pilot:
+        for p,q in segments(poly.boundary.difference(doorCuts)):
+            obstacles.append([p,q])
+        continue
     floorpoly(poly,0,trim,zone)
     floorpoly(poly,83,'e4d4bc',pilot+'_ceiling' if zone==pilot else 'Ceiling')
     if zone!=pilot:surface(poly)
@@ -507,7 +511,8 @@ for idx,(x,y,r,w) in enumerate(windows):
     for bottom,top,c,t in [(21,41.9,'8bc746',[.72,.72,1.4,1.4]),(41.9,71,'8dd3ff',[1.5,1.5,.73,.73])]:
         face([(-w/2,0,bottom),(w/2,0,bottom),(w/2,0,top),(-w/2,0,top)],c,t,'Horizon')
     # The first windows follow the bedrooms in plan order.
-    if idx<len(beds) and beds[idx][0]==pilot:
+    if idx<len(beds):
+        if beds[idx][0]!=pilot:continue
         zone=pilot
         suite.window(w)
         zone='Portais'
@@ -519,75 +524,45 @@ for idx,(x,y,r,w) in enumerate(windows):
     for k in [-1,1]:
         for j in range(5):box((w/2-1.4*j)*k,2+(j%2),10,1.6,1.8,63,'f7edd8' if j%2 else 'd5bbaa')
     box(0,2,70,w+6,5,3,wood)
-for i,(zone,x,y,r) in enumerate(beds):
+for zone,x,y,r in beds:
     frame(x,y,r)
-    c='3384d9' if i<7 else 'e4538b'
-    if zone==pilot:
-        suite.parquet()
-        suite.carpet()
-        place(models.dorm_bed,-40,-25)
-        furniture(-40,-25,26,52)
-        place(suite.writing_desk,24,-45)
-        furniture(24,-45,47,18)
-        place(suite.seat,26,-26)
-        place(suite.vessel,49,-24)
-        place(suite.pendant,7,3)
-        lamps.append((*coord(7,3),55,r,14,14,'pendant'))
-        camera(-41,-47)
-        place(models.pipes,-56,-25)
-        dial(47,-57.86,48)
-        place(suite.wardrobe,-46.4,37.6,0,-pi/2)
-        furniture(-46.4,37.6,20.5,37.5)
-        place(suite.planter,42,43)
-        frame(*coord(55,0),r+pi/2);monitor(0,0,36);frame(x,y,r)
-        place(suite.tea_table,28,10,-.77)
-        place(suite.lounge,28,10,-.77)
-        place(models.nightstand,-19,-43)
-        box(-19,-40.94,14.96,5.9,.1,1.98,c)
-        suite.finish()
-        furniture(-19,-43,13.8,17.8)
-        furniture(26,-26,12,12)
-        for cx,cy,radius in [(28,10,13.5),(42,43,7),(49,-24,4.7)]:
-            outline=[coord(cx+radius*cos(j*tau/16),cy+radius*sin(j*tau/16)) for j in range(16)]
-            obstacles.extend(list(pair) for pair in zip(outline,outline[1:]+outline[:1]))
-        continue
-    slab(-40,-24,.16,30,60,'926247')
-    slab(23,-43,.16,53,28,'926247')
-    slab(0,0,.22,60,73,trim);slab(0,0,.23,58,71,c)
-    slab(0,0,.24,54,67,cream);slab(0,0,.25,53,66,c)
+    lamps.append((*coord(7,3),55,r,14,14,'pendant'))
+    if zone!=pilot:continue
+    start=len(obstacles)
+    c='3384d9'
+    suite.parquet()
+    suite.carpet()
     place(models.dorm_bed,-40,-25)
     furniture(-40,-25,26,52)
-    table(24,-45,47,18)
-    place(models.chair,26,-26,0,0,0)
-    place(models.bin,49,-24)
-    place(models.lamp,7,3)
-    lamps.append((*coord(7,3),55,r,14,14,'pendant'))
+    place(suite.writing_desk,24,-45)
+    furniture(24,-45,47,18)
+    place(suite.seat,26,-26)
+    place(suite.vessel,49,-24)
+    place(suite.pendant,7,3)
     camera(-41,-47)
     place(models.pipes,-56,-25)
-    dial(47,-57,48)
-    disk(42,-46,19.5,3,trim,1);disk(42,-46,20,1,trim,9);disk(42,-46,28,4,gold,4);disk(42,-46,27.6,3.7,cream,.35)
-    cupboard(-43,39,23,24,55);leafy(42,43)
+    dial(47,-57.86,48)
+    place(suite.wardrobe,-46.4,37.6,0,-pi/2)
+    furniture(-46.4,37.6,20.5,37.5)
+    place(suite.planter,42,43)
     frame(*coord(55,0),r+pi/2);monitor(0,0,36);frame(x,y,r)
-    place(models.side_table,28,10)
-    frame(x,y,r)
-    box(0,-55,73,72,2,.9,gold)
-    # Desk stationery, bedside cabinet and matching school crest
-    for j,cover in enumerate([red,steel,trim,teal,wood,red,black]):
-        bx=3+1.65*j;bh=7.2+(j*7%5)*.52
-        box(bx,-50,19.5,1.6,5,bh,cover)
-        box(bx,-50,19.51+bh,1.05,4.3,.08,cream)
-        for edge in [1,bh-1.5]:box(bx,-47.44,19.5+edge,1.32,.12,.26,gold)
-    art('135_15',24,-35.93,17,47,2)
-    paint('135_15',[(.5,-54,19.44),(47.5,-54,19.44),(47.5,-36,19.44),(.5,-36,19.44)],[(0,0),(1,0),(1,1),(0,1)])
-    box(29,-47,19.6,10,7,.32,cream)
-    for j in range(5):box(28,-49+j*.82,19.95,6,.15,.02,steel)
+    place(suite.tea_table,28,10,-.77)
+    place(suite.lounge,28,10,-.77)
     place(models.nightstand,-19,-43)
     box(-19,-40.94,14.96,5.9,.1,1.98,c)
-    box(-57,2,29,2,31,33,trim);box(-55.7,2,30,1,29,31,cream)
-    box(-54.9,2,31,.7,27,29,c)
-    face([(-54.35,-8,45),(-54.35,2,57),(-54.35,12,45),(-54.35,2,33)],cream)
-    face([(-54.3,-6,45),(-54.3,2,54),(-54.3,10,45),(-54.3,2,36)],trim)
-    face([(-54.2,-1,45),(-54.2,2,51),(-54.2,5,45),(-54.2,2,39)],gold)
+    suite.finish()
+    furniture(-19,-43,13.8,17.8)
+    furniture(26,-26,12,12)
+    for cx,cy,radius in [(28,10,13.5),(42,43,7),(49,-24,4.7)]:
+        outline=[coord(cx+radius*cos(j*tau/16),cy+radius*sin(j*tau/16)) for j in range(16)]
+        obstacles.extend(list(pair) for pair in zip(outline,outline[1:]+outline[:1]))
+    furniture_edges=obstacles[start:]
+    del obstacles[start:]
+    cx,cy=x,y
+for _,x,y,r in beds:
+    frame(x,y,r)
+    for edge in furniture_edges:
+        obstacles.append([coord(u-cx,v-cy) for u,v in edge])
 frame(0,0)
 zone='Elevador'
 # Brass interior of the tribunal lift, shut until a future floor is built.
@@ -870,6 +845,58 @@ for obj in sc.objects:
         if obj.name.endswith('_dorm_bed_finish'):obj['quilt']=True
         if obj.name.endswith('_ceiling'):
             obj['roomCeiling']=True
+# Use the approved room as a linked Blender assembly. Entry doors, signs,
+# hallway trim and the field beyond the glazing remain common to both wings.
+import numpy as np
+from residence_light import png
+wallpaper=bpy.data.images['blue.png']
+pixels=np.array(wallpaper.pixels[:],dtype=np.float32).reshape((*reversed(wallpaper.size),4))
+pattern=pixels[::-1,:,0:1]
+pink=np.clip(pattern*np.array([.85,.59,.70])+[.39,.035,.15],0,1)
+png(source/'rose.png',np.rint(pink**(1/2.2)*255).astype(np.uint8))
+rose=matfile('rose')
+variants={}
+def rose_mesh(mesh):
+    if mesh in variants:return variants[mesh]
+    result=mesh
+    if mesh.materials[0]==palette['blue']:
+        result=mesh.copy()
+        result.materials[0]=rose
+    else:
+        # Only recolour blue fabric and accents. Preserve wood, gilt, porcelain
+        # and the neutral hardware, and keep their mesh data linked.
+        rgba=np.empty(len(mesh.vertices)*4,dtype=np.float32)
+        mesh.color_attributes['Color'].data.foreach_get('color',rgba)
+        r,g,b,_=rgba.reshape(-1,4).T
+        dye=(b>r*1.65)&(b>g*1.18)&(b>.006)
+        if dye.any():
+            result=mesh.copy()
+            value=b[dye].copy()
+            r[dye]=np.minimum(1,value*1.32)
+            g[dye]=value*.19
+            b[dye]=value*.55
+            result.color_attributes['Color'].data.foreach_set('color',rgba)
+    if result!=mesh:result.name=mesh.name+'_Rose'
+    variants[mesh]=result
+    return result
+
+template=[obj for obj in sc.objects if obj.get('readingRoom') is not None]
+bpy.context.view_layer.update()
+pivot=Matrix.Translation(Vector(((cx-origin[0])*s,(origin[1]-cy)*s,0)))
+for i,(name,x,y,angle) in enumerate(beds):
+    if name==pilot:continue
+    frame(x,y,angle)
+    move=Matrix.Translation(Vector(point(0,0,0))) @ Matrix.Rotation(-angle,4,'Z') @ pivot.inverted()
+    for src in template:
+        item=src.copy()
+        item.name=src.name.replace(pilot,name,1)
+        if i>=7 and src.get('fixture') not in ('Solid_monitor','Solid_camera','Solid_clock','Solid_pipes','Solid_nightstand'):
+            item.data=rose_mesh(src.data)
+        item.matrix_world=move @ src.matrix_world
+        item['readingRoom']=[(x-origin[0])*s,(y-origin[1])*s]
+        item['roomAngle']=angle
+        sc.collection.objects.link(item)
+frame(0,0)
 from residence_light import bake
 bake(out/'1F-light.png',rooms,windows,lamps,origin,s)
 print('Architecture',len(batches),'groups',len(obstacles),'collisions',flush=True)
@@ -910,7 +937,7 @@ for tex,material in palette.items():
     mul=tree.nodes.new('ShaderNodeMixRGB');mul.blend_type='MULTIPLY';mul.inputs[0].default_value=1.;mul.location=(-320,100)
     tree.links.new(image.outputs[0],mul.inputs[1]);tree.links.new(tint.outputs[0],mul.inputs[2])
     tree.links.new(mul.outputs[0],shader.inputs['Base Color'])
-for name in ['Ceiling','Lights',pilot+'_ceiling']:bpy.data.objects[name].hide_set(True)
+for name in ['Ceiling','Lights']+[n+'_ceiling' for n,*_ in beds]:bpy.data.objects[name].hide_set(True)
 bpy.context.preferences.filepaths.save_version=0
 bpy.ops.wm.save_as_mainfile(filepath=str(root.parent/'outputs/Residencial-01.blend'),compress=True)
 meta={'id':'1F','name':'1º andar · Ala residencial','room':True,'dimensions':[1708*s,83*s,943*s],'spawn':[.24,3.4,0],'bytes':path.stat().st_size,'rev':hashlib.sha256(path.read_bytes()).hexdigest()[:12]}

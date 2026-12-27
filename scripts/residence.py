@@ -113,7 +113,7 @@ dining=salon(box,face,models,suite)
 from residence_gallery import details
 gallery=details(face,box,disk,models)
 sconces=[]
-boards,clear_bays,badges=[],[],[]
+boards,clear_bays=[],[]
 pilot='Quarto_03'
 placements=defaultdict(list)
 def place(draw,x,y,z=0,turn=0,*args):
@@ -211,7 +211,6 @@ def wallskin(w):
                     free=min(dist(d)-d[4]*.5 for d in doors)
                     # Room numbers and handles stay clear even on short returns.
                     if free<17:continue
-                    sector=('LESTE' if cx>915 else 'OESTE') if abs(cx-915)>abs(cy-618)*1.7 else ('NORTE' if cy<618 else 'SUL')
                     if span>101 and free>28 and all(dist(pt)>220 for pt in boards):
                         boards.append((cx,cy))
                         place(gallery.mural,px,0,0,yaw)
@@ -220,11 +219,6 @@ def wallskin(w):
                     elif all(dist(pt)>331 for pt in clear_bays):
                         # Keep an empty bay between displays without relocating the signs.
                         clear_bays.append((cx,cy))
-                    elif hypot(cx-872,cy-325)>8 and all(dist(pt)>165 for pt in badges):
-                        badges.append((cx,cy))
-                        place(gallery.crest,px,0,0,yaw)
-                        frame(cx,cy,saved[2]+yaw)
-                        sign(0,3.47,34,'ALA '+sector,2.82)
                     frame(*saved)
         else:
             if zone=='Refeitorio':
@@ -659,6 +653,7 @@ for zone,x,y,r in beds:
     camera(-41,-47)
     place(models.pipes,-56,-25)
     dial(47,-57.86,48)
+    place(dining.service,-27,60,0,pi)
     place(suite.wardrobe,-46.4,37.6,0,-pi/2)
     furniture(-46.4,37.6,20.5,37.5)
     place(suite.planter,42,43)
@@ -755,11 +750,11 @@ for x in [1126,1217,1308]:
             place(dining.banquet,x+dx,242+k*23,0,r)
             place(dining.china,x+dx,242+k*8,19.55,r)
 place(dining.service,1218,346,0,pi)
-place(dining.chime,1296,346,0,pi)
+
 for x in (1108,1342):place(dining.palm,x,319)
 place(models.menu,1306,325,0,pi)
 camera(1107,200);camera(1328,182)
-dial(1125,177,48);monitor(1352,168,36)
+monitor(1352,168,36)
 zone='Cozinha'
 for y in [186,298]:furniture(1482,y,152,27)
 # Twin basins. The source counter also carried baked taps and shadows.
@@ -883,7 +878,7 @@ for x,y in corner_caps:
         for lo,hi,r1,r2,c in [(59,59.66,3.11,3.4,gold),(59.66,62.5,3.4,4.38,trim),
                               (62.5,63.22,4.38,4.38,gold),(63.22,64,4.38,3.27,wood)]:
             models.rod((x,y,lo),(x,y,hi),r1,c,16,r2)
-for j,title in enumerate(['TRIBUNAL','REFEITÓRIO','ALA LESTE','08  -  14','SAÍDA','BANHOS','01  -  07','ENFERMARIA']):
+for j,title in enumerate(['TRIBUNAL','REFEITÓRIO','CONVIVÊNCIA','08  -  14','SAÍDA','BANHOS','01  -  07','ENFERMARIA']):
     frame(915,618,tau*j/8)
     box(0,-67,60,56,3,23,trim,'Ceiling')
     for h in [60,76]:box(0,-67,h,57,4,1.5,gold,'Ceiling')
@@ -973,6 +968,7 @@ for name,(vs,fs,cs) in batches.items():
             item.name=title+('_finish' if '__' in name else '')
             item.location=pos
             item.rotation_euler.z=r
+            if base=='Solid_casing':item['bellRoom']=i+1
             if base=='Solid_directory':
                 item['directory']=i
                 item['caption']=doors[i][3]
@@ -1062,7 +1058,7 @@ frame(0,0)
 finished={}
 for obj in sc.objects:
     kind=obj.get('fixture','')
-    if obj.name.startswith(('Door_25_','Handle_25_')) or kind.startswith('Solid_drape') or (obj.name.startswith('Refeitorio_') and obj.get('enamel') and kind not in ('Solid_monitor','Solid_camera','Solid_clock')) or obj.name in ('Galeria','Atrio','GaleriaCobertura') or kind.startswith(('Solid_directory','Solid_pier','Solid_mural','Solid_crest','Solid_casing','Solid_surround','Solid_lightbox')):
+    if obj.name.startswith(('Door_25_','Handle_25_')) or kind.startswith('Solid_drape') or (obj.name.startswith('Refeitorio_') and obj.get('enamel') and kind not in ('Solid_monitor','Solid_camera','Solid_clock')) or obj.name in ('Galeria','Atrio','GaleriaCobertura') or kind.startswith(('Solid_directory','Solid_pier','Solid_mural','Solid_casing','Solid_surround','Solid_lightbox')):
         mesh=obj.data
         if mesh not in finished:
             map_sheet(obj,sheet,(0,0))

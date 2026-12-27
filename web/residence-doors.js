@@ -1,10 +1,9 @@
 import * as T from "three";
 
-// One motion per doorway, including both leaves of a double door. Sensor
-// coordinates are fixed to the floor so rotation never moves the trigger.
+// Both leaves share one explicit interaction state.
 export function hingedDoors(root) {
   const openings = new Map();
-  const here = new T.Vector3();
+
   let previous;
   root.traverse((leaf) => {
     const tag = /^(Door|Slide)_(\d+)(?:_[LR])?$/.exec(leaf.name);
@@ -47,21 +46,12 @@ export function hingedDoors(root) {
     previous = now;
     let moving = false;
     for (const [id, door] of openings) {
-      here.copy(door.center).applyMatrix4(root.matrixWorld);
-      const distance = (p) => Math.hypot(p.x - here.x, p.z - here.z);
-      let range = eye ? distance(eye) : Infinity;
-      for (const actor of actors) range = Math.min(range, distance(actor));
-      // Different approach and release distances prevent oscillation.
-      door.open = controls["door" + id] ?? range < (door.open ? 2.55 : 2.07);
+      door.open = controls["door" + id] === true;
       const target = door.open ? 1 : 0;
       if (reduced) door.progress = target;
-      else if (door.open) {
-        const safety = 1 - T.MathUtils.smoothstep(range, 0.94, 1.95);
-        door.progress = Math.min(
-          1,
-          Math.max(safety, door.progress + elapsed / 0.48),
-        );
-      } else door.progress = Math.max(0, door.progress - elapsed / 0.62);
+      else if (door.open)
+        door.progress = Math.min(1, door.progress + elapsed / 0.48);
+      else door.progress = Math.max(0, door.progress - elapsed / 0.62);
       moving ||= door.progress !== target;
       const angle =
         (T.MathUtils.smootherstep(door.progress, 0, 1) * Math.PI) / 2;

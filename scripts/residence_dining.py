@@ -82,18 +82,22 @@ def salon(box, face, models, suite):
                 face([pleat(i,lo),pleat(i+1,lo),pleat(i+1,hi),pleat(i,hi)],c,[.49,.86,1,.57] if i%4<2 else [.83,.35,.42,.95])
 
     def service():
-        models.shell(0,2,35,[(0,9,15,1.3,dark),(.5,8.68,14.8,1.2,brass),(.72,8,14,1,dark)])
-        for x in (-2,2):
-            box(x,3,33,3.35,1,5,milk)
-            box(x,3.54,36,.46,.1,1,jade)
-
-    def chime():
-        models.shell(0,2,35,[(0,9,15,1,dark),(.48,8.61,14.6,1,gold),(.7,8,14,1,wine)])
-        for y,r,c in [(2.9,3.18,brass),(3.28,2.84,dark),(3.62,2.2,gold)]:
-            rod((0,y,35),(0,y+.38,35),r,c,24)
-        ball(0,4,35,1.93,.68,1.93,'fff2be')
+        # Enamel rocker in a countersunk bakelite bezel.
+        shell=models.shell
+        shell(0,1.36,35,[(0,8.2,11.8,1.3,dark),(1.12,8.2,11.8,1.3,wood),
+            (1.42,7.88,11.48,1.22,gold),(1.65,7.48,11.08,1.03,brass),
+            (1.79,7.08,10.68,.97,"202934")])
+        shell(0,3.16,35,[(0,5.06,7.16,.67,brass),(.21,4.86,6.96,.59,gold),
+            (.32,4.5,6.64,.46,dark)])
+        for k in (-1,1):
+            ball(0,3.2,35+4.38*k,.33,.13,.33,brass,12)
+            rod((-.19,3.33,35+4.38*k-.07),(.19,3.33,35+4.38*k+.07),.049,dark)
+        shell(0,3.5,35,[(0,4.14,6.21,.43,'b9a480'),(.52,4.1,6.12,.42,'f2d8ad'),
+            (.8,3.71,5.76,.36,'fff9e6')])
+        box(0,4.33,36.1,1.89,.12,.57,jade)
+        for i in range(3):box(0,4.34,32.94+i*.33,2.27,.1,.12,"c4ae89")
 
     def palm():
         suite.planter()
 
-    return SimpleNamespace(**{f.__name__:f for f in (banquet,refectory,china,bouquet,opaline,drape,service,chime,palm)})
+    return SimpleNamespace(**{f.__name__:f for f in (banquet,refectory,china,bouquet,opaline,drape,service,palm)})

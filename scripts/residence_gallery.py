@@ -46,20 +46,20 @@ def details(face, box, disk, models):
         gem(0,2.94,34,1,2.41,gilt)
 
     def casing():
-        # Cast bronze reader with a recessed badge slot and pilot lamp.
-        panel(0,1.52,0,6.55,10.1,.86,1.92,shadow)
-        panel(0,3.44,0,6.08,9.68,.77,.53,bronze)
-        panel(0,3.97,0,5.58,9.18,.74,.39,"373543")
-        panel(0,4.36,.13,4.52,4.78,.48,.29,"101624")
-        box(0,4.71,1.5,3.45,.18,.37,"56f3ce")
-        for i in range(3):
-            box(0,4.45,-3.88+i*.45,2.8,.24,.19,shadow)
-        for r in (.54,1.03,1.52):
-            for i in range(6):
-                def pt(j):
-                    a=(j-3)*.34
-                    return (-1.04+r*cos(a),4.75,-.62+r*sin(a))
-                rod(pt(i),pt(i+1),.071,ivory,5)
+        # Raised porcelain push button, fluted brass collar and resonator grille.
+        panel(0,1.12,0,6.86,10.8,1.44,1.75,shadow)
+        panel(0,2.87,0,6.58,10.52,1.32,.61,gilt)
+        panel(0,3.48,0,6.13,10.08,1.18,.48,"49202a")
+        panel(0,3.96,0,5.55,9.47,1.04,.24,"231824")
+        for j in range(3):
+            panel(0,4.21,2.05+.55*j,3.83-.54*j,.31,.14,.12,bronze)
+        for y,r,d,c in [(4.22,2.36,.23,bronze),(4.45,2.14,.17,gilt),
+                         (4.62,1.91,.22,shadow),(4.84,1.58,.16,amber)]:
+            rod((0,y,-.86),(0,y+d,-.86),r,c,32)
+        ball(0,4.98,-.86,1.42,.46,1.42,"fff5cb",24)
+        for k in (-1,1):
+            ball(k*1.89,4.22,-3.83,.23,.1,.23,gilt)
+        box(0,4.24,-3.77,1.89,.18,.3,"56f3ce")
 
     def surround(w,number):
         for k in (-1,1):
@@ -129,17 +129,4 @@ def details(face, box, disk, models):
         box(0,3.5,49.8,32,.2,.19,gilt)
         box(0,3.43,56,38,2.46,.57,walnut)
 
-    def crest():
-        panel(0,1.51,43,20,27,2.25,1,shadow)
-        panel(0,2.51,43,19.2,26.22,2.06,.37,bronze)
-        panel(0,2.88,43,18.48,25.48,1.91,.36,"651431")
-        for i in range(8):
-            a=i*tau/8
-            def point(t,r):
-                return (r*cos(t),3.36,45+r*sin(t))
-            face([point(a,7.62 if i%2==0 else 5.3),point(a+.37,2.36),
-                  point(a,1.84),point(a-.37,2.36)],gilt if i%2 else ivory)
-        gem(0,3.39,45,1.71,1.71,amber)
-        box(0,3.36,36.9,14,.15,.22,gilt)
-
-    return SimpleNamespace(**{f.__name__:f for f in (pier,casing,directory,surround,lightbox,mural,crest)})
+    return SimpleNamespace(**{f.__name__:f for f in (pier,casing,directory,surround,lightbox,mural)})

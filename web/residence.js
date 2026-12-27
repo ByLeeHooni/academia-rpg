@@ -61,6 +61,7 @@ vec3 lightAt(vec3 pos){
 }
 #ifdef READING_ROOM
  uniform vec2 roomCenter;
+ uniform float roomOff;
  uniform vec2 roomAxis;
  float poolAt(vec2 delta, vec2 radius){
     vec2 unit=delta/radius;
@@ -331,6 +332,20 @@ void main(){
    if(h>2.31 && h<2.71 && length(delta)<10.4 && c.g>.24)
      lighting+=lamp*vec3(1.65,1.01,.44);
  }
+ #ifdef READING_ROOM
+   float windowSpill=1.-smoothstep(-58.,23.,room.y);
+   lighting=mix(lighting,vec3(.12,.15,.26)+vec3(.27,.39,.53)*windowSpill,roomOff);
+   reflectedLight*=1.-roomOff*.92;
+ #endif
+ #ifdef SWITCH_LED
+   #ifdef READING_ROOM
+     float offState=roomOff;
+   #else
+     float offState=dining.x;
+   #endif
+   if(tint.g>tint.r*2. && tint.b>tint.r*2.)
+     reflectedLight+=mix(vec3(.015,.42,.31),vec3(1.,.28,.025),offState);
+ #endif
  if(isOrthographic)lighting=mix(lighting,vec3(.89),.42);
  // Keep violet in the unlit recesses and cyan under the strips.
  float low=1.-smoothstep(.12,.75,dot(lighting,vec3(.25,.64,.11)));
@@ -442,6 +457,7 @@ export function residence(invalidate, actions) {
     floorFile = null;
   }
   function galleryFinish(o) {
+    if (o.userData.fixture === "Solid_service") return "switch";
     if (o.userData.lantern) return "lamp";
     if (o.userData.fixture === "Solid_casing") return "reader";
     if (o.name === "GaleriaCobertura") return "ceiling";
@@ -465,7 +481,8 @@ export function residence(invalidate, actions) {
     if (!materials.has(key)) {
       if (map) map.anisotropy = 4;
       const mat = shader(interior, map);
-      if (gallery) mat.defines.GALLERY = 1;
+      if (gallery === "switch") mat.defines.SWITCH_LED = 1;
+      else if (gallery) mat.defines.GALLERY = 1;
       if (gallery === "lamp") mat.defines.LANTERN = 1;
       if (gallery === "reader") mat.defines.READER = 1;
       if (gallery === "ceiling") mat.defines.HALL_CEILING = 1;
@@ -477,6 +494,7 @@ export function residence(invalidate, actions) {
         mat.defines.READING_ROOM = 1;
         mat.uniforms = {
           ...mat.uniforms,
+          roomOff: { value: 0 },
           roomCenter: { value: new T.Vector2(...center) },
           roomAxis: { value: new T.Vector2(Math.cos(angle), Math.sin(angle)) },
         };
@@ -550,7 +568,6 @@ export function residence(invalidate, actions) {
       root.traverse((o) => {
         if (!o.isMesh) return;
 
-        controls.register(o);
         o.material =
           o.name === "Lights"
             ? emit
@@ -567,6 +584,7 @@ export function residence(invalidate, actions) {
                     galleryFinish(o),
                   )
                 : wall;
+        controls.register(o);
         if (
           o.name === "Ceiling" ||
           o.name === "Lights" ||

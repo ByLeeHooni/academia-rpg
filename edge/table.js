@@ -135,12 +135,14 @@ export function tableMessage(game, ws, state, packet) {
     const { use, value } = packet;
     if (
       typeof use !== "string" ||
-      !/^(?:door(?:[012]\d|3[0134])|lamp|north|west|bell)$/.test(use) ||
+      !/^(?:door(?:[012]\d|3[0134])|lamp|north|west|(?:bell|lamp)(?:0[1-9]|1[0-4]))$/.test(
+        use,
+      ) ||
       typeof value !== "boolean"
     )
       return send({ error: true });
     const now = Date.now();
-    if (use === "bell") {
+    if (use.startsWith("bell")) {
       if (now - (state.lastBell || 0) < 1000) return;
       ws.serializeAttachment({ ...state, lastBell: now });
     } else {

@@ -1,5 +1,5 @@
-import { tableActions } from "./table-actions.js?v=plates1";
-import { createLibrary, applyAsset } from "./table-library.js?v=plates1";
+import { tableActions } from "./table-actions.js?v=manual1";
+import { createLibrary, applyAsset } from "./table-library.js?v=manual1";
 import { flatPick } from "./table-hit.js?v=world1";
 import {
   addWall,
@@ -7,7 +7,7 @@ import {
   travel,
   upgrade,
   walls,
-} from "./table-world.js?v=plates1";
+} from "./table-world.js?v=manual1";
 const $ = (id) => document.getElementById(id),
   board = $("board"),
   view = $("viewport");
@@ -76,7 +76,7 @@ let state = empty(),
   engine;
 async function ensureVolume() {
   if (!volume) {
-    engine = await import("./table-volume.js?v=plates1");
+    engine = await import("./table-volume.js?v=manual1");
     volume = engine.createVolume(
       view,
       url,
@@ -1126,7 +1126,10 @@ window.onkeydown = (e) => {
     mode("select");
     select(-1);
   }
-  if (code === "f") $("fit").click();
+  if (code === "home") {
+    e.preventDefault();
+    $("fit").click();
+  }
   if (code === "g") $("lines").click();
   if (code === "delete") $("remove").click();
 };
@@ -1266,7 +1269,13 @@ addEventListener(
     )
       return;
     const key = e.key.toLowerCase();
-    if (["x", "c", "z"].includes(key) && !e.repeat && actions.key(key)) {
+    if (key === "home") {
+      e.preventDefault();
+      if(!e.repeat) $("fit").click();
+      return;
+    }
+    if (key === "f") {
+      if (!e.repeat) actions.key(key);
       e.preventDefault();
       return;
     }
@@ -1398,7 +1407,7 @@ if (id && !demo) {
     }
     fn();
   };
-  import("./table-room.js?v=plates1")
+  import("./table-room.js?v=manual1")
     .then(({ connectTable }) => {
       sendPose = connectTable(id, {
         notify,

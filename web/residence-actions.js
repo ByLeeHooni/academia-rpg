@@ -1,17 +1,31 @@
 import { Vector3 } from "three";
 
 export function fixtures(actions, lighting, invalidate) {
-  const curtains = [],
+  const panels = [],
+    circuits = new Map(),
+    curtains = [],
     eye = new Vector3(),
     forward = new Vector3();
   let previous;
   function reset() {
-    curtains.length = 0;
+    curtains.length = panels.length = 0;
+    circuits.clear();
     previous = undefined;
     actions?.show([]);
     if (actions) actions.closed.length = 0;
   }
   function register(o) {
+    const num = /^Quarto_(\d+)/.exec(o.name)?.[1];
+    if (num && o.material.uniforms?.roomOff)
+      circuits.set(o.material.uniforms.roomOff, "lamp" + num);
+    const bell = o.userData.bellRoom;
+    if (bell || o.userData.fixture === "Solid_service") {
+      const normal = new Vector3(0, 0, 1).applyQuaternion(o.quaternion);
+      const id = bell
+        ? "bell" + String(bell).padStart(2, "0")
+        : "lamp" + (num || "");
+      panels.push({ id, bell, normal, origin: o.position.clone() });
+    }
     if (!o.userData.fixture?.startsWith("Solid_drape_")) return;
     const north = o.userData.fixture.endsWith("_188");
     curtains.push({
@@ -26,6 +40,11 @@ export function fixtures(actions, lighting, invalidate) {
       previous == null || reduced ? 1 : Math.min(0.1, (now - previous) / 1000);
     previous = now;
     const state = actions.values;
+    for (const [uniform, id] of circuits) {
+      const gap = Number(!!state[id]) - uniform.value;
+      uniform.value += Math.sign(gap) * Math.min(Math.abs(gap), dt / 0.24);
+      if (Math.abs(gap) > dt / 0.24) invalidate();
+    }
     for (const [channel, id, seconds] of [
       ["x", "lamp", 0.24],
       ["y", "north", 0.82],
@@ -52,14 +71,33 @@ export function fixtures(actions, lighting, invalidate) {
       if (!camera.isPerspectiveCamera || eye.y > 3.45 || eye.y < 0 || d > range)
         return;
       const dot = (dx * forward.x + dy * forward.z) / Math.max(1, d);
-      if (dot < (id.startsWith("door") ? 0.86 : 0.08) && d > 18) return;
-      options.push({ id, label, on, rank: d - 27 * dot });
+      if (dot < (id.startsWith("door") ? 0.65 : 0.34) && d > 13) return;
+      options.push({ id, label, on, rank: d * 0.24 - 66 * dot });
+    }
+    for (const { id, bell, normal, origin } of panels) {
+      const front =
+        (eye.x - origin.x) * normal.x + (eye.z - origin.z) * normal.z;
+      if (front < 0.035) continue;
+      const name = bell
+        ? "Tocar campainha · " + id.slice(-2)
+        : state[id]
+          ? "Acender luz"
+          : "Apagar luz";
+      offer(
+        id,
+        origin.x * 25 + 909,
+        origin.z * 25 + 630.5,
+        name,
+        !!state[id],
+        46,
+      );
     }
     actions.closed.length = 0;
     for (const [n, door] of doors) {
       const id = "door" + n,
         ends = door.leaves[0].leaf.userData.doorEnds;
-      if (ends && state[id] === false) actions.closed.push(ends);
+      if (ends && (!door.open || door.progress < 0.72))
+        actions.closed.push(ends);
       offer(
         id,
         door.center.x * 25 + 909,
@@ -70,8 +108,6 @@ export function fixtures(actions, lighting, invalidate) {
       );
     }
     if (px >= 1075 && px <= 1374 && py >= 160 && py <= 346 && px + py >= 1292) {
-      offer("lamp", 1218, 343, state.lamp ? "Acender luz" : "Apagar luz");
-      offer("bell", 1296, 343, "Tocar campainha");
       for (const [key, x, y] of [
         ["north", Math.max(1151, Math.min(px, 1339)), 165],
         ["west", 1080, Math.max(232, Math.min(py, 306))],

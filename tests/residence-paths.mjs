@@ -70,12 +70,26 @@ assert.equal(
   clocks.filter((n) => n.extras.enamel && n.extras.readingRoom).length,
   14,
 );
-assert.ok(clocks.some((n) => n.name === "Refeitorio_clock"));
+assert.ok(!clocks.some((n) => n.name.startsWith("Refeitorio")));
+assert.ok(
+  !scene.nodes.some((n) => /Solid_(crest|chime)/.test(n.extras?.fixture)),
+);
+assert.deepEqual(
+  scene.nodes
+    .filter((n) => n.extras?.bellRoom)
+    .map((n) => n.extras.bellRoom)
+    .sort((a, b) => a - b),
+  Array.from({ length: 14 }, (_, i) => i + 1),
+);
+assert.equal(
+  scene.nodes.filter((n) => n.extras?.fixture === "Solid_service").length,
+  15,
+);
 // Hallway accents are linked fixtures with their own depth and UVs.
 for (const [key, min] of [
   ["pier", 40],
   ["mural", 1],
-  ["crest", 1],
+
   ["lightbox", 30],
   ["casing", 14],
   ["directory", 35],
@@ -173,14 +187,17 @@ for (const id of openings) {
   );
   const draw = hingedDoors(group);
   draw(null, [], 0, false);
-  draw(center.clone().addScalar(1), [], 70, false);
+  draw(center, [center], 40, false);
+  assert.ok(objects.every((o) => o.rotation.y === 0));
+  const open = { ["door" + id]: true };
+  draw(center.clone().addScalar(1), [], 70, false, open);
   assert.ok(
     objects.every(
       (o) => Math.abs(o.rotation.y) > 0 && Math.abs(o.rotation.y) < Math.PI / 2,
     ),
   );
-  for (let t = 100; t <= 700; t += 50) draw(center, [], t, false);
-  draw(null, [center], 800, false);
+  for (let t = 100; t <= 700; t += 50) draw(center, [], t, false, open);
+  draw(null, [], 800, false, open);
   for (const [index, leaf] of objects.entries()) {
     assert.equal(leaf.rotation.y, (leaf.userData.swing * Math.PI) / 2);
     assert.ok(
@@ -190,7 +207,7 @@ for (const id of openings) {
   }
   for (let t = 900; t <= 1800; t += 50) draw(null, [], t, false);
   assert.ok(objects.every((o) => o.rotation.y === 0));
-  draw(null, [center], 1850, true);
+  draw(null, [center], 1850, true, open);
   assert.ok(objects.every((o) => Math.abs(o.rotation.y) === Math.PI / 2));
 }
 const levers = scene.nodes.filter((n) =>

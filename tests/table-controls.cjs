@@ -75,18 +75,24 @@ const start = require("./edge.cjs");
       ["north", true],
       ["west", true],
       ["lamp", true],
-      ["bell", true],
+      ["lamp14", true],
+      ["bell14", true],
     ]) {
       const packet = { use, value };
       b.send(packet);
       assert.deepEqual(await a.next(), packet);
       assert.deepEqual(await b.next(), packet);
     }
+    for (const use of ["bell", "bell15", "lamp00"]) {
+      a.send({ use, value: true });
+      assert.ok((await a.next()).error);
+    }
     a.send({ use: "door32", value: true });
     assert.ok((await a.next()).error);
     const c = connect("player");
     assert.deepEqual((await c.next()).sync.objects, {
       door25: false,
+      lamp14: true,
       north: true,
       west: true,
       lamp: true,

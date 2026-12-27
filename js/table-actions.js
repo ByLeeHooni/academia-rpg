@@ -5,7 +5,7 @@ export function tableActions(notify, broadcast, redraw) {
   bar.setAttribute("role", "group");
   bar.setAttribute("aria-label", "Interagir com o cenário");
   document.body.append(bar);
-  const keys = ["x", "c", "z"];
+  const keys = ["f"];
   let values = {},
     options = [],
     last = "",
@@ -18,8 +18,8 @@ export function tableActions(notify, broadcast, redraw) {
   }
   for (const event of ["pointerdown", "keydown"])
     window.addEventListener(event, unlock, { once: true, capture: true });
-  function ring() {
-    notify("Campainha · Refeitório");
+  function ring(room) {
+    notify("Campainha · Quarto " + room);
     if (!audio || audio.state !== "running") return;
     const t = audio.currentTime;
     for (const [hz, level, decay] of [
@@ -40,8 +40,8 @@ export function tableActions(notify, broadcast, redraw) {
     }
   }
   function update(id, value) {
-    if (id === "bell") {
-      ring();
+    if (typeof id === "string" && id.startsWith("bell")) {
+      ring(id.slice(-2));
       return;
     }
     if (typeof id === "string") values[id] = value;
@@ -51,7 +51,7 @@ export function tableActions(notify, broadcast, redraw) {
   function use(i) {
     const item = options[i];
     if (!item || document.querySelector("dialog[open]")) return false;
-    if (item.id === "bell") {
+    if (item.id.startsWith("bell")) {
       if (performance.now() - lastBell < 1000) return true;
       lastBell = performance.now();
     }

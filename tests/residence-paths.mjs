@@ -62,6 +62,30 @@ for (const [kind, total] of [
 for (const image of ["103_25", "103_27", "103_4", "135_1"]) {
   assert.ok(!scene.images.some((i) => i.name === image), image);
 }
+// Hallway accents are linked fixtures with their own depth and UVs.
+for (const [key, min] of [
+  ["pier", 40],
+  ["mural", 1],
+  ["crest", 1],
+  ["lightbox", 30],
+  ["casing", 14],
+  ["surround_36_True", 14],
+]) {
+  const copies = scene.nodes.filter(
+    (n) => n.extras?.fixture === "Solid_" + key,
+  );
+  assert.ok(copies.length >= min, key);
+  assert.equal(new Set(copies.map((n) => n.mesh)).size, 1, key);
+  assert.ok(
+    copies.every((n) => n.extras.surfaceSheet),
+    key,
+  );
+  if (key === "lightbox") assert.ok(copies.every((n) => n.extras.roomCeiling));
+  if (key === "pier") assert.ok(copies.every((n) => n.extras.lantern));
+}
+assert.ok(
+  scene.nodes.find((n) => n.name === "GaleriaCobertura")?.extras.roomCeiling,
+);
 // Check the light field layout consumed by the shader and the door exports.
 const light = readFileSync("assets/school/1F-light.png");
 assert.deepEqual(
@@ -351,6 +375,7 @@ for (let j = 0; j < 4; j++)
   destinations.push([320 + j * 126, 254], [1508 - j * 126, 1010]);
 for (let j = 0; j < 3; j++)
   destinations.push([147, 398 + j * 126], [1671, 520 + j * 126]);
+destinations.push([226, 326], [1600, 464], [1447, 938], [220, 665]);
 const missed = destinations.filter(([x, y]) => grid[index(x, y)] !== 2);
 console.log(
   "Reachable",

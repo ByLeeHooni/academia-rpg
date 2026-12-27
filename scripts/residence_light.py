@@ -32,7 +32,7 @@ def blur(a, passes):
     return a
 
 
-def bake(path, rooms, windows, lamps, origin, scale):
+def bake(path, rooms, windows, lamps, origin, scale, sconces=()):
     bpy.context.view_layer.update()
     verts, polys = [], []
     for obj in bpy.context.scene.objects:
@@ -136,6 +136,14 @@ def bake(path, rooms, windows, lamps, origin, scale):
     hub = np.hypot(X - 915, Y - 618)
     power = np.maximum(power, 0.95 * np.exp(-((hub / 43) ** 2)))
     bounced = np.maximum(bounced, np.clip((150 - hub) / 42, 0, 1) * 0.79)
+    # Confine amber spill to the gallery side of shared bedroom walls.
+    gallery=contains_xy(rooms['Galeria'][0],X,Y)
+    for x0,y0 in sconces:
+        region=np.s_[int(y0-y[0])-54:int(y0-y[0])+55,int(x0-x[0])-54:int(x0-x[0])+55]
+        delta=(X[region]-x0)**2+(Y[region]-y0)**2
+        glow=np.exp(-delta/495)*gallery[region]
+        bounced[region]=np.maximum(bounced[region],glow)
+        power[region]=np.maximum(power[region],glow*.89)
     shadow = np.stack((floor, day, occlusion), axis=-1)
     overhead = np.stack((power, bounced, blur(tubes, 1)), axis=-1)
     png(path, np.round(np.clip(np.vstack((shadow, overhead)), 0, 1) * 255).astype(np.uint8))

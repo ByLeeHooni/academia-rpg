@@ -209,6 +209,34 @@ void main(){
  }
  if(teaTable<13.7 && z>16. && z<21.)lighting*=.73;
  #endif
+ #ifdef GALLERY
+   float spill=smoothstep(.31,.96,warm)*exp(-pow(abs(h-2.22)*1.63,2.));
+   lighting+=vec3(.76,.31,.065)*spill;
+   reflectedLight+=vec3(.09,.035,.009)*spill;
+   #ifdef LANTERN
+     if(h>2.0456 && h<2.396 && tint.b>.052 && tint.r>.32){
+       lighting=vec3(1.76,1.4,.96);
+       reflectedLight+=vec3(.82,.36,.072);
+     }
+   #endif
+   #ifdef READER
+     if(tint.g>tint.r*2. && tint.g>.21)reflectedLight+=vec3(.012,.56,.38);
+   #endif
+   #ifdef HALL_CEILING
+     vec2 tiles=local.xz/1.18;
+     vec2 joint=abs(fract(tiles+.5)-.5);
+     vec2 seam=smoothstep(vec2(.003),vec2(.003)+fwidth(tiles),joint);
+     float speckle=noise2(local.xz*94.);
+     c*=mix(.63,1.,min(seam.x,seam.y))*(.90+.17*speckle);
+   #endif
+   #ifdef TILE
+     vec2 xy=local.xz;
+     float veins=noise2(xy*3.6)+noise2(xy*13.)*.21;
+     float streak=sin(veins*9.+dot(xy,vec2(3.,5.)));
+     c*=.91+.12*veins-.065*smoothstep(.93,1.,streak);
+     reflectedLight+=vec3(.037,.082,.105)*pool*ambient*exposed;
+   #endif
+ #endif
  if(isOrthographic)lighting=mix(lighting,vec3(.89),.42);
  c=c*lighting+reflectedLight;
  float band=floor(local.y*19.);
@@ -304,11 +332,35 @@ export function residence(invalidate) {
     uniforms.baked.value = false;
     floorFile = null;
   }
-  function textured(map, enamel, center, sheet, quilt, angle = 0) {
-    const key = [map?.uuid, enamel, center, sheet, quilt, angle].join(":");
+  function galleryFinish(o) {
+    if (o.userData.lantern) return "lamp";
+    if (o.userData.fixture === "Solid_casing") return "reader";
+    if (o.name === "GaleriaCobertura") return "ceiling";
+    if (o.name.startsWith("Galeria__001_22")) return "tile";
+    return /^(Galeria|Atrio|Portais_surround|Ceiling_lightbox)/.test(o.name)
+      ? "hall"
+      : "";
+  }
+  function textured(
+    map,
+    enamel,
+    center,
+    sheet,
+    quilt,
+    angle = 0,
+    gallery = "",
+  ) {
+    const key = [map?.uuid, enamel, center, sheet, quilt, angle, gallery].join(
+      ":",
+    );
     if (!materials.has(key)) {
       if (map) map.anisotropy = 4;
       const mat = shader(interior, map);
+      if (gallery) mat.defines.GALLERY = 1;
+      if (gallery === "lamp") mat.defines.LANTERN = 1;
+      if (gallery === "reader") mat.defines.READER = 1;
+      if (gallery === "ceiling") mat.defines.HALL_CEILING = 1;
+      if (gallery === "tile") mat.defines.TILE = 1;
       if (quilt) mat.defines.QUILT = 1;
       if (sheet) mat.defines.SURFACE_SHEET = 1;
       else if (enamel) mat.defines.ENAMEL = 1;
@@ -383,6 +435,7 @@ export function residence(invalidate) {
                     o.userData.surfaceSheet,
                     o.userData.quilt,
                     o.userData.roomAngle,
+                    galleryFinish(o),
                   )
                 : wall;
         if (

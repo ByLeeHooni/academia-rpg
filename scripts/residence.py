@@ -108,6 +108,10 @@ from residence_props import fixtures
 models=fixtures(face,box,disk,paint)
 from residence_room03 import detailing
 suite=detailing(box,face,paint,disk,models)
+from residence_gallery import details
+gallery=details(face,box,disk,models)
+sconces=[]
+boards,clocks,badges=[],[],[]
 pilot='Quarto_03'
 placements=defaultdict(list)
 def place(draw,x,y,z=0,turn=0,*args):
@@ -173,10 +177,53 @@ def wallskin(w):
             continue
         y=k*(1.39 if hall else 1.12)
         if hall:
-            art('001_30',0,y,3.7,w*k,17, w/38,1,[.82,.82,.37,.37])
-            art('001_31',0,y,24,w*k,35,w/54,35/52,[.72,.72,.54,.54])
-            art('001_29',0,y,66,w*k,10,w/39,1,.83)
-            art('001_28',0,y,59,w*k,7,w/48,.12,.96)
+            # Keep the school plaster between raised dado panels and a green frieze.
+            art('001_31',0,y,24,w*k,41,w/54,41/52,[.75,.75,.65,.65])
+            art('001_29',0,y,65,w*k,11,w/42,1,.55)
+            for h,d,t,c in [(3.67,1.14,.52,'a36c43'),(20.24,1.14,.73,wood),
+                            (22.8,1.31,.72,'e7b867'),(24.02,1.06,.44,trim),
+                            (64.3,1,.48,trim),(64.78,1.3,.47,gold),(75,1.2,.61,'ac7440')]:
+                box(0,1.55*k,h,w,d,t,c)
+            count=max(1,round(w/16))
+            for j in range(count):
+                width=w/count
+                px=(j+.5)*width-w/2
+                box(px,k*1.36,4.19,width,.33,16.05,'402531')
+                if width>3:
+                    box(px,k*1.59,5,width-1,.32,14.45,'85462e')
+                    box(px,k*1.81,5.6,width-2,.22,13.25,'60342a')
+            count=max(1,round(w/101))
+            yaw=0 if k==1 else pi
+            if w>49:
+                for j in range(count):
+                    px=(j+.5)*w/count-w/2
+                    place(gallery.pier,px,0,0,yaw)
+                    sconces.append(coord(px,k*3.4))
+                # Use a clear bay away from the reader, jamb and pilaster.
+                span=w/count
+                if span>=79:
+                    saved=trans
+                    px=k*(w*.5-span*.26)
+                    cx,cy=coord(px,0)
+                    dist=lambda point:math.hypot(cx-point[0],cy-point[1])
+                    free=min(dist(d)-d[4]*.5 for d in doors)
+                    # Room numbers and handles stay clear even on short returns.
+                    if free<17:continue
+                    sector=('LESTE' if cx>915 else 'OESTE') if abs(cx-915)>abs(cy-618)*1.7 else ('NORTE' if cy<618 else 'SUL')
+                    if span>101 and free>28 and all(dist(pt)>220 for pt in boards):
+                        boards.append((cx,cy))
+                        place(gallery.mural,px,0,0,yaw)
+                        frame(cx,cy,saved[2]+yaw)
+                        sign(0,3.33,52.65,'AVISOS',4.36)
+                    elif all(dist(pt)>331 for pt in clocks):
+                        clocks.append((cx,cy))
+                        place(models.clock,px,k*2.17,42,yaw)
+                    elif all(dist(pt)>165 for pt in badges):
+                        badges.append((cx,cy))
+                        place(gallery.crest,px,0,0,yaw)
+                        frame(cx,cy,saved[2]+yaw)
+                        sign(0,3.47,34,'ALA '+sector,2.82)
+                    frame(*saved)
         else:
             art(tex,0,y,24,w*k,52,w/(39 if guest else 57),1.34 if guest else 1,[.74,.74,1,1])
             art('135_15',0,k*1.26,4,w*k,17,w/34,1,[.72,.72,.34,.34])
@@ -317,8 +364,7 @@ def doorway(i,label,w,part):
             box(k*(w*.5+3.8),k*3,22,4,5,8,black)
             box(k*(w*.5+3.8),k*5.45,26,2.5,1,1,gold)
     if i<14:
-        box(-w*.5-6,3,32,6,5,9,black)
-        art('101_3',-w*.5-6,5.62,32,6,9)
+        place(gallery.casing,-w*.5-6.4,0,36.5)
     elif label=='REFEITÓRIO':
         box(-w*.5-9,3,37,13,4.8,15,black)
         art('101_6',-w*.5-9,5.5,37,13,15)
@@ -443,7 +489,7 @@ def wall(p,q,c):
     box(0,0,0,w,2.38 if hall else 2.2,24,trim)
     # Split the pilot crown into successive bands. The old inset put two
     # different colours at exactly the same depth over the full wall.
-    crown = [(76,1,trim),(77,.8,gold),(77.8,3.2,trim)] if zone==pilot else [(76,5,trim),(77,.8,gold)]
+    crown = [(76,1,trim),(77,.8,gold),(77.8,3.2,trim)] if zone==pilot or hall else [(76,5,trim),(77,.8,gold)]
     for h,t,col in [(0,3,black),(3,.65,gold),(21,2,wood),(23,1,gold),*crown,(81,2,black)]:
         if zone==pilot and h>=76:
             # The gallery shares the entrance wall. Clear its 1.365-unit
@@ -453,13 +499,6 @@ def wall(p,q,c):
         else:
             box(0,0,h,w,2.73 if hall else 2.55,t,col)
     wallskin(w)
-    if zone=='Galeria' and w>60:
-        n=max(1,round(w/95))
-        for i in range(n):
-            x=(i+.5)*w/n-w/2
-            box(x,0,0,3.5,3.4,82,trim)
-            box(x,0,5,1.4,3.8,69,'796457')
-            for h in [4,22,60,74]:box(x,0,h,4,4,1,gold)
 def floorpoly(poly,z,c,part,k=1):
     for tri in constrained_delaunay_triangles(poly).geoms:
         face([(x,y,z) for x,y in list(tri.exterior.coords)[:3]],c,k,part)
@@ -471,7 +510,7 @@ for zone,(poly,c,tile) in rooms.items():
             obstacles.append([p,q])
         continue
     floorpoly(poly,0,trim,zone)
-    floorpoly(poly,83,'e4d4bc',pilot+'_ceiling' if zone==pilot else 'Ceiling')
+    floorpoly(poly,83,'e4d4bc',pilot+'_ceiling' if zone==pilot else 'GaleriaCobertura' if zone=='Galeria' else 'Ceiling')
     if zone!=pilot:surface(poly)
     visible=gallery_lining if zone=='Galeria' else poly
     for p,q in segments(visible.boundary.difference(allCuts)):wall(p,q,c)
@@ -495,8 +534,9 @@ for i,(x,y,r,label,w,locked) in enumerate(doors):
     for j in [0,1]:
         frame(x,y,r+pi*j)
         box(0,5,64,max(w-3,31),1.5,13,black)
-        sign(0,5.85,70.5,label,10 if len(label)==2 else min(6.2,(w-2)/len(label)*1.48))
+        sign(0,7.12 if i<14 and j==0 else 5.85,70.5,label,10 if len(label)==2 else min(6.2,(w-2)/len(label)*1.48))
     frame(x,y,r)
+    if not locked:place(gallery.surround,0,0,0,0,w,i<14)
     if locked:
         for k in range(-30,31,5):box(k,0,0,2,3,60,black)
         for h in (17,35,53):
@@ -721,12 +761,32 @@ for j in range(16):
     frame(915,618,a)
     face([(0,42,.32),(-5,55,.32),(0,78 if j%2 else 97,.32),(5,55,.32)],gold if j%2 else cream)
     slab(0,114,.33,5,6,gold)
+# Inlaid central seal: nested brass rings and a four-pointed compass.
+frame(915,618)
+for i in range(64):
+    def mark(t,r):
+        a=tau*t/64
+        return (r*cos(a),r*sin(a),.39)
+    for outer,inner in [(26.4,25.7),(16.6,15.8)]:
+        face([mark(i,outer),mark(i+1,outer),mark(i+1,inner),mark(i,inner)],'be8859')
+    if i%2==0:
+        face([mark(i-.22,24),mark(i+.22,24),mark(i+.22,21),mark(i-.22,21)],gold)
+for j in range(8):
+    frame(915,618,j*pi/4)
+    tip=19 if j%2==0 else 11
+    for side,shade in [(-1,'c08543'),(1,'ffe3ab')]:
+        face([(0,tip,.42),(side*2.85,6.9,.42),(0,4.5,.42)],shade)
 # Cornice pylons, backlit wayfinding and a suspended octagonal clock ring
 for i in range(8):
     a=tau*i/8+pi/8
     frame(915,618,a)
     for y,z,r,h,c in [(141,0,10,6,black),(141,6,9,2,gold),(141,8,7,62,'7b343d'),(141,70,9,5,gold),(141,75,10,8,black)]:
         disk(0,y,z,r,c,h,8)
+    for j in range(8):
+        t=tau*j/8
+        a,b=6.71*cos(t),141+6.71*sin(t)
+        models.rod((a,b,8),(a,b,70),.42,'c08a54',6)
+    for h in (9,11,67,69):disk(0,141,h,7.63,'c68f56',.64,16)
     pt=coord(0,141)
     for j in range(8):
         def side(t):return (pt[0]+8*cos(t*tau/8),pt[1]+8*sin(t*tau/8))
@@ -746,11 +806,16 @@ for line in routes:
         for i in range(count):
             f=(i+.5)/count
             x1=x+(u-x)*f;y1=y+(v-y)*f
-            if hypot(x1-915,y1-618)<130:continue
+            if hypot(x1-915,y1-618)<130 or not corridor.contains(Point(x1,y1)):continue
             frame(x1,y1,atan2(v-y,u-x))
-            box(0,0,79,13,44,4,black,'Ceiling')
+            place(gallery.lightbox,0,0)
             lamps.append((x1,y1,78.6,trans[2],9,41,'hall'))
-            for k in [-1,1]:box(k*3,0,78.6,4,41,.5,white,'Lights')
+            for k in [-1,1]:
+                for j in range(8):
+                    def tube(t,y):
+                        a=pi*t/8
+                        return (k*3+1.27*cos(a),y,79.26-1.27*sin(a))
+                    face([tube(j,-19.4),tube(j,19.4),tube(j+1,19.4),tube(j+1,-19.4)],white,.77+.23*sin(j*pi/8),'Lights')
 frame(0,0)
 font=bpy.data.fonts.load('C:/Windows/Fonts/arialbd.ttf')
 for part,pos,r,title,size,c in texts:
@@ -897,8 +962,22 @@ for i,(name,x,y,angle) in enumerate(beds):
         item['roomAngle']=angle
         sc.collection.objects.link(item)
 frame(0,0)
+# Share UV-projected surfaces between all copies of a gallery fixture.
+finished={}
+for obj in sc.objects:
+    kind=obj.get('fixture','')
+    if obj.name in ('Galeria','Atrio','GaleriaCobertura') or kind.startswith(('Solid_pier','Solid_mural','Solid_crest','Solid_casing','Solid_surround','Solid_lightbox')):
+        mesh=obj.data
+        if mesh not in finished:
+            map_sheet(obj,sheet,(0,0))
+            finished[mesh]=obj.data
+        else:
+            obj.data=finished[mesh]
+            obj['surfaceSheet']=True
+        if kind=='Solid_lightbox' or obj.name=='GaleriaCobertura':obj['roomCeiling']=True
+        if kind=='Solid_pier':obj['lantern']=True
 from residence_light import bake
-bake(out/'1F-light.png',rooms,windows,lamps,origin,s)
+bake(out/'1F-light.png',rooms,windows,lamps,origin,s,sconces)
 print('Architecture',len(batches),'groups',len(obstacles),'collisions',flush=True)
 sc.world=bpy.data.worlds.new('Day');sc.world.color=(.32,.64,.95)
 for screen in bpy.data.screens:
@@ -937,6 +1016,8 @@ for tex,material in palette.items():
     mul=tree.nodes.new('ShaderNodeMixRGB');mul.blend_type='MULTIPLY';mul.inputs[0].default_value=1.;mul.location=(-320,100)
     tree.links.new(image.outputs[0],mul.inputs[1]);tree.links.new(tint.outputs[0],mul.inputs[2])
     tree.links.new(mul.outputs[0],shader.inputs['Base Color'])
+for ob in sc.objects:
+    if ob.get('roomCeiling'):ob.hide_set(True)
 for name in ['Ceiling','Lights']+[n+'_ceiling' for n,*_ in beds]:bpy.data.objects[name].hide_set(True)
 bpy.context.preferences.filepaths.save_version=0
 bpy.ops.wm.save_as_mainfile(filepath=str(root.parent/'outputs/Residencial-01.blend'),compress=True)

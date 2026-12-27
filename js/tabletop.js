@@ -75,7 +75,7 @@ let state = empty(),
   engine;
 async function ensureVolume() {
   if (!volume) {
-    engine = await import("./table-volume.js?v=dorms14");
+    engine = await import("./table-volume.js?v=gallery1");
     volume = engine.createVolume(view, url, notify, (a, b) =>
       travel(state, players, null, a, b),
     );
@@ -259,6 +259,13 @@ spots.push(
   ["Escada", 1291, 605, Math.PI],
   ["Saída", 915, 866, Math.PI],
 );
+const galleries = new Map([
+  ["norte", ["Corredor norte", 226, 326, Math.PI / 2]],
+  ["leste", ["Corredor leste", 1600, 464, Math.PI]],
+  ["sul", ["Corredor sul", 1447, 938, -Math.PI / 2]],
+  ["oeste", ["Corredor oeste", 220, 665, 0]],
+]);
+spots.push(...galleries.values());
 spots.forEach(([name], i) => $("jump").add(new Option(name, i)));
 $("jump").onchange = () => {
   const p = floorOne();
@@ -1246,10 +1253,12 @@ if (residenceDemo) {
   try {
     camera(); // Establish board dimensions before converting the viewport centre.
     const floor = await library.previewFloor();
-    const number = new URLSearchParams(location.search).get("quarto");
-    const bedroom = spots.find(([name]) => name === "Dormitório " + number);
-    if (bedroom) {
-      const [, x, y, h] = bedroom;
+    const query = new URLSearchParams(location.search);
+    const start =
+      spots.find(([name]) => name === "Dormitório " + query.get("quarto")) ??
+      galleries.get(query.get("corredor"));
+    if (start) {
+      const [, x, y, h] = start;
       floor.spawn = [(x - 909) * 0.04, (y - 630.5) * 0.04, h];
     }
     await addItems("model", [floor]);

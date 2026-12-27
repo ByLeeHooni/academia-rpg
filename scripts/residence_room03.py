@@ -108,10 +108,43 @@ def detailing(box, face, paint, disk, models):
                         l,r=fold(i),fold(i+1)
                         face([last[i],last[i+1],row[i+1],row[i]],
                              gold if i==1 else col,[l,r,r,l])
-                last=row
-            rod((k*31,5,41),(k*30,5.3,36.65),.21,brass)
-            ball(k*30,5.3,36.46,.59,.59,.74,gold)
-            rod((k*30,5.3,36.12),(k*30,5.3,33.25),.32,"dda454",12,1.03)
+                # Return the fabric to the window on both edges. The old
+                # zero-thickness pleats vanished when viewed along the sill.
+                back=[(row[-1][0],2.61,h),(row[0][0],2.61,h)]
+                if last:
+                    for i in (-1,0):
+                        j=0 if i==-1 else 1
+                        face([last[i],prev_back[j],back[j],row[i]],col,.7)
+                    face([*prev_back,*back[::-1]],navy,.53)
+                if not last or h==70.22:
+                    for i in range(40):
+                        face([row[i],row[i+1],(row[i+1][0],2.61,h),(row[i][0],2.61,h)],navy)
+                last,prev_back=row,back
+
+            # Closed, rounded sash around the pleats, with a central
+            # rosette carrying the cord rather than a floating tassel.
+            prev=None
+            for z,scale,c in [(40,.92,brass),(40.13,1,gold),(40.42,1,gold),
+                              (40.56,.98,brass),(41.95,.98,"c18a44"),
+                              (42.1,1,brass),(42.37,1,gold),(42.5,.92,brass)]:
+                def arc(t):
+                    return (1 if t>=0 else -1)*abs(t)**.46
+                loop=[(32*k+3.55*scale*arc(cos(i*tau/40)),
+                       3.55+1.39*scale*arc(sin(i*tau/40)),z) for i in range(40)]
+                if prev:
+                    for i in range(40):
+                        face([prev[i-1],prev[i],loop[i],loop[i-1]],c)
+                else:
+                    face(loop[::-1],brass)
+                prev=loop
+            face(prev,gold)
+            x=32*k
+            ball(x,4.95,41.22,1.05,.55,1.05,gold,16)
+            ball(x,5.36,41.22,.63,.28,.63,navy,16)
+            rod((x,5.26,41),(x,5.68,36.56),.18,gold,12)
+            turned(x,5.68,[(33.12,1,brass),(33.36,.99,gold),(35.81,.43,"cc8c42"),
+                   (36,.54,brass),(36.24,.54,gold),(36.32,.36,brass),
+                   (36.6,.48,gold),(36.99,.29,gold),(37.06,.16,brass)],16)
 
     def carpet():
         # One woven field, brass key lines, inlaid corners and a compass
@@ -128,15 +161,23 @@ def detailing(box, face, paint, disk, models):
                     a=j*tau/72
                     return (cos(a)*r,sin(a)*r,.31)
                 face([pt(i,radius),pt(i+1,radius),pt(i+1,radius-width),pt(i,radius-width)],c)
-        for i,(d,c) in enumerate([(0,dark),(.36,brass),(.72,navy),(2.42,"bc9962"),
-                                   (2.75,"172e57"),(4.1,"44628d"),(4.45,"213d6a")]):
-            field(27-d,33-d,.17+i*.017,c)
+        # Continuous mitred borders, one surface per band. Each corner
+        # holds a closed lozenge with clear space on all four sides.
+        def band(outer,inner,c,z):
+            for i in range(4):
+                face([(x,y,z) for x,y in (outer[i-1],outer[i],inner[i],inner[i-1])],c)
+        def rect(d):
+            return [(-27+d,-33+d),(27-d,-33+d),(27-d,33-d),(-27+d,33-d)]
+        for a,b,c in [(0,.36,dark),(.36,.72,brass),(.72,2.42,navy),
+                      (2.42,2.75,gold),(2.75,4.1,"172e57"),(4.1,4.45,"44628d")]:
+            band(rect(a),rect(b),c,.27)
+        field(22.55,28.55,.27,"213d6a")
         for k in (-1,1):
             for m in (-1,1):
-                for x,y,u,v in [(14,29.7,21,29.7),(21,29.7,21,23.7),
-                                (21,23.7,23.7,23.7),(23.7,23.7,23.7,19),
-                                (18,29,23,24),(19,26.3,22.3,29.6)]:
-                    line(k*x,m*y,k*u,m*v,.34,gold)
+                def diamond(r):
+                    return [(k*(18.6+x),m*(24.6+y)) for x,y in [(0,-r),(r,0),(0,r),(-r,0)]]
+                band(diamond(3.25),diamond(2.67),gold,.32)
+                face([(x,y,.32) for x,y in diamond(1.33)],"dca65f")
         ring(17,.24,"6482a0")
         ring(15.95,.5,"c2a06b")
         ring(12.1,.22,"58769c")

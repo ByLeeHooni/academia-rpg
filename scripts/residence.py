@@ -401,6 +401,60 @@ def dining_leaf(left,right,name):
         for j in range(22):models.rod(curve(j),curve(j+1),.49,gold if j<5 or j>=17 else '593024',12)
     zone=saved
 
+# Rebuild the two binary STLs with forma-3d 0.4.6 eval --strict --out
+# scripts/kitchen-{part}.stl, piping in the matching .forma file.
+def kitchen_leaf(left,right,name):
+    global zone
+    from struct import iter_unpack
+    saved=zone
+    zone=name
+    x=(left+right)/2
+    side=1 if x>0 else -1
+    brass,cream,ink,teal='da8d38','ffdf8c','171628','146265'
+    def solid(part,height,offset,k):
+        data=(root/'scripts'/('kitchen-'+part+'.stl')).read_bytes()
+        # Forma mm -> plan coordinates. Keep the real hole open on both faces.
+        for nx,ny,nz,*v in iter_unpack('<12f2x',data[84:]):
+            pts=[(x+v[i]/40, k*(offset+v[i+2]/40),height+v[i+1]/40) for i in (0,3,6)]
+            shade=.77+.22*abs(nz)+.24*ny-.16*nx
+            face(pts if k>0 else pts[::-1],teal if part=='leaf' else brass,shade)
+    solid('leaf',29.95,0,1)
+    for k in (-1,1):
+        solid('rim',41.95,1.066,k)
+        for j in range(8):
+            t=tau*j/8
+            u,h=x+5.275*cos(t),41.95+5.275*sin(t)
+            models.rod((u,.8*k,h),(u,1.44*k,h),.145,ink,8)
+            models.rod((u,1.33*k,h),(u,1.52*k,h),.29,cream,6)
+        for j in range(48):
+            def ring(a):
+                t=tau*a/48
+                return x+4.58*cos(t),1.31*k,41.95+4.58*sin(t)
+            models.rod(ring(j),ring(j+1),.15,ink,6)
+        for sign in (-1,1):
+            box(x+sign*6.82,.88*k,.6,.34,.19,58.7,brass)
+        for z in (9,34.8,49,57.8):
+            box(x,.91*k,z,13.47,.22,.31,cream)
+        # Kick plate, inset ribs and enamel chevron.
+        models.shell(x,.83*k,4.64,[(0,13,6.92,.69,ink),(.23*k,12.62,6.54,.53,'9e6333')])
+        for z in (3,4.6,6.2):box(x,1.1*k,z,10,.14,.23,brass)
+        for j in range(3):
+            z=51.5+j*1.6
+            for a in (-1,1):models.rod((x,1*k,z),(x+3.5*a,1*k,z+1.38),.21,cream)
+        for a in (-1,1):
+            models.rod((x+5.38*a,.93*k,11),(x+5.38*a,.93*k,33),.19,'43a59b')
+        zone='Handle_'+name[5:]
+        u=side*3.22
+        models.shell(u,k*.84,25,[(0,3.22,17.7,.78,ink),(.23*k,2.98,17.29,.69,brass)])
+        for h in (18.5,31.5):
+            models.rod((u,k,h),(u,k*1.54,h),1.02,ink,16)
+            models.rod((u,k*1.48,h),(u,k*2.8,h),.64,cream,12)
+            models.ball(u,k*2.84,h,.7,.7,.7,brass)
+        models.rod((u,2.84*k,18.5),(u,2.84*k,31.5),.54,ink,12)
+        for h in (19.4,30.2):models.rod((u,2.84*k,h),(u,2.84*k,h+.4),.6,cream,12)
+        zone=name
+    zone=saved
+
 def doorway(i,label,w,part):
     tex='103_8' if i<14 else {'REFEITÓRIO':'101_7','COZINHA':'101_11','LAVANDERIA':'101_12','DEPÓSITO':'101_9','BANHO':'101_15','SAÍDA':'101_20','TRIBUNAL':'101_7'}.get(label,'014_0')
     # The brass casing is stationary. The source atlases include some of it
@@ -424,6 +478,9 @@ def doorway(i,label,w,part):
                     disk(k*a,-.86,z,.47,'efd7a3',.24,12)
     box(0,0,59.54,w-2.2,9.7,.53,'ba8345')
     for left,right,name in leaves:
+        if label=='COZINHA':
+            kitchen_leaf(left,right,name)
+            continue
         if label=='REFEITÓRIO':
             dining_leaf(left,right,name)
             continue
@@ -808,7 +865,7 @@ from residence_kitchen import fittings
 kitchen=fittings(box,face,models,suite)
 for x in (1419,1454):place(kitchen.wash,x,181)
 place(kitchen.dresser,1504,181)
-place(models.crockery,1500,181,22.4)
+place(kitchen.tableware,1500,181,22.32)
 for x in (1525,1530):place(kitchen.bottle,x,173,22.32)
 place(kitchen.cold_store,1566,192,0,pi/2)
 place(kitchen.range_island,1483,282,0,pi)
@@ -1110,7 +1167,7 @@ frame(0,0)
 finished={}
 for obj in sc.objects:
     kind=obj.get('fixture','')
-    if obj.name.startswith(('Door_25_','Handle_25_')) or kind.startswith(('Solid_drape','Solid_valance')) or (obj.name.startswith(('Refeitorio_','Cozinha_')) and obj.get('enamel') and kind not in ('Solid_monitor','Solid_camera','Solid_clock')) or obj.name in ('Galeria','Atrio','GaleriaCobertura') or kind.startswith(('Solid_directory','Solid_pier','Solid_mural','Solid_casing','Solid_surround','Solid_lightbox')):
+    if obj.name.startswith(('Door_25_','Handle_25_','Door_26_','Handle_26_','Door_27_','Handle_27_')) or kind.startswith(('Solid_drape','Solid_valance')) or (obj.name.startswith(('Refeitorio_','Cozinha_')) and obj.get('enamel') and kind not in ('Solid_monitor','Solid_camera','Solid_clock')) or obj.name in ('Galeria','Atrio','GaleriaCobertura') or kind.startswith(('Solid_directory','Solid_pier','Solid_mural','Solid_casing','Solid_surround','Solid_lightbox')):
         mesh=obj.data
         if mesh not in finished:
             map_sheet(obj,sheet,(0,0))

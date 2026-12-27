@@ -141,17 +141,35 @@ def fittings(box,face,models,suite):
             if i%2:
                 shell(x,.64,z-1,[(-.2,3.8,5,.55,steel),(.2,4,5.3,.55,ice)])
                 for u in (-1,0,1):box(x+u,.91,z-2.8,.37,.18,3,iron)
-            else:ball(x,1,z-1,2,.94,2.54,steel)
+            else:ball(x,1,z-1,2,.94,2.54,steel,18)
 
     def mise():
         profile(0,0,[(0,13,8,1, '63301c'),(.78,13,8,1,'a65a27'),(1.1,12.7,7.7,1,'efae62')])
         for x,y in [(-6,-3),(-5,2),(0,1)]:
-            ball(x,y,3.1,2.5,2.5,2.19,'ec3131')
-            for i in range(5):rod((x,y,5.4),(x+1.54*cos(i*1.257),y+1.54*sin(i*1.257),4.86),.31,'55922d',5,.04)
+            lathe(x,y,[(1.12,.92,'a61b2b'),(1.48,1.81,'c21c2c'),(2.14,2.38,'de2434'),
+                (3,2.57,'ec3131'),(3.9,2.43,'ef3533'),(4.64,1.98,'fe4939'),
+                (5.06,1.15,'ed3c2e'),(4.92,.38,'ab2018')],18)
+            for i in range(5):rod((x,y,5.17),(x+1.54*cos(i*1.257),y+1.54*sin(i*1.257),4.86),.31,'55922d',5,.04)
         for i in range(3):
             x=4.4+i*2.8
             rod((x,-5,2.31),(x-1.7,5,1.52),1.15,'ff8d2a',10,.29)
             rod((x,-5,2.31),(x+.4,-6.8,2.72),.5,'72ae43')
+
+    def tableware():
+        # Lip, foot ring and concave well instead of a stack of solid discs.
+        for x,count in [(-18,5),(-7,3),(4,4)]:
+            for j in range(count):
+                h=.85*j
+                lathe(x,0,[(h,2.52,iron),(h+.18,2.75,milk),(h+.75,4.85,ice),
+                    (h+.96,5.04,teal),(h+1.12,4.86,gold),(h+1.1,4.52,milk),
+                    (h+.94,4.28,teal),(h+.56,2.63,milk)],28)
+        for x,y in [(13,1),(21,-1)]:
+            lathe(x,y,[(0,2,teal),(.4,2.32,dark),(4.86,2.67,teal),(5,2.66,gold),
+                (5.05,2.38,milk),(1.02,2.07,ice)],24)
+            for i in range(12):
+                def loop(j):
+                    return (x,y+2.31+1.55*sin(pi*j/12),2.7+1.62*cos(pi*j/12))
+                rod(loop(i),loop(i+1),.31,teal)
 
     def bottle():
         lathe(0,0,[(0,1.7,ink),(.4,1.91,dark),(2,1.91,teal),(2.14,1.93,gold),
@@ -191,6 +209,6 @@ def fittings(box,face,models,suite):
                 ball(x,10.43,h+3.85,1.57,.22,1.57,col)
                 ball(x,10.64,h+3.85,.62,.13,.62,gold)
 
-    return SimpleNamespace(wash=wash,dresser=dresser,cold_store=cold_store,
+    return SimpleNamespace(tableware=tableware,wash=wash,dresser=dresser,cold_store=cold_store,
         range_island=range_island,stockpot=stockpot,hood=hood,rail=rail,
         mise=mise,bottle=bottle,tasklight=tasklight,copperware=copperware,drygoods=drygoods)

@@ -1,0 +1,3 @@
+units("mm")
+rim = cyl(237,20,segs=48) | cut(cyl(182,60,segs=48))
+  | cut(cyl(6,60,segs=12),at=[(211*cos(i*pi/4),211*sin(i*pi/4),0) for i in range(8)])

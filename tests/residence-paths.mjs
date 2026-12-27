@@ -483,6 +483,22 @@ assert.ok(
 );
 // At seated eye height even the end chairs should face the front of the CRT
 // with an unobstructed view across the other tables.
+// Both kitchen entrances must have real, unobstructed portholes.
+for (const id of ["26", "27"]) {
+  for (const side of ["L", "R"]) {
+    const leaf = scene.nodes.find((n) => n.name === "Door_" + id + "_" + side);
+    assert.ok(leaf.extras.surfaceSheet);
+    assert.ok(leaf.children.some((i) => scene.nodes[i].name === "Handle_" + id + "_" + side));
+    const mesh = exportedMesh(leaf);
+    const center = new T.Box3().setFromObject(mesh).getCenter(new T.Vector3());
+    const normal = id === "26" ? new T.Vector3(1,0,0) : new T.Vector3(0,0,1);
+    const ray = new T.Raycaster(center.clone().sub(normal), normal);
+    ray.ray.origin.y = 41.95 * 0.04;
+    assert.equal(ray.intersectObject(mesh).length, 0, leaf.name);
+    ray.ray.origin.y += 0.21;
+    assert.ok(ray.intersectObject(mesh).length, leaf.name);
+  }
+}
 // Check actual exported envelopes, including handles and the extractor lip.
 const kitchenBounds = (fixture) => {
   const node = scene.nodes.find((n) => n.name === "Cozinha_" + fixture);

@@ -15,7 +15,7 @@ def detailing(box, face, paint, disk, models):
         # The atlas includes a vertical joint. Only use the long clean stave.
         paint("135_15", points, [(.07, .03), (.61, .03), (.61, .97), (.07, .97)], shade)
 
-    def lining(length, side, top=76):
+    def lining(length, side, top=76, bottom=23.85):
         # Repeat a full 128 px damask motif inside the printed black bounds.
         # Fit complete repeats to the wall instead of stretching a last strip.
         n = max(1, round(length / 21))
@@ -26,13 +26,16 @@ def detailing(box, face, paint, disk, models):
             for j in range(3):
                 h = 23.85 + (top-23.85)*j/3
                 z = 23.85 + (top-23.85)*(j+1)/3
+                if z<=bottom:continue
                 q, r = 38/236, 166/236
+                v=q+(r-q)*(z-max(h,bottom))/(z-h)
+                h=max(h,bottom)
                 paint("blue", [(x,y,z),(b,y,z),(b,y,h),(x,y,h)],
-                      [(q,q),(r,q),(r,r),(q,r)], [.39,.39,.58,.58] if j==2 else .54)
-        dado(length, side)
+                      [(q,q),(r,q),(r,v),(q,v)], [.39,.39,.58,.58] if j==2 else .54)
+        if bottom<24:dado(length, side)
         box(0,side*1.52,75.52,length,.71,.62,brass)
         box(0,side*1.63,74.95,length,.54,.56,dark)
-        box(0,side*1.43,24,length,.51,.35,dark)
+        if bottom<24:box(0,side*1.43,24,length,.51,.35,dark)
 
     def dado(length, side):
         n = max(1, round(length / 14))

@@ -163,7 +163,19 @@ def surface(poly):
     for tri in constrained_delaunay_triangles(poly).geoms:
         pts=list(tri.exterior.coords)[:3]
         paint(tex,[(x,y,.1) for x,y in pts],[((x-915)/period,(y-618)/period) for x,y in pts],.98)
-def wallskin(w):
+def wall_tiles(w,period):
+    # Project onto a common axis so cutting a door never restarts the UVs.
+    x,y,r=trans
+    phase=(x*cos(r)+y*sin(r))/period
+    lo,hi=phase-w/(2*period),phase+w/(2*period)
+    for i in range(math.floor(lo),math.ceil(hi)):
+        a,b=max(lo,i),min(hi,i+1)
+        if b-a<1e-7:continue
+        u,v=a-i,b-i
+        if i%2:u,v=1-u,1-v
+        yield (a-phase)*period,(b-phase)*period,u,v
+
+def wallskin(w,header=False):
     guest=zone.startswith('Quarto')
     hall=zone=='Galeria'
     tex={'WC0':'016_5','WC1':'016_5','Enfermaria':'011_27','Cozinha':'136_26','Banho':'144_6',
@@ -175,17 +187,21 @@ def wallskin(w):
     for k in [-1,1]:
         if not rooms[zone][0].contains(Point(*coord(0,k*2))):continue
         if zone==pilot:
-            suite.lining(w,k)
+            suite.lining(w,k,bottom=61 if header else 23.85)
             continue
         y=k*(1.39 if hall else 1.12)
         if hall:
             # Keep the school plaster between raised dado panels and a green frieze.
-            art('001_31',0,y,24,w*k,41,w/54,41/52,[.75,.75,.65,.65])
+            if header:
+                art('001_31',0,y,61,w*k,4,w/54,4/52,.73)
+            else:
+                art('001_31',0,y,24,w*k,41,w/54,41/52,[.75,.75,.65,.65])
             art('001_29',0,y,65,w*k,11,w/42,1,.55)
             for h,d,t,c in [(3.67,1.14,.52,'a36c43'),(20.24,1.14,.73,wood),
                             (22.8,1.31,.72,'e7b867'),(24.02,1.06,.44,trim),
                             (64.3,1,.48,trim),(64.78,1.3,.47,gold),(75,1.2,.61,'ac7440')]:
-                box(0,1.55*k,h,w,d,t,c)
+                if not header or h>=61:box(0,1.55*k,h,w,d,t,c)
+            if header:continue
             count=max(1,round(w/16))
             for j in range(count):
                 width=w/count
@@ -223,21 +239,40 @@ def wallskin(w):
         else:
             if zone=='Refeitorio':
                 for h in (24,44,74):
+                    if header and h<61:continue
                     box(0,1.44*k,h,w,.67,1.32,wood)
                     box(0,1.84*k,h+.67,w,.33,.35,gold)
                 # The source is a framed wall panel. Mirror the plaster and
                 # wainscot separately so the frame never repeats in the room.
-                bays=max(1,round(w/57))
-                for j in range(bays):
-                    a=w*(j/bays-.5)
-                    b=w*((j+1)/bays-.5)
-                    u,v=(10/256,246/256) if j%2==0 else (246/256,10/256)
+                for a,b,left,right in wall_tiles(w,57):
+                    u,v=(10+236*left)/256,(10+236*right)/256
                     for lo,hi,top,bottom in [(24,44,164,248),(44,76,10,151)]:
+                        shade=.79
+                        if header:
+                            if hi<=61:continue
+                            shade=1-.21*(hi-61)/(hi-lo)
+                            bottom=top+(bottom-top)*(hi-61)/(hi-lo)
+                            lo=61
                         paint(tex,[(a,y,hi),(b,y,hi),(b,y,lo),(a,y,lo)],
                               [(u,top/256),(v,top/256),(v,bottom/256),(u,bottom/256)],
-                              [1,1,.79,.79])
+                              [1,1,shade,shade])
             else:
-                art(tex,0,y,24,w*k,52,w/(39 if guest else 57),1.34 if guest else 1,[.74,.74,1,1])
+                lo=61 if header else 24
+                span=(76-lo)/52
+                # Avoid sampling painted borders of the source panels.
+                u0,u1,v0,v1={
+                    '011_27':(.035,.46,.04,.96),
+                    '103_19':(38/236,166/236,38/236,166/236),
+                    '001_28':(.04,.96,.33,.56)
+                }.get(tex,(.04,.96,.05,.95))
+                for a,b,left,right in wall_tiles(w,57):
+                    u=u0+(u1-u0)*left
+                    v=u0+(u1-u0)*right
+                    bottom=v0+(v1-v0)*span
+                    shade=.74+.26*span
+                    paint(tex,[(a,y,76),(b,y,76),(b,y,lo),(a,y,lo)],
+                          [(u,v0),(v,v0),(v,bottom),(u,bottom)],[.74,.74,shade,shade])
+            if header:continue
             art('135_15',0,k*1.26,4,w*k,17,w/34,1,[.72,.72,.34,.34])
 def dorm_panel(tex, name, half, side):
     # Mirror only clean wood from the left half of the original atlas. Its
@@ -535,18 +570,20 @@ def flush_gallery(poly):
     return result
 
 gallery_lining=flush_gallery(corridor)
-def wall(p,q,c):
+def wall(p,q,c,header=False):
     x,y=p;u,v=q
     frame((x+u)*.5,(y+v)*.5,atan2(v-y,u-x))
     w=hypot(u-x,v-y)
     # Recessed wall panels, dark plinth, brass trim and crown.
     hall=zone=='Galeria'
-    box(0,0,0,w+.04,1.93 if hall else 1.7,83,c)
-    box(0,0,0,w,2.38 if hall else 2.2,24,trim)
+    base=61 if header else 0
+    box(0,0,base,w+.04,1.93 if hall else 1.7,83-base,c)
+    if not header:box(0,0,0,w,2.38 if hall else 2.2,24,trim)
     # Split every crown into successive bands. The old inset put two
     # different colours at exactly the same depth over the full wall.
     crown = [(76,1,trim),(77,.8,gold),(77.8,3.2,trim)]
     for h,t,col in [(0,3,black),(3,.65,gold),(21,2,wood),(23,1,gold),*crown,(81,2,black)]:
+        if header and h<61:continue
         if not hall and h>=76:
             # The gallery shares the entrance wall. Clear its 1.365-unit
             # return on the inside only, without moving the corridor face.
@@ -554,7 +591,7 @@ def wall(p,q,c):
             box(0,side*.125,h,w,2.8,t,col)
         else:
             box(0,0,h,w,2.73 if hall else 2.55,t,col)
-    wallskin(w)
+    wallskin(w,header)
 def floorpoly(poly,z,c,part,k=1):
     for tri in constrained_delaunay_triangles(poly).geoms:
         face([(x,y,z) for x,y in list(tri.exterior.coords)[:3]],c,k,part)
@@ -570,6 +607,10 @@ for zone,(poly,c,tile) in rooms.items():
     if zone!=pilot:surface(poly)
     visible=gallery_lining if zone=='Galeria' else poly
     for p,q in segments(visible.boundary.difference(allCuts)):wall(p,q,c)
+    # Continue each room's own wall plane over the doorway. This also
+    # preserves the gallery face and both sides of double-depth partitions.
+    for p,q in segments(visible.boundary.intersection(doorCuts)):
+        wall(p,q,c,header=True)
     for p,q in segments(poly.boundary.difference(doorCuts)):
         obstacles.append([p,q])
     frame(0,0)
@@ -582,15 +623,8 @@ zone='Portais'
 for i,(x,y,r,label,w,locked) in enumerate(doors):
     frame(x,y,r)
     for k in [-1,1]:
-        box(k*(w/2+.5),0,0,3.3,9.8,62,black)
+        box(k*(w/2+.5),0,0,3.3,9.8,60,black)
         box(k*(w/2+.5),0,2,.9,10.2,58,gold)
-    # Carry the corridor frieze and crown across each lintel.
-    box(0,0,61,w+4,9.6,22,trim)
-    for k in [-1,1]:
-        art('001_31',0,k*4.84,61,w*k,4,w/54,4/52,.69)
-        art('001_29',0,k*4.84,65,w*k,11,w/42,1,.55)
-        for h,t,col in [(64.3,.48,wood),(64.78,.47,gold),(75,.61,'ac7440'),(76,1,trim),(77,.8,gold),(77.8,3.2,trim),(81,2,black)]:
-            box(0,k*4.94,h,w+4,.38,t,col)
     box(0,0,60,w+5,11,1.4,gold)
     box(0,0,.13,w,11,.19,gold)
     # Side plates face the approach, clear of readers and hinge barrels.

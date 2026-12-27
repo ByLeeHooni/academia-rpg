@@ -377,6 +377,101 @@ function exportedMesh(node) {
   mesh.updateMatrixWorld();
   return mesh;
 }
+// Each side must show its own finish above the door, including adjoining rooms.
+const interiors = [
+  ...Array.from(
+    { length: 14 },
+    (_, i) => "Quarto_" + String(i + 1).padStart(2, "0"),
+  ),
+  "Elevador",
+  "Enfermaria",
+  "Enfermaria",
+  "Deposito",
+  "WC0",
+  "WC1",
+  "Lavanderia",
+  "Vest_M",
+  "Vest_F",
+  "Vest_M",
+  "Vest_F",
+  "Refeitorio",
+  "Cozinha",
+  "Cozinha",
+  "Despensa",
+  "Convivencia",
+  "Convivencia",
+  "Convivencia",
+  "Escada",
+  "Limpeza",
+  "Saida",
+];
+const adjoining = { 23: "Banho", 24: "Banho", 26: "Refeitorio", 28: "Cozinha" };
+const partitions = scene.nodes
+  .filter(
+    (n) =>
+      n.mesh != null &&
+      (/__(blue|001_29|001_31|001_28|135_30|136_26|016_5|011_27|144_6|103_19|139_20|201_4|141_19)$/.test(
+        n.name,
+      ) ||
+        interiors.includes(n.name) ||
+        ["Banho", "Portais", "Galeria"].includes(n.name)),
+  )
+  .map((n) => {
+    const obj = exportedMesh(n);
+    obj.name = n.name;
+    const uv = scene.meshes[n.mesh].primitives[0].attributes.TEXCOORD_0;
+    if (uv != null)
+      obj.geometry.setAttribute(
+        "uv",
+        new T.BufferAttribute(elements(uv, Float32Array), 2),
+      );
+    return obj;
+  });
+for (const id of openings) {
+  const door = panels.find((n) => n.name.split("_")[1] === id).extras;
+  const [[x0, z0], [x1, z1]] = door.doorEnds;
+  const tangent = new T.Vector3(x1 - x0, 0, z1 - z0).normalize();
+  for (const sign of [-1, 1]) {
+    const room = sign === -1 ? interiors[+id] : adjoining[+id] || "Galeria";
+    const outward = new T.Vector3(-tangent.z * sign, 0, tangent.x * sign);
+    // Compare both edges of the wall opening just above the jamb.
+    if (room !== "Galeria" && !room.startsWith("Quarto_")) {
+      const half = (Math.hypot(x1 - x0, z1 - z0) * 68.32) / 2;
+      for (const side of [-1, 1]) {
+        const samples = [-0.004, 0.004].map((delta) => {
+          const eye = new T.Vector3(door.centerX, 2.76, door.centerZ)
+            .addScaledVector(outward, 0.68)
+            .addScaledVector(tangent, side * (half + delta));
+          const ray = new T.Raycaster(eye, outward.clone().negate(), 0, 0.69);
+          return ray.intersectObjects(partitions, false)[0]?.uv;
+        });
+        assert.ok(
+          samples[0] && samples[1] && samples[0].distanceTo(samples[1]) < 0.01,
+          "Wallpaper seam at " + room + " " + id + " " + side,
+        );
+      }
+    }
+    for (const h of [63, 70])
+      for (const offset of [-0.29, 0.04, 0.29]) {
+        const eye = new T.Vector3(door.centerX, h * 0.04, door.centerZ)
+          .addScaledVector(outward, 0.68)
+          .addScaledVector(tangent, offset);
+        const ray = new T.Raycaster(eye, outward.clone().negate(), 0, 0.69);
+        const [hit] = ray.intersectObjects(partitions, false);
+        assert.ok(
+          hit?.object.name.startsWith(room + "__"),
+          "Door " +
+            id +
+            " expected " +
+            room +
+            " saw " +
+            hit?.object.name +
+            " at " +
+            [offset, h],
+        );
+      }
+  }
+}
 // Do not repeat the dark outer frame of the original dining panel.
 const panelNode = scene.nodes.find((n) => n.name === "Refeitorio__135_30");
 const uvIndex =

@@ -271,7 +271,7 @@ for (let i = 0; i < 14; i++) {
 spots.push(
   ["Lavanderia", 625, 635, 0],
   ["Depósito", 642, 410, Math.PI],
-  ["Despensa", 1665, 256, 0],
+  ["Despensa", 1608, 255, 1.21],
   ["Vestiário masculino", 223, 908, 0],
   ["Vestiário feminino", 456, 908, 0],
   ["Banheiro masculino", 323, 698, 0],
@@ -1341,6 +1341,7 @@ if (residenceDemo) {
     const room = new Map([
       ["refeitorio", "Refeitório"],
       ["cozinha", "Cozinha"],
+      ["despensa", "Despensa"],
     ]).get(query.get("local"));
     const start =
       spots.find(([name]) => name === "Dormitório " + query.get("quarto")) ??

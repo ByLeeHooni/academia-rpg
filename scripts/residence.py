@@ -108,6 +108,8 @@ from residence_props import fixtures
 models=fixtures(face,box,disk,paint)
 from residence_room03 import detailing
 suite=detailing(box,face,paint,disk,models)
+from residence_pantry import larder
+pantry=larder(face,box,models,suite)
 from residence_kitchen import fittings
 from residence_dining import salon
 dining=salon(box,face,models,suite)
@@ -156,7 +158,7 @@ def matfile(tex):
         palette[tex]=m
     return palette[tex]
 palette={}
-floorstyles={'Galeria':('001_22',96),'Refeitorio':('135_16',48),'Cozinha':('136_8',22),
+floorstyles={'Galeria':('001_22',96),'Refeitorio':('135_16',48),'Cozinha':('136_8',22),'Despensa':('135_16',30),
     'Elevador':('201_0',72),'Lavanderia':('139_7',54),'Banho':('144_3',49),'Enfermaria':('011_6',57),
     'Convivencia':('014_2',78),'WC0':('016_8',42),'WC1':('016_8',42),'Vest_M':('141_6',72),'Vest_F':('141_6',72)}
 def surface(poly):
@@ -479,6 +481,15 @@ def doorway(i,label,w,part):
                     disk(k*a,-.86,z,.47,'efd7a3',.24,12)
     box(0,0,59.54,w-2.2,9.7,.53,'ba8345')
     for left,right,name in leaves:
+        if label=='DESPENSA':
+            global zone
+            saved=zone
+            zone=name
+            pantry.pantry_door()
+            zone=saved
+            handle='Handle_'+name[5:]
+            leverMounts.append((handle,name,point(right-5.2,0,26),trans[2]))
+            continue
         if label=='COZINHA':
             kitchen_leaf(left,right,name)
             continue
@@ -682,7 +693,7 @@ for zone,(poly,c,tile) in rooms.items():
     for p,q in segments(poly.boundary.difference(doorCuts)):
         obstacles.append([p,q])
     frame(0,0)
-    if zone not in ('Galeria','Refeitorio','Cozinha') and not zone.startswith('Quarto'):
+    if zone not in ('Galeria','Refeitorio','Cozinha','Despensa') and not zone.startswith('Quarto'):
         x,y=poly.centroid.coords[0]
         lamps.append((x,y,79.5,0,32,11,'room'))
         box(x,y,80,35,14,2,trim,'Ceiling')
@@ -699,6 +710,8 @@ for i,(x,y,r,label,w,locked) in enumerate(doors):
     if i==14:
         # The lift opens flush against the narrow return beside the atrium.
         place(gallery.directory,-43,17,51,-pi/2)
+    elif label=='DESPENSA':
+        place(gallery.directory,34,4,41)
     else:
         place(gallery.directory,(1 if i<13 else -1)*(w*.5+14),4 if i in (23,24,26,28) else 0,41)
     if not locked:place(gallery.surround,0,0,0,0,w,i<14)
@@ -895,9 +908,29 @@ furniture(1419,342,55,6)
 camera(1394,173)
 monitor(1399,197,43,-.88)
 zone='Despensa'
-for j in range(3):
-    for k in range(2):place(models.crate,1648+32*j,254+k*28,0,0,(j+k)%3)
-for zone,x,y in [('Despensa',1667,178),('Deposito',644,486),('Limpeza',1474,686)]:
+# Leave the sweep of the door clear on the west wall.
+for i,(x,y,a) in enumerate([(1630,176,0),(1690,176,0),(1732,218,pi/2),
+                             (1732,278,pi/2),(1663,295,pi)]):
+    place(pantry.rack,x,y,0,a)
+    furniture(x,y,*((22,59) if a==pi/2 else (59,22)))
+    frame(x,y,a)
+    for j,h in enumerate((3,17,31,45)):
+        for col in (-1,0,1):
+            group=(pantry.vent_bin,pantry.sack,pantry.tins,pantry.preserve)
+            item=group[0 if not j else 1+(i+j+col)%3]
+            place(item,col*18.6,.4,h+.02,.026*sin(j+i+col))
+    frame(0,0)
+place(pantry.counter,1662,224)
+furniture(1662,224,65,25)
+for x in (1643,1662,1681):place(pantry.vent_bin,x,224,5.34)
+for j in range(2):place(models.crate,1646+32*j,224,21.42,0,j)
+for x,y in [(1637,228),(1695,247)]:
+    place(pantry.hanging,x,y)
+    lamps.append((x,y,57,0,15,15,'pendant'))
+    sconces.append((x,y))
+# Keep the legacy box heights and lounge layout stable.
+for _ in range(28):random.randint(7,11)
+for zone,x,y in [('Deposito',644,486),('Limpeza',1474,686)]:
     for j in range(4):
         box(x,y,1+j*14,122,23,2,wood)
         for i in range(7):
@@ -1173,7 +1206,7 @@ frame(0,0)
 finished={}
 for obj in sc.objects:
     kind=obj.get('fixture','')
-    if obj.name.startswith(('Door_25_','Handle_25_','Door_26_','Handle_26_','Door_27_','Handle_27_')) or kind.startswith(('Solid_drape','Solid_valance')) or (obj.name.startswith(('Refeitorio_','Cozinha_')) and obj.get('enamel') and kind not in ('Solid_monitor','Solid_camera','Solid_clock')) or obj.name in ('Galeria','Atrio','GaleriaCobertura') or kind.startswith(('Solid_directory','Solid_pier','Solid_mural','Solid_casing','Solid_surround','Solid_lightbox')):
+    if obj.name.startswith(('Door_25_','Handle_25_','Door_26_','Handle_26_','Door_27_','Handle_27_','Door_28')) or kind.startswith(('Solid_drape','Solid_valance')) or (obj.name.startswith(('Refeitorio_','Cozinha_','Despensa_')) and obj.get('enamel') and kind not in ('Solid_monitor','Solid_camera','Solid_clock')) or obj.name in ('Galeria','Atrio','GaleriaCobertura') or kind.startswith(('Solid_directory','Solid_pier','Solid_mural','Solid_casing','Solid_surround','Solid_lightbox')):
         mesh=obj.data
         if mesh not in finished:
             map_sheet(obj,sheet,(0,0))
@@ -1181,7 +1214,7 @@ for obj in sc.objects:
         else:
             obj.data=finished[mesh]
             obj['surfaceSheet']=True
-        if kind in ('Solid_lightbox','Solid_opaline','Solid_tasklight') or obj.name=='GaleriaCobertura':obj['roomCeiling']=True
+        if kind in ('Solid_lightbox','Solid_opaline','Solid_tasklight','Solid_hanging') or obj.name=='GaleriaCobertura':obj['roomCeiling']=True
         if kind.startswith('Solid_drape'):
             obj.scale.x=.18 if kind.endswith('_120') else .19 if kind.endswith('_188') else .27
         if kind=='Solid_pier':obj['lantern']=True

@@ -511,6 +511,11 @@ assert.ok(kitchenBounds("dresser").max.x < kitchenBounds("cold_store").min.x);
 assert.ok(hood.min.y - island.max.y > 1.2);
 assert.ok(hood.min.y > kitchenBounds("stockpot").max.y);
 assert.ok(kitchenBounds("wash").max.z + 2 < island.min.z);
+const marker = scene.nodes.find((n) => n.extras?.directory === 28);
+const plate = new T.Box3().setFromObject(exportedMesh(marker));
+assert.ok(plate.min.z > kitchenBounds("cold_store").max.z);
+assert.ok(plate.min.z > (272 - 630.5) * 0.04, "Sign must clear the pantry jamb");
+assert.equal(scene.nodes.filter((n) => n.name.startsWith("Despensa_rack")).length, 5);
 const diningNodes = scene.nodes.filter((n) => n.name.startsWith("Refeitorio"));
 const tv = exportedMesh(
   diningNodes.find((n) => n.name === "Refeitorio_monitor"),
@@ -754,7 +759,14 @@ const destinations = [
   [1560, 282],
   [1477, 318],
   [1540, 212],
-  [1654, 237],
+  // Leave the pantry's swing, prep aisle and all rack fronts accessible.
+  [1608, 255],
+  [1654, 250],
+  [1662, 198],
+  [1616, 225],
+  [1708, 225],
+  [1708, 278],
+  [1662, 274],
   [1470, 761],
   [1199, 544],
   [915, 420],

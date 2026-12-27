@@ -105,7 +105,7 @@ def bake(path, rooms, windows, lamps, origin, scale, sconces=()):
     for name, (area, *_) in rooms.items():
         inside = contains_xy(area, X, Y)
         walk |= inside
-        if name.startswith("Quarto") or name in ("Refeitorio", "Convivencia", "Elevador"):
+        if name.startswith("Quarto") or name in ("Refeitorio", "Despensa", "Convivencia", "Elevador"):
             warmth[inside] = 0.95
         if name in ("Enfermaria", "WC0", "WC1", "Lavanderia", "Cozinha", "Banho"):
             warmth[inside] = 0.04

@@ -1,0 +1,5 @@
+units("mm")
+bin_front = box(730,328,24)
+  | cut(box(182,46,60),at=(0,77,0))
+  | cut(cyl(23,60,segs=16),at=[(-91,77,0),(91,77,0)])
+  | cut(cyl(13,60,segs=12),at=[(i*60,-71,0) for i in range(-5,6)])

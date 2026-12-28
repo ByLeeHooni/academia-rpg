@@ -55,7 +55,7 @@ function paint(canvas, number, title, person) {
   ctx.fillStyle = "#101825";
   ctx.strokeStyle = "#101825";
   if (number <= 14) {
-    ctx.font = "bold 150px Georgia";
+    ctx.font = "italic 800 165px Barlow Condensed, sans-serif";
     ctx.fillText(person ? person.name[0].toUpperCase() : title, 192, 175);
   } else {
     ctx.translate(192, 176);
@@ -68,7 +68,7 @@ function paint(canvas, number, title, person) {
   ctx.fillStyle = "#d6a451";
   ctx.fillRect(18, 359, 348, 4);
   ctx.fillStyle = "#ffe0a3";
-  ctx.font = "bold 48px Arial";
+  ctx.font = "italic 800 56px Barlow Condensed, sans-serif";
   ctx.fillText(
     number <= 14 ? person?.name || "Quarto " + title : title,
     192,
@@ -79,6 +79,11 @@ function paint(canvas, number, title, person) {
 
 export function plates(actions, invalidate) {
   const labels = [];
+  // Repaint labels if the map finished loading before the typeface.
+  document.fonts.load('italic 800 56px "Barlow Condensed"').then(() => {
+    for (const label of labels) label.initialized = false;
+    invalidate();
+  }).catch(() => {});
   const shape = new PlaneGeometry(0.63, 0.8);
   function install(root) {
     const holders = [];
@@ -147,7 +152,7 @@ export function plates(actions, invalidate) {
         ctx.fillStyle = "#0e1423";
         ctx.fillRect(28, 15, 79, 51);
         ctx.fillStyle = "#ffdb94";
-        ctx.font = "bold 37px Arial";
+        ctx.font = "italic 800 41px Barlow Condensed, sans-serif";
         ctx.fillText(title, 67, 41);
         map.needsUpdate = true;
         invalidate();

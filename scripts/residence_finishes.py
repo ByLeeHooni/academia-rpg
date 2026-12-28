@@ -76,7 +76,7 @@ def map_sheet(obj, material, center):
             tile=1
         elif name.startswith(("Cozinha_","Lavanderia_","Enfermaria_")) and "mise" not in name and (abs(r-b)<.15 or b>g>r):
             tile=2
-        elif "bucket" in name or "spray" in name or "weights" in name or "bay" in name or "lockers" in name or "drain" in name or "pipes" in name or "camera" in name or "monitor" in name:
+        elif "vault" in name or "rib" in name or "bucket" in name or "spray" in name or "weights" in name or "bay" in name or "lockers" in name or "drain" in name or "pipes" in name or "camera" in name or "monitor" in name:
             tile=2 if min(r,g,b)>.04 else 3
         elif "planter" in name and z>.39:
             tile=3

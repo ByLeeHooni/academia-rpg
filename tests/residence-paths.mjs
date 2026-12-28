@@ -25,7 +25,7 @@ for (const mesh of scene.meshes) {
 // A sprite over a separate box looked fine head-on, but broke when orbiting.
 // Require the actual shared mesh to have depth, textured surfaces and no cutout.
 for (const [kind, total] of [
-  ["monitor", 24],
+  ["monitor", 25],
   ["dorm_bed", 14],
   ["nightstand", 14],
   ["seat", 14],
@@ -158,7 +158,7 @@ for (const id of openings) {
     assert.notDeepEqual(leaves[0].translation, leaves[1].translation);
   }
 
-  if ([14, 33, 17, 18, 19, 21, 22, 23, 24, 29, 30, 31].includes(+id) || +id >= 35) {
+  if ([14, 33, 34, 17, 18, 19, 21, 22, 23, 24, 29, 30, 31].includes(+id) || +id >= 35) {
     assert.ok(leaves.every(n => n.extras.surfaceSheet), id);
   }
   if (Number(id) < 14) {
@@ -521,6 +521,28 @@ const laundryBounds = (name) => {
 };
 assert.ok(laundryBounds("wash").min.z - laundryBounds("washer").max.z > 0.8);
 assert.ok(laundryBounds("drying").min.y - laundryBounds("dresser").max.y > 0.4);
+// The navigation ring clears a standing player, and the exit has a real grille.
+for (const [part, count] of Object.entries({
+  Atrio_marquee:8, Atrio_crown:1, Atrio_camera:4, Atrio_monitor:2,
+  Saida_vault:1, Saida_camera:1, Saida_monitor:1, Saida_keypad:2,
+})) {
+  const pieces=scene.nodes.filter(n=>n.name.split(".")[0]===part);
+  assert.equal(pieces.length,count,part);
+  if (part==="Atrio_marquee" || part==="Atrio_crown") {
+    for(const n of pieces) {
+      assert.ok(n.extras.roomCeiling && n.extras.surfaceSheet,part);
+      assert.ok(new T.Box3().setFromObject(exportedMesh(n)).min.y>2.36,part);
+    }
+  }
+}
+const outerDoor = scene.nodes.find(n=>n.name==="Door_34");
+assert.ok(outerDoor.children.some(i=>scene.nodes[i].name==="Handle_34"));
+const leaf34=exportedMesh(outerDoor);
+const windowRay=new T.Raycaster(new T.Vector3(outerDoor.extras.centerX+.09,
+  45.75*.04,outerDoor.extras.centerZ-1),new T.Vector3(0,0,1));
+assert.equal(windowRay.intersectObject(leaf34).length,0);
+windowRay.ray.origin.x-=.09;
+assert.ok(windowRay.intersectObject(leaf34).length);
 // Utility and lift: verify the actual GLB placements and handle parents.
 for(const [name, count] of Object.entries({
   brush:5, spray:9, bucket:8, soap:6, rack:2, wash:1, drain:1,
@@ -922,6 +944,7 @@ for (let y = 568; y <= 573; y++) {
   assert.ok(lines.every((line) => distanceToLine(554, y, line) >= 5));
 }
 const destinations = [
+  [915, 618], [915, 715], [915, 866], [857, 909], [975, 905],
   [915, 243], [915, 197], [915, 278],
   [1485, 801], [1538, 742], [1433, 707], [1509, 707], [1417, 745],
   [1439, 816], [1504, 818], [1471, 844],
@@ -1009,5 +1032,6 @@ for (const node of dorms.filter((n) => /^Quarto_\d\d$/.test(n.name))) {
     assert.equal(sample(u, v), 2, node.name);
   assert.equal(sample(28, 10), 0, node.name);
 }
+assert.equal(grid[index(915, 942)], 0, "sealed exterior");
 assert.equal(grid[1], 0);
 assert.equal(grid[index(1250, 780)], 0);

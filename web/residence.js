@@ -348,6 +348,21 @@ void main(){
    lighting+=vec3(.35,.18,.06)*exp(-aisle*aisle*.003);
    reflectedLight+=vec3(.065,.008,.017)*smoothstep(65.,91.,abs(plan.x-915.));
  }
+ // Light from the rotunda crown and the two beacons on the sealed gate.
+ if(radial<3.05 && h>2.26){
+   if(radial<1.05 && h>2.68 && h<2.98 && c.g>.38)
+      lighting+=vec3(1.85,1.31,.55);
+   if(radial>2.48 && h>2.39 && h<3.01 && c.g>.41)
+      lighting=max(lighting,vec3(1.58,1.39,1.14));
+ }
+ if(plan.x>828. && plan.x<1002. && plan.y>834. && plan.y<960.){
+   vec2 beacon=vec2(abs(plan.x-915.)-42.,plan.y-942.);
+   float power=exp(-dot(beacon,beacon)*.0034-abs(h-2.32)*2.);
+   lighting+=vec3(.12,.19,.34)*smoothstep(858.,919.,plan.y);
+   reflectedLight+=vec3(.8,.025,.036)*power;
+   if(plan.y>934. && c.b>.58 && c.g>.49 && c.r<.29)
+      lighting+=vec3(.27,1.19,1.63);
+ }
  // Interior club. Amber pendants over the seating and baize, cool cabinet glow.
  if(plan.y>430. && plan.y<578. && plan.x+plan.y>1649. &&
     plan.x<1558. && plan.x-plan.y<1098.){

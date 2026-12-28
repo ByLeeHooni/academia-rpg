@@ -108,6 +108,8 @@ from residence_props import fixtures
 models=fixtures(face,box,disk,paint)
 from residence_room03 import detailing
 suite=detailing(box,face,paint,disk,models)
+from residence_hall import rotunda
+hall=rotunda(box,face,models,suite)
 from residence_utility import utility
 utility_set=utility(box,face,models,suite)
 from residence_depot import depot
@@ -170,7 +172,7 @@ def matfile(tex):
         palette[tex]=m
     return palette[tex]
 palette={}
-floorstyles={'Limpeza':('139_7',50),'Deposito':('141_6',42),'Galeria':('001_22',96),'Refeitorio':('135_16',48),'Cozinha':('136_8',22),'Despensa':('135_16',30),
+floorstyles={'Saida':('141_6',39),'Limpeza':('139_7',50),'Deposito':('141_6',42),'Galeria':('001_22',96),'Refeitorio':('135_16',48),'Cozinha':('136_8',22),'Despensa':('135_16',30),
     'Elevador':('201_0',72),'Lavanderia':('139_7',54),'Banho':('144_3',49),'Enfermaria':('011_6',57),
     'Convivencia':('014_2',78),'WC0':('016_8',42),'WC1':('016_8',42),'Vest_M':('141_6',72),'Vest_F':('141_6',72)}
 def surface(poly):
@@ -525,7 +527,7 @@ def doorway(i,label,w,part):
                     disk(k*a,-.86,z,.47,'efd7a3',.24,12)
     box(0,0,59.54,w-2.2,9.7,.53,'ba8345')
     for left,right,name in leaves:
-        if label in ('DESPENSA','ENFERMARIA','CONVIVÊNCIA','DEPÓSITO','LIMPEZA'):
+        if label in ('DESPENSA','ENFERMARIA','CONVIVÊNCIA','DEPÓSITO','LIMPEZA','SAÍDA'):
             global zone
             saved=zone
             zone=name
@@ -533,6 +535,7 @@ def doorway(i,label,w,part):
             elif label=='CONVIVÊNCIA':club.leaf()
             elif label=='DEPÓSITO':store.depot_door()
             elif label=='LIMPEZA':utility_set.service_leaf()
+            elif label=='SAÍDA':hall.exit_leaf()
             else:pantry.pantry_door()
             zone=saved
             handle='Handle_'+name[5:]
@@ -768,7 +771,7 @@ for zone,(poly,c,tile) in rooms.items():
     for p,q in segments(poly.boundary.difference(doorCuts)):
         obstacles.append([p,q])
     frame(0,0)
-    if zone not in ('Galeria','Refeitorio','Cozinha','Despensa','Lavanderia','Enfermaria','WC0','WC1','Banho','Vest_M','Vest_F','Convivencia','Deposito','Limpeza') and not zone.startswith('Quarto'):
+    if zone not in ('Galeria','Refeitorio','Cozinha','Despensa','Lavanderia','Enfermaria','WC0','WC1','Banho','Vest_M','Vest_F','Convivencia','Deposito','Limpeza','Saida') and not zone.startswith('Quarto'):
         x,y=poly.centroid.coords[0]
         lamps.append((x,y,79.5,0,32,11,'room'))
         box(x,y,80,35,14,2,trim,'Ceiling')
@@ -1278,28 +1281,59 @@ place(models.camera,1520,447,51,atan2(199,57))
 zone='Escada'
 for j in range(17):box(1250,715+8*j,0,122,8,4+j*4,steel)
 zone='Saida'
-box(915,930,0,150,3,80,steel)
-for k in [-1,1]:
-    box(915+37*k,924,0,73,8,78,black)
-    art('003_8' if k==1 else '003_9',915+37*k,919.91,.2,-73,78)
-    for h in [8,36,65]:box(915+56*k,919,h,23,3,3,steel)
-    box(915+2*k,919,0,2,4,78,trim)
-
+# The outer iris is a sealed backdrop, behind a collision plane.
+frame(915,949,pi)
+place(hall.vault,0,0)
+for k in (-1,1):
+    place(hall.rib,54*k,4)
+    place(hall.keypad,54*k,8.56)
+    sign(54*k,10.45,46,'BLOQUEADO',3.18,cream)
+    lamps.append((*coord(k*42,13),58,pi,5,4,'pendant'))
+furniture(0,1,133,27)
+for j in range(24):
+    a=j*5.31-63.5
+    face([(a+u,y,.25) for u,y in [(0,19),(2.72,19),(5.63,24),(2.91,24)]],gold)
+box(0,21.5,.12,130,7,.06,black)
+frame(0,0)
+for k in (-1,1):
+    x=915+k*84
+    for h in (11,16,62):
+        models.rod((x,840,h),(x,929,h),1.13,steel,10)
+        for y in (844,870,896,924):
+            models.rod((x,y-1,h),(x,y+1,h),1.57,trim,10)
+            box(x+k, y,h-1.94,2.73,2.65,3.88,wood)
+    place(kitchen.tasklight,915+48*k,898,72,pi/2)
+    lamps.append((915+48*k,898,71,pi/2,32,8,'pendant'))
+monitor(856,855,43,-atan2(59,40))
+place(models.camera,988,858,51,atan2(73,37))
 
 zone='Atrio'
 frame(0,0)
 for k in [-1,1]:
     leafy(915+29*k,328)
     camera(915+k*35,346)
-    monitor(915+k*63,507,45,k*.21)
+    monitor(915+k*58,516,44,atan2(58*k,102))
+    place(models.camera,915+k*66,713,51,atan2(66*k,-95))
+place(hall.crown,915,618)
+lamps.append((915,618,63,0,43,43,'pendant'))
 frame(915,618)
-for i,(radius,col) in enumerate([(124,black),(121,gold),(119,trim),(110,'6d2437'),(105,gold),(104,'341a32'),(84,black),(82,'92243f'),(80,trim),(51,gold),(50,black),(31,'b5284e'),(29,trim)]):
-    disk(0,0,.12+.014*i,radius,col,0,64)
-for j in range(16):
-    a=j*tau/16
-    frame(915,618,a)
-    face([(0,42,.32),(-5,55,.32),(0,78 if j%2 else 97,.32),(5,55,.32)],gold if j%2 else cream)
-    slab(0,114,.33,5,6,gold)
+# One layer per band, avoiding a pile of nearly coplanar disks.
+disk(0,0,.23,30,trim,0,64)
+for j in range(96):
+    def polar(i,r,h=.23):
+        a=i*tau/96
+        return (r*cos(a),r*sin(a),h)
+    for inner,outer,col in [(30,32,gold),(32,52,'351733'),(52,53,'c49556'),
+                            (53,79,'211932' if (j//6)%2 else '2e1931'),(79,81,'ad3455'),
+                            (81,104,'62142e' if (j//6)%2 else '781b3e'),
+                            (104,105,gold),(105,118,trim),(118,121,'c98546'),(121,124,black)]:
+        face([polar(j,inner),polar(j,outer),polar(j+1,outer),polar(j+1,inner)],col)
+    if j%3:
+        face([polar(j,109,.32),polar(j,115,.32),polar(j+.32,115,.32),polar(j+.32,109,.32)],gold)
+    if j%6==0:
+        for k,c in ((-1,'d79954'),(1,'ffecd2')):
+            face([polar(j,33,.33),polar(j+1.71*k,60,.33),polar(j,98 if j%12==0 else 76,.33)],c)
+        face([polar(j,106,.36),polar(j+.52,112,.36),polar(j,117,.36),polar(j-.52,112,.36)],cream)
 # Inlaid central seal: nested brass rings and a four-pointed compass.
 frame(915,618)
 for i in range(64):
@@ -1352,12 +1386,12 @@ for x,y in corner_caps:
             models.rod((x,y,lo),(x,y,hi),r1,c,16,r2)
 for j,title in enumerate(['TRIBUNAL','REFEITÓRIO','CONVIVÊNCIA','08  -  14','SAÍDA','BANHOS','01  -  07','ENFERMARIA']):
     frame(915,618,tau*j/8)
-    box(0,-67,60,56,3,23,trim,'Ceiling')
-    for h in [60,76]:box(0,-67,h,57,4,1.5,gold,'Ceiling')
+    zone='Atrio'
+    place(hall.marquee,0,-67)
     zone='Ceiling'
-    sign(0,-65.2,69,title,6.4)
-    box(0,-68,59,50,4,1,white,'Lights')
-    lamps.append((*coord(0,-68),59,trans[2],50,4,'ring'))
+    sign(0,-65.35,68.1,title,6.85)
+    box(0,-67,59.31,41,2.8,.81,white,'Lights')
+    lamps.append((*coord(0,-67),59,trans[2],41,3,'ring'))
 frame(0,0)
 for line in routes:
     for (x,y),(u,v) in zip(line,line[1:]):
@@ -1376,13 +1410,16 @@ for line in routes:
                         return (k*3+1.27*cos(a),y,79.26-1.27*sin(a))
                     face([tube(j,-19.4),tube(j,19.4),tube(j+1,19.4),tube(j+1,-19.4)],white,.77+.23*sin(j*pi/8),'Lights')
 frame(0,0)
-font=bpy.data.fonts.load('C:/Windows/Fonts/arialbd.ttf')
+font=bpy.data.fonts.load(str(root/'assets/fonts/barlow/BarlowCondensed-ExtraBoldItalic.ttf'))
 for part,pos,r,title,size,c in texts:
     data=bpy.data.curves.new('Sign','FONT')
-    data.body=title;data.font=font;data.size=size*s;data.align_x='CENTER';data.align_y='CENTER'
+    data.resolution_u=3;data.body=title;data.font=font;data.size=size*s*1.11;data.align_x='CENTER';data.align_y='CENTER'
     obj=bpy.data.objects.new('Sign',data);sc.collection.objects.link(obj)
     transform=Matrix.Translation(Vector(pos)) @ Matrix.Rotation(-r,4,'Z') @ Matrix.Rotation(pi/2,4,'X')
     mesh=obj.to_mesh()
+    if part=='Ceiling' and mesh.vertices:
+        width=max(v.co.x for v in mesh.vertices)-min(v.co.x for v in mesh.vertices)
+        if width>35*s:mesh.transform(Matrix.Diagonal((35*s/width,1,1,1)))
     vs,fs,cs=batches[part]
     base=len(vs)
     vs.extend(tuple(transform@v.co) for v in mesh.vertices)
@@ -1539,7 +1576,7 @@ for obj in sc.objects:
             if vertex.co.z<11*s:
                 vertex.co=pivot+tilt@(vertex.co-pivot)
         body.update()
-    if (obj.name.startswith(('Door_', 'Handle_')) and int(obj.name.split('_')[1][:2]) in (14,33,17,18,19,21,22,23,24,29,30,31,*range(35,47))) or obj.name.startswith(('Door_25_','Handle_25_','Door_26_','Handle_26_','Door_27_','Handle_27_','Door_28','Door_20_','Handle_20_','Door_15','Door_16')) or kind.startswith(('Solid_drape','Solid_valance')) or (obj.name.startswith(('Refeitorio_','Cozinha_','Despensa_','Lavanderia_','Enfermaria_','WC0_','WC1_','Banho_','Vest_M_','Vest_F_','Convivencia_','Deposito_','Limpeza_','Elevador_')) and obj.get('enamel') and kind not in ('Solid_monitor','Solid_camera','Solid_clock')) or obj.name in ('Galeria','Atrio','GaleriaCobertura') or kind.startswith(('Solid_directory','Solid_pier','Solid_mural','Solid_casing','Solid_surround','Solid_lightbox')):
+    if (obj.name.startswith(('Door_', 'Handle_')) and int(obj.name.split('_')[1][:2]) in (14,33,34,17,18,19,21,22,23,24,29,30,31,*range(35,47))) or obj.name.startswith(('Door_25_','Handle_25_','Door_26_','Handle_26_','Door_27_','Handle_27_','Door_28','Door_20_','Handle_20_','Door_15','Door_16')) or kind.startswith(('Solid_drape','Solid_valance')) or (obj.name.startswith(('Refeitorio_','Cozinha_','Despensa_','Lavanderia_','Enfermaria_','WC0_','WC1_','Banho_','Vest_M_','Vest_F_','Convivencia_','Deposito_','Limpeza_','Elevador_','Saida_','Atrio_')) and obj.get('enamel') and kind not in ('Solid_monitor','Solid_camera','Solid_clock')) or obj.name in ('Galeria','Atrio','GaleriaCobertura') or kind.startswith(('Solid_directory','Solid_pier','Solid_mural','Solid_casing','Solid_surround','Solid_lightbox')):
         mesh=obj.data
         if mesh not in finished:
             map_sheet(obj,sheet,(0,0))
@@ -1547,7 +1584,7 @@ for obj in sc.objects:
         else:
             obj.data=finished[mesh]
             obj['surfaceSheet']=True
-        if kind in ('Solid_lightbox','Solid_opaline','Solid_tasklight','Solid_hanging') or obj.name=='GaleriaCobertura':obj['roomCeiling']=True
+        if kind in ('Solid_marquee','Solid_crown','Solid_lightbox','Solid_opaline','Solid_tasklight','Solid_hanging') or obj.name=='GaleriaCobertura':obj['roomCeiling']=True
         if kind.startswith('Solid_drape'):
             obj.scale.x=.18 if kind.endswith('_120') else .19 if kind.endswith('_188') else .27
         if kind=='Solid_pier':obj['lantern']=True

@@ -1268,3 +1268,20 @@ footer {
   border-color: #ffdb8a;
   background: #631f35;
 }
+
+@font-face {
+  font-family: "Barlow Condensed";
+  font-style: italic;
+  font-weight: 800;
+  font-display: swap;
+  src: url("../assets/fonts/barlow/BarlowCondensed-ExtraBoldItalic.ttf") format("truetype");
+}
+.brand strong, h2, h3, .views button, #floorActions button, #orbit #director {
+  font-family: "Barlow Condensed", Impact, sans-serif;
+  font-style: italic;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: .045em;
+}
+.brand strong { font-size: 21px; }
+#floorActions button { font-size: 17px; }

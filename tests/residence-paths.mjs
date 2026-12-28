@@ -25,7 +25,7 @@ for (const mesh of scene.meshes) {
 // A sprite over a separate box looked fine head-on, but broke when orbiting.
 // Require the actual shared mesh to have depth, textured surfaces and no cutout.
 for (const [kind, total] of [
-  ["monitor", 23],
+  ["monitor", 24],
   ["dorm_bed", 14],
   ["nightstand", 14],
   ["seat", 14],
@@ -158,7 +158,7 @@ for (const id of openings) {
     assert.notDeepEqual(leaves[0].translation, leaves[1].translation);
   }
 
-  if ([17, 18, 19, 21, 22, 23, 24, 29, 30, 31].includes(+id) || +id >= 35) {
+  if ([14, 33, 17, 18, 19, 21, 22, 23, 24, 29, 30, 31].includes(+id) || +id >= 35) {
     assert.ok(leaves.every(n => n.extras.surfaceSheet), id);
   }
   if (Number(id) < 14) {
@@ -521,6 +521,29 @@ const laundryBounds = (name) => {
 };
 assert.ok(laundryBounds("wash").min.z - laundryBounds("washer").max.z > 0.8);
 assert.ok(laundryBounds("drying").min.y - laundryBounds("dresser").max.y > 0.4);
+// Utility and lift: verify the actual GLB placements and handle parents.
+for(const [name, count] of Object.entries({
+  brush:5, spray:9, bucket:8, soap:6, rack:2, wash:1, drain:1,
+  tasklight:4, trolley:1, caution:1, camera:1, monitor:1,
+})) {
+  const items = scene.nodes.filter(n => n.name.split(".")[0] === "Limpeza_"+name);
+  assert.equal(items.length,count,name);
+  if (!["monitor","camera"].includes(name)) {
+    assert.ok(items.every(n=>n.extras.surfaceSheet),name);
+    continue;
+  }
+  for (const [room,x,y] of [["Elevador",915,239],["Limpeza",1477,772]]) {
+    const node=scene.nodes.find(n=>n.name===room+"_"+name);
+    const mesh=exportedMesh(node);
+    const front=new T.Vector3(0,0,1).applyQuaternion(mesh.quaternion);
+    const aim=new T.Vector3((x-909)*.04,0,(y-630.5)*.04).sub(mesh.position).setY(0).normalize();
+    assert.ok(front.dot(aim)>.98,node.name);
+  }
+}
+for (const id of ["14_L","14_R","33"]) {
+  const node=scene.nodes.find(n=>n.name==="Door_"+id);
+  assert.ok(node.children.some(i=>scene.nodes[i].name==="Handle_"+id));
+}
 // Storage: shared equipment meshes, camera coverage and a real vented door.
 const depot = scene.nodes.filter(n => n.name.startsWith("Deposito_"));
 for (const [name,count] of Object.entries({
@@ -899,7 +922,9 @@ for (let y = 568; y <= 573; y++) {
   assert.ok(lines.every((line) => distanceToLine(554, y, line) >= 5));
 }
 const destinations = [
-  [915, 243],
+  [915, 243], [915, 197], [915, 278],
+  [1485, 801], [1538, 742], [1433, 707], [1509, 707], [1417, 745],
+  [1439, 816], [1504, 818], [1471, 844],
   [638, 385], [642, 410], [572, 402], [564, 430], [568, 467], [644, 467], [720, 467], [724, 438],
   [467, 462],
   // Both infirmary thresholds, foot of each bed and approaches to the cabinets.

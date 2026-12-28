@@ -332,6 +332,22 @@ void main(){
    if(h>2.6 && h<2.72 && shine<282. && c.g>.36)
      lighting+=vec3(1.38,1.74,1.91);
  }
+ // Pool the utility strips over the tank and the two open shelf bays.
+ if(plan.x>1390. && plan.x<1558. && plan.y>662. && plan.y<878. && plan.x+plan.y<2398.){
+   vec2 delta=plan.y<760. ? vec2(abs(plan.x-1471.)-38.,plan.y-711.) :
+                           vec2(abs(plan.x-1471.)-29.,plan.y-809.);
+   float reach=dot(delta,delta);
+   lighting+=vec3(.11,.24,.27)*exp(-reach*.00063);
+   lighting+=vec3(.28,.18,.09)*(1.-smoothstep(681.,717.,plan.y));
+   if(h>2.6 && h<2.72 && reach<310. && c.g>.35)
+     lighting+=vec3(1.42,1.68,1.76);
+ }
+ if(plan.x>819. && plan.x<1011. && plan.y>166. && plan.y<302. &&
+    abs(plan.x-915.)+abs(plan.y-234.)<142.){
+   float aisle=abs(abs(plan.x-915.)-27.);
+   lighting+=vec3(.35,.18,.06)*exp(-aisle*aisle*.003);
+   reflectedLight+=vec3(.065,.008,.017)*smoothstep(65.,91.,abs(plan.x-915.));
+ }
  // Interior club. Amber pendants over the seating and baize, cool cabinet glow.
  if(plan.y>430. && plan.y<578. && plan.x+plan.y>1649. &&
     plan.x<1558. && plan.x-plan.y<1098.){

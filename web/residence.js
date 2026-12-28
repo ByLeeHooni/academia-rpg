@@ -322,6 +322,16 @@ void main(){
    scatter*=span/8.;
    reflectedLight+=vec3(.047,.036,.019)*scatter.x*daylightPass+vec3(.052,.013,.002)*scatter.y;
  }
+ // Cool strips over the gym aisle and amber bounce from the stock shelves.
+ if(plan.x>526. && plan.x<762. && plan.y>367. && plan.y<510. && plan.x-plan.y<359.){
+   vec2 strip=vec2(abs(plan.x-644.)-67.5,plan.y-447.);
+   vec2 crossbar=plan-vec2(644.,452.);
+   float shine=min(dot(strip,strip),dot(crossbar,crossbar));
+   lighting+=vec3(.14,.22,.29)*exp(-shine*.0008);
+   lighting+=vec3(.38,.18,.05)*smoothstep(454.,491.,plan.y);
+   if(h>2.6 && h<2.72 && shine<282. && c.g>.36)
+     lighting+=vec3(1.38,1.74,1.91);
+ }
  // Interior club. Amber pendants over the seating and baize, cool cabinet glow.
  if(plan.y>430. && plan.y<578. && plan.x+plan.y>1649. &&
     plan.x<1558. && plan.x-plan.y<1098.){

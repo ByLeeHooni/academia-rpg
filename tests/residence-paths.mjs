@@ -25,7 +25,7 @@ for (const mesh of scene.meshes) {
 // A sprite over a separate box looked fine head-on, but broke when orbiting.
 // Require the actual shared mesh to have depth, textured surfaces and no cutout.
 for (const [kind, total] of [
-  ["monitor", 22],
+  ["monitor", 23],
   ["dorm_bed", 14],
   ["nightstand", 14],
   ["seat", 14],
@@ -158,7 +158,7 @@ for (const id of openings) {
     assert.notDeepEqual(leaves[0].translation, leaves[1].translation);
   }
 
-  if ([18, 19, 21, 22, 23, 24, 29, 30, 31].includes(+id) || +id >= 35) {
+  if ([17, 18, 19, 21, 22, 23, 24, 29, 30, 31].includes(+id) || +id >= 35) {
     assert.ok(leaves.every(n => n.extras.surfaceSheet), id);
   }
   if (Number(id) < 14) {
@@ -521,6 +521,33 @@ const laundryBounds = (name) => {
 };
 assert.ok(laundryBounds("wash").min.z - laundryBounds("washer").max.z > 0.8);
 assert.ok(laundryBounds("drying").min.y - laundryBounds("dresser").max.y > 0.4);
+// Storage: shared equipment meshes, camera coverage and a real vented door.
+const depot = scene.nodes.filter(n => n.name.startsWith("Deposito_"));
+for (const [name,count] of Object.entries({
+  bay:3, blazer:3, weights:1, basketball:7, mat_roll:6, parcel:11,
+  waste:2, tasklight:3, camera:1, monitor:1,
+})) {
+  const copies = depot.filter(n => n.name.split(".")[0] === "Deposito_"+name);
+  assert.equal(copies.length,count,name);
+  if (!["camera","monitor"].includes(name)) {
+    assert.ok(copies.every(n => n.extras.surfaceSheet),name);
+    continue;
+  }
+  const mesh=exportedMesh(copies[0]);
+  const forward=new T.Vector3(0,0,1).applyQuaternion(mesh.quaternion);
+  const center=new T.Vector3((642-909)*.04,0,(438-630.5)*.04);
+  assert.ok(center.sub(mesh.position).setY(0).normalize().dot(forward)>.98,name);
+}
+const storageDoor=scene.nodes.find(n => n.name==="Door_17");
+assert.ok(storageDoor.children.some(i => scene.nodes[i].name==="Handle_17"));
+const storageLeaf=exportedMesh(storageDoor);
+for(let i=0;i<5;i++) {
+  const vent=new T.Raycaster(new T.Vector3(storageDoor.extras.centerX,
+    (39.7+i*2.35)*.04,storageDoor.extras.centerZ-1),new T.Vector3(0,0,1));
+  assert.equal(vent.intersectObject(storageLeaf).length,0);
+  vent.ray.origin.y-=.04;
+  assert.ok(vent.intersectObject(storageLeaf).length);
+}
 // The old bath window must be a continuous wall, including above eye level.
 const bathWall = exportedMesh(scene.nodes.find(n => n.name === "Banho"));
 for (const x of [260, 291, 325, 362, 390]) {
@@ -873,6 +900,7 @@ for (let y = 568; y <= 573; y++) {
 }
 const destinations = [
   [915, 243],
+  [638, 385], [642, 410], [572, 402], [564, 430], [568, 467], [644, 467], [720, 467], [724, 438],
   [467, 462],
   // Both infirmary thresholds, foot of each bed and approaches to the cabinets.
   [460, 388], [277, 492], [450, 514],

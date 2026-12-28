@@ -76,7 +76,7 @@ let state = empty(),
   engine;
 async function ensureVolume() {
   if (!volume) {
-    engine = await import("./table-volume.js?v=salon1");
+    engine = await import("./table-volume.js?v=depot1");
     volume = engine.createVolume(
       view,
       url,
@@ -1344,6 +1344,7 @@ if (residenceDemo) {
       ["despensa", "Despensa"],
       ["lavanderia", "Lavanderia"],
       ["enfermaria", "Enfermaria"],
+      ["deposito", "Depósito"],
       ["banho", "Banho coletivo"],
       ["convivencia", "Convivência"],
       ["masculino", "Banheiro masculino"],

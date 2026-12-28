@@ -108,6 +108,8 @@ from residence_props import fixtures
 models=fixtures(face,box,disk,paint)
 from residence_room03 import detailing
 suite=detailing(box,face,paint,disk,models)
+from residence_depot import depot
+store=depot(box,face,models,suite)
 from residence_salon import social_club
 club=social_club(box,face,models,suite)
 from residence_bath import wet_rooms
@@ -166,7 +168,7 @@ def matfile(tex):
         palette[tex]=m
     return palette[tex]
 palette={}
-floorstyles={'Galeria':('001_22',96),'Refeitorio':('135_16',48),'Cozinha':('136_8',22),'Despensa':('135_16',30),
+floorstyles={'Deposito':('141_6',42),'Galeria':('001_22',96),'Refeitorio':('135_16',48),'Cozinha':('136_8',22),'Despensa':('135_16',30),
     'Elevador':('201_0',72),'Lavanderia':('139_7',54),'Banho':('144_3',49),'Enfermaria':('011_6',57),
     'Convivencia':('014_2',78),'WC0':('016_8',42),'WC1':('016_8',42),'Vest_M':('141_6',72),'Vest_F':('141_6',72)}
 def surface(poly):
@@ -254,6 +256,11 @@ def wallskin(w,header=False):
                 for j in range(1,count):box(w*(j/count-.5),1.32*k,24,.12,.11,30,'708c99')
                 box(0,1.37*k,54,w,.33,5,'702142' if zone in ('WC1','Vest_F') else '14384b')
                 for h in (54,58.59):box(0,1.56*k,h,w,.15,.41,gold)
+            if zone=='Deposito' and not header:
+                for z,h,c in [(23.9,3,trim),(27,.73,gold),(60,1.2,gold),(61.2,5,'532437')]:
+                    box(0,k*1.52,z,w,.81,h,c)
+                for j in range(1,round(w/42)):
+                    box((j/round(w/42)-.5)*w,k*1.56,27.75,1.21,.59,32.22,'44435a')
             if zone=='Convivencia' and not header:
                 for z,c in [(24.17,gold),(61.1,'602041'),(62.4,'f5bd62')]:
                     box(0,k*1.57,z,w,.72,.64,c)
@@ -516,12 +523,13 @@ def doorway(i,label,w,part):
                     disk(k*a,-.86,z,.47,'efd7a3',.24,12)
     box(0,0,59.54,w-2.2,9.7,.53,'ba8345')
     for left,right,name in leaves:
-        if label in ('DESPENSA','ENFERMARIA','CONVIVÊNCIA'):
+        if label in ('DESPENSA','ENFERMARIA','CONVIVÊNCIA','DEPÓSITO'):
             global zone
             saved=zone
             zone=name
             if label=='ENFERMARIA':clinic.clinic_door()
             elif label=='CONVIVÊNCIA':club.leaf()
+            elif label=='DEPÓSITO':store.depot_door()
             else:pantry.pantry_door()
             zone=saved
             handle='Handle_'+name[5:]
@@ -749,7 +757,7 @@ for zone,(poly,c,tile) in rooms.items():
     for p,q in segments(poly.boundary.difference(doorCuts)):
         obstacles.append([p,q])
     frame(0,0)
-    if zone not in ('Galeria','Refeitorio','Cozinha','Despensa','Lavanderia','Enfermaria','WC0','WC1','Banho','Vest_M','Vest_F','Convivencia') and not zone.startswith('Quarto'):
+    if zone not in ('Galeria','Refeitorio','Cozinha','Despensa','Lavanderia','Enfermaria','WC0','WC1','Banho','Vest_M','Vest_F','Convivencia','Deposito') and not zone.startswith('Quarto'):
         x,y=poly.centroid.coords[0]
         lamps.append((x,y,79.5,0,32,11,'room'))
         box(x,y,80,35,14,2,trim,'Ceiling')
@@ -1131,9 +1139,59 @@ for x,y in [(1637,228),(1695,247)]:
     place(pantry.hanging,x,y)
     lamps.append((x,y,57,0,15,15,'pendant'))
     sconces.append((x,y))
-# Keep the legacy box heights and lounge layout stable.
-for _ in range(28):random.randint(7,11)
-for zone,x,y in [('Deposito',644,486),('Limpeza',1474,686)]:
+zone='Deposito'
+for i,x in enumerate((568,644,720)):
+    frame(x,495,pi)
+    place(store.bay,0,0,0,0,i==1)
+    furniture(0,0,66,23)
+    sign(0,11.92,57,['ALMOXARIFADO','UNIFORMES','ESPORTES'][i],4.3)
+    if i==1:
+        for j in range(3):
+            place(store.blazer,(j-1)*20,1,49.5,0,('263150','7f2145','194858')[j])
+            place(laundry.linen,(j-1)*20,2,3.03,.04*sin(j))
+    elif not i:
+        for j,h in enumerate((3,20,37)):
+            for u in range(3):
+                if j==2 and u==1:continue
+                place(store.parcel,(u-1)*20,1.2*sin(5*j+u),h+.03,.061*sin(u+3*j),('c0874c','dbab6e')[(j+u)%2])
+    else:
+        for j in range(7):place(store.basketball,(j-3)*8,4,37.03,.37*j)
+        for y in (.32,7.7):models.rod((-32,y,39.44),(32,y,39.44),.35,steel)
+        for u in (-20,0,20):
+            place(store.parcel,u,.3,3.03,0,'d0996b')
+            for k in (-1,1):place(laundry.linen,u,1,20.02+(k+1)*3.45,.04*k)
+frame(541,430,-pi/2)
+place(store.weights,0,0)
+furniture(0,0,61,21)
+models.shell(0,-11.76,53,[(0,58,8,1,black),(.56,57,7.5,1,gold),(.84,56,6.8,1,teal)])
+sign(0,-10.64,53,'MUSCULAÇÃO',4.33)
+for y,z in [(6,10), (1,24),(-4,38)]:
+    sign(0,y+4.42,z-2.42,{10:'10 KG',24:'6 KG',38:'3 KG'}[z],1.21,black)
+frame(747,443,pi/2)
+furniture(0,0,55,21)
+box(0,0,.29,55,20,2,trim)
+for j in range(6):
+    place(store.mat_roll,(j-2.5)*8.53,0,2.29,0,['953454','144e64','127a70'][j%3])
+for u in (-1,1):
+    box(u*26,0,2.29,1.36,19,26,wood)
+    models.rod((-26,5*u,23),(26,5*u,23),.73,gold)
+frame(0,0)
+for x,c,label in [(572,'226254','RECICLÁVEL'),(596,'793643','COMUM')]:
+    place(store.waste,x,381,0,0,c)
+    sign(x,390.23,13.34,label,2.31,black)
+    furniture(x,381,19,19)
+for x,y,r in [(575,447,pi/2),(644,452,0),(710,447,pi/2)]:
+    place(kitchen.tasklight,x,y,67,r)
+    lamps.append((x,y,65,r,31,8,'pendant'))
+monitor(698,388,40,atan2(57,55))
+place(models.camera,543,383,51,-atan2(100,55))
+# Safety stripe outside the retrieval zone.
+for j in range(36):
+    x=535+6*j
+    face([(x+d,y,.22) for d,y in [(0,477),(3,477),(5.5,480),(2.5,480)]],gold)
+# Retain the seed for the adjacent cleaning store.
+for _ in range(56):random.randint(7,11)
+for zone,x,y in [('Limpeza',1474,686)]:
     for j in range(4):
         box(x,y,1+j*14,122,23,2,wood)
         for i in range(7):
@@ -1437,7 +1495,7 @@ for obj in sc.objects:
             if vertex.co.z<11*s:
                 vertex.co=pivot+tilt@(vertex.co-pivot)
         body.update()
-    if (obj.name.startswith(('Door_', 'Handle_')) and int(obj.name.split('_')[1][:2]) in (18,19,21,22,23,24,29,30,31,*range(35,47))) or obj.name.startswith(('Door_25_','Handle_25_','Door_26_','Handle_26_','Door_27_','Handle_27_','Door_28','Door_20_','Handle_20_','Door_15','Door_16')) or kind.startswith(('Solid_drape','Solid_valance')) or (obj.name.startswith(('Refeitorio_','Cozinha_','Despensa_','Lavanderia_','Enfermaria_','WC0_','WC1_','Banho_','Vest_M_','Vest_F_','Convivencia_')) and obj.get('enamel') and kind not in ('Solid_monitor','Solid_camera','Solid_clock')) or obj.name in ('Galeria','Atrio','GaleriaCobertura') or kind.startswith(('Solid_directory','Solid_pier','Solid_mural','Solid_casing','Solid_surround','Solid_lightbox')):
+    if (obj.name.startswith(('Door_', 'Handle_')) and int(obj.name.split('_')[1][:2]) in (17,18,19,21,22,23,24,29,30,31,*range(35,47))) or obj.name.startswith(('Door_25_','Handle_25_','Door_26_','Handle_26_','Door_27_','Handle_27_','Door_28','Door_20_','Handle_20_','Door_15','Door_16')) or kind.startswith(('Solid_drape','Solid_valance')) or (obj.name.startswith(('Refeitorio_','Cozinha_','Despensa_','Lavanderia_','Enfermaria_','WC0_','WC1_','Banho_','Vest_M_','Vest_F_','Convivencia_','Deposito_')) and obj.get('enamel') and kind not in ('Solid_monitor','Solid_camera','Solid_clock')) or obj.name in ('Galeria','Atrio','GaleriaCobertura') or kind.startswith(('Solid_directory','Solid_pier','Solid_mural','Solid_casing','Solid_surround','Solid_lightbox')):
         mesh=obj.data
         if mesh not in finished:
             map_sheet(obj,sheet,(0,0))

@@ -251,7 +251,7 @@ atmosphere(id ? 0 : state.atmosphere || 0);
 const spots = [
   ["Saguão", 915, 715, 0],
   ["Refeitório", 1257, 316, 0],
-  ["Enfermaria", 458, 540, 0],
+  ["Enfermaria", 450, 514, -0.76],
   ["Banho coletivo", 325, 980, Math.PI],
   ["Cozinha", 1480, 220, Math.PI],
   ["Convivência", 1199, 544, Math.PI / 2],
@@ -1343,6 +1343,7 @@ if (residenceDemo) {
       ["cozinha", "Cozinha"],
       ["despensa", "Despensa"],
       ["lavanderia", "Lavanderia"],
+      ["enfermaria", "Enfermaria"],
     ]).get(query.get("local"));
     const start =
       spots.find(([name]) => name === "Dormitório " + query.get("quarto")) ??

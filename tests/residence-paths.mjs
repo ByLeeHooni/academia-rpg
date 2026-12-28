@@ -549,6 +549,39 @@ for (const [name, side] of [["camera", -1], ["monitor", 1]]) {
   assert.ok(forward.dot(target.normalize()) > 0.99, name + " heading");
   assert.ok(new T.Box3().setFromObject(fixture).min.y > 1.76);
 }
+const clinic = scene.nodes.filter((n) => n.name.startsWith("Enfermaria_"));
+for (const [kind, count] of Object.entries({
+  cot: 3, quilt: 3, privacy: 3, stand: 3, cabinet: 2, camera: 1, monitor: 1,
+})) {
+  const items = clinic.filter((n) => n.extras?.fixture === "Solid_" + kind);
+  assert.equal(items.length, count, kind);
+  assert.equal(new Set(items.map((n) => n.mesh)).size, 1);
+}
+for (const id of ["15", "16"]) {
+  const leaf = scene.nodes.find((n) => n.name === "Door_" + id);
+  assert.ok(leaf.extras.surfaceSheet);
+  assert.ok(leaf.children.some((j) => scene.nodes[j].name === "Handle_" + id));
+  const mesh = exportedMesh(leaf);
+  const center = new T.Box3().setFromObject(mesh).getCenter(new T.Vector3());
+  const normal = id === "15" ? new T.Vector3(0,0,1) : new T.Vector3(1,0,0);
+  const ray = new T.Raycaster(center.sub(normal), normal);
+  ray.ray.origin.y = 43 * 0.04;
+  assert.equal(ray.intersectObject(mesh).length, 0, leaf.name);
+  ray.ray.origin.y = 29 * 0.04;
+  assert.ok(ray.intersectObject(mesh).length, leaf.name);
+}
+// A patient looking out from any pillow should see the suspended TV.
+const wardTV = exportedMesh(clinic.find((n) => n.name === "Enfermaria_monitor"));
+const tvCenter = wardTV.localToWorld(new T.Vector3(0, .4, .2672));
+const wardObjects = clinic.filter((n) => n.name !== "Enfermaria_monitor").map(exportedMesh);
+for (const x of [295, 355, 415]) {
+  const eye = new T.Vector3((x - 909) * .04, .96, (403 - 630.5) * .04);
+  const aim = tvCenter.clone().sub(eye);
+  const distance = aim.length();
+  const ray = new T.Raycaster(eye, aim.normalize(), 0, distance - .02);
+  const hit = ray.intersectObjects(wardObjects, false)[0];
+  assert.ok(!hit, "TV obstructed from cot " + x);
+}
 const diningNodes = scene.nodes.filter((n) => n.name.startsWith("Refeitorio"));
 const tv = exportedMesh(
   diningNodes.find((n) => n.name === "Refeitorio_monitor"),
@@ -781,6 +814,10 @@ for (let y = 568; y <= 573; y++) {
 const destinations = [
   [915, 243],
   [467, 462],
+  // Both infirmary thresholds, foot of each bed and approaches to the cabinets.
+  [460, 388], [277, 492], [450, 514],
+  [295, 455], [355, 455], [415, 455],
+  [324, 416], [384, 416], [469, 420], [424, 529], [360, 515],
   [340, 690],
   [465, 690],
   [354, 889],

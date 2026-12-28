@@ -108,6 +108,8 @@ from residence_props import fixtures
 models=fixtures(face,box,disk,paint)
 from residence_room03 import detailing
 suite=detailing(box,face,paint,disk,models)
+from residence_clinic import infirmary
+clinic=infirmary(box,face,models,suite)
 from residence_laundry import washroom
 laundry=washroom(box,face,models,suite)
 from residence_pantry import larder
@@ -495,11 +497,12 @@ def doorway(i,label,w,part):
                     disk(k*a,-.86,z,.47,'efd7a3',.24,12)
     box(0,0,59.54,w-2.2,9.7,.53,'ba8345')
     for left,right,name in leaves:
-        if label=='DESPENSA':
+        if label in ('DESPENSA','ENFERMARIA'):
             global zone
             saved=zone
             zone=name
-            pantry.pantry_door()
+            if label=='ENFERMARIA':clinic.clinic_door()
+            else:pantry.pantry_door()
             zone=saved
             handle='Handle_'+name[5:]
             leverMounts.append((handle,name,point(right-5.2,0,26),trans[2]))
@@ -715,7 +718,7 @@ for zone,(poly,c,tile) in rooms.items():
     for p,q in segments(poly.boundary.difference(doorCuts)):
         obstacles.append([p,q])
     frame(0,0)
-    if zone not in ('Galeria','Refeitorio','Cozinha','Despensa','Lavanderia') and not zone.startswith('Quarto'):
+    if zone not in ('Galeria','Refeitorio','Cozinha','Despensa','Lavanderia','Enfermaria') and not zone.startswith('Quarto'):
         x,y=poly.centroid.coords[0]
         lamps.append((x,y,79.5,0,32,11,'room'))
         box(x,y,80,35,14,2,trim,'Ceiling')
@@ -838,21 +841,58 @@ for k in [-1,1]:
     box(915+k*27,236,78,7,81,4,trim,'Ceiling')
     box(915+k*27,236,77,5,79,1,white,'Lights')
 zone='Enfermaria'
-for x in [302,361,420]:
-    place(models.hospital_bed,x,416)
-    box(x,416,9,24,49,4,white);box(x,424,13,25,33,1,'8dbece');box(x,400,13,20,9,2,cream)
-    furniture(x,416,26,52)
-    box(x-20,421,0,1,76,1,steel)
-    for j in range(16):box(x-20+(j%2),388+j*4,11,1.1,4.1,44,'cfdfd4' if j%2 else 'a2b9b0')
-    box(x-20,418,55,2,66,1.1,steel);box(x-20,450,0,1,1,56,steel)
-table(344,541,96,28)
-place(models.chair,344,519,0,pi,2)
-leafy(489,538)
-place(models.cupboard,482,563,0,pi)
-box(319,368.36,29,58,1.1,34,trim)
-art('011_14',319,369,30,57,32)
-camera(474,381);monitor(500,378,37)
-box(516,459,31,2,10,30,red);box(515,459,41,2,30,10,red)
+for i,x in enumerate((295,355,415)):
+    place(clinic.cot,x,417)
+    place(clinic.quilt,x,417)
+    furniture(x,417,26,54)
+    place(clinic.privacy,x-22,414)
+    furniture(x-22,406,2.4,41)
+    place(clinic.bedside,x+19,394)
+    furniture(x+19,394,12,13)
+    place(clinic.stand,x+18,425)
+    furniture(x+18,425,7,7)
+    models.shell(x,368.4,42,[(0,29,13,1.6,black),(.48,28,12,1.4,gold),(.75,27.4,11.54,1.2,'164759')])
+    sign(x,369.42,42,'LEITO 0'+str(i+1),4.12)
+    box(x,370,51,26,3,1.7,steel)
+    box(x,371,50.6,22,1.4,.45,cream)
+    lamps.append((x,374,49,0,23,3,'pendant'))
+place(pantry.counter,346,543,0,pi)
+furniture(346,543,65,25)
+place(models.chair,346,518,0,pi,2)
+furniture(346,518,14,14)
+place(clinic.terminal,366,544,21.78,pi)
+place(laundry.linen,326,541,21.78,.08)
+for i in range(3):
+    box(346+i*.25,541-i*.3,21.8+i*.15,7,10,.14,white)
+    for j in range(4):box(346+i*.25,542-j+i*.12,21.95+i*.15,4,.17,.02,black)
+for x in (419,469):
+    place(clinic.cabinet,x,561,0,pi)
+    furniture(x,558,46,23)
+place(kitchen.wash,498,420,0,pi/2)
+furniture(498,420,32,35)
+place(laundry.trolley,492,518,0,-.18)
+furniture(492,518,29,22)
+place(models.camera,499,540,51,atan2(110,-71))
+monitor(355,501,48,pi)
+for x in (318,413):
+    place(kitchen.tasklight,x,457,67)
+    lamps.append((x,457,65,0,32,8,'pendant'))
+place(pantry.hanging,347,541)
+lamps.append((347,541,57,0,16,16,'pendant'))
+sconces.append((347,541))
+# Wall-mounted first-aid case and pharmacy shelf lights.
+frame(516,459,pi/2)
+models.shell(0,0,43,[(0,32,32,3,black),(2,32,32,3,teal),(2.6,31,31,3,gold),
+    (3.3,30,30,3,'e6efe3')])
+box(0,3.48,33,6,.56,20,red)
+for k in (-1,1):
+    box(k*6.5,3.48,40,7,.56,6,red)
+    for v in (-1,1):models.rod((12*k,3.3,43+12*v),(12*k,3.9,43+12*v),.5,steel)
+frame(0,0)
+for x in (419,469):
+    box(x,545,54,44,4,1.5,steel)
+    box(x,544,53.5,40,2,.56,cream)
+    lamps.append((x,540,53,0,40,3,'pendant'))
 for i,x in enumerate([260,392]):
     zone='WC'+str(i)
     for j in range(3):
@@ -1256,7 +1296,7 @@ frame(0,0)
 finished={}
 for obj in sc.objects:
     kind=obj.get('fixture','')
-    if obj.name=='Lavanderia_camera':
+    if obj.name in ('Lavanderia_camera','Enfermaria_camera'):
         # Pitch the camera body about its cradle, leaving the ceiling stem vertical.
         body=obj.data=obj.data.copy()
         pivot=Vector((0,0,7*s))
@@ -1265,7 +1305,7 @@ for obj in sc.objects:
             if vertex.co.z<11*s:
                 vertex.co=pivot+tilt@(vertex.co-pivot)
         body.update()
-    if obj.name.startswith(('Door_25_','Handle_25_','Door_26_','Handle_26_','Door_27_','Handle_27_','Door_28','Door_20_','Handle_20_')) or kind.startswith(('Solid_drape','Solid_valance')) or (obj.name.startswith(('Refeitorio_','Cozinha_','Despensa_','Lavanderia_')) and obj.get('enamel') and kind not in ('Solid_monitor','Solid_camera','Solid_clock')) or obj.name in ('Galeria','Atrio','GaleriaCobertura') or kind.startswith(('Solid_directory','Solid_pier','Solid_mural','Solid_casing','Solid_surround','Solid_lightbox')):
+    if obj.name.startswith(('Door_25_','Handle_25_','Door_26_','Handle_26_','Door_27_','Handle_27_','Door_28','Door_20_','Handle_20_','Door_15','Door_16')) or kind.startswith(('Solid_drape','Solid_valance')) or (obj.name.startswith(('Refeitorio_','Cozinha_','Despensa_','Lavanderia_','Enfermaria_')) and obj.get('enamel') and kind not in ('Solid_monitor','Solid_camera','Solid_clock')) or obj.name in ('Galeria','Atrio','GaleriaCobertura') or kind.startswith(('Solid_directory','Solid_pier','Solid_mural','Solid_casing','Solid_surround','Solid_lightbox')):
         mesh=obj.data
         if mesh not in finished:
             map_sheet(obj,sheet,(0,0))
@@ -1306,6 +1346,21 @@ for m in document['materials']:
         m.update(alphaMode='MASK',alphaCutoff=.43,doubleSided=True)
     m.setdefault('extensions',{})['KHR_materials_unlit']={}
 document.setdefault('extensionsUsed',[]).append('KHR_materials_unlit')
+# Identical accessor payloads (especially indices of repeated fixtures) can
+# share bytes. Preserve every view ID, layout, and original alignment.
+payload=raw[end+8:]
+packed=bytearray()
+offsets={}
+for view in document['bufferViews']:
+    begin=view.get('byteOffset',0)
+    data=payload[begin:begin+view['byteLength']]
+    if data not in offsets:
+        offsets[data]=len(packed)
+        packed.extend(data)
+        packed.extend(bytes(-len(packed)%4))
+    view['byteOffset']=offsets[data]
+document['buffers'][0]['byteLength']=len(packed)
+raw=raw[:end]+struct.pack('<I',len(packed))+b'BIN\0'+packed
 blob=json.dumps(document,separators=(',',':')).encode()
 blob+=b' '*(-len(blob)%4)
 path.write_bytes(raw[:8]+struct.pack('<II',20+len(blob)+len(raw)-end,len(blob))+b'JSON'+blob+raw[end:])

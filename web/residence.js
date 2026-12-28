@@ -1,3 +1,4 @@
+import { stairRise } from "./stair-height.js";
 import { plates } from "./residence-plates.js";
 import { fixtures } from "./residence-actions.js";
 import * as T from "three";
@@ -363,6 +364,17 @@ void main(){
    if(plan.y>934. && c.b>.58 && c.g>.49 && c.r<.29)
       lighting+=vec3(.27,1.19,1.63);
  }
+ // Stairwell: second tier extends beyond the downstairs light volume.
+ if(plan.x>1154. && plan.x<1342. && plan.y>662. && plan.y<870.){
+   float landing=exp(-abs(plan.y-836.)*.018);
+   float upper=smoothstep(2.35,3.42,h);
+   float along=abs(plan.x-1248.);
+   float warm=exp(-abs(along-87.)*.06)*(.6+.4*cos((plan.y-692.)*.1282));
+   lighting=mix(lighting,vec3(.47,.33,.49)+vec3(.34,.17,.07)*landing,upper);
+   lighting+=vec3(.51,.28,.09)*warm+vec3(.21,.13,.08)*landing;
+   if(along>83. && c.g>.55 && c.r>.72)lighting+=vec3(1.65,.95,.37);
+   if(plan.y>862. && c.g>.44)lighting+=vec3(.67,.34,.12);
+ }
  // Interior club. Amber pendants over the seating and baize, cool cabinet glow.
  if(plan.y>430. && plan.y<578. && plan.x+plan.y>1649. &&
     plan.x<1558. && plan.x-plan.y<1098.){
@@ -473,6 +485,12 @@ export function residence(invalidate, actions) {
   const directory = plates(actions, invalidate);
   const controls = fixtures(actions, dining, invalidate);
   let floorFile, floorRoot;
+  const localFoot = new T.Vector3();
+  const floorScale = new T.Vector3();
+  function rise(position, smooth) {
+    localFoot.copy(position).applyMatrix4(uniforms.floorInverse.value);
+    return .04 * stairRise(localFoot.x * 25 + 909, localFoot.z * 25 + 630.5, smooth);
+  }
   const uniforms = {
     dining: { value: dining },
     floorInverse: { value: new T.Matrix4() },
@@ -585,6 +603,10 @@ export function residence(invalidate, actions) {
       floorRoot = null;
       count = 0;
     },
+    walkHeight(position) {
+      if (!floorRoot || !animateDoors?.openings.has("32")) return 0;
+      return rise(position, true) * floorScale.setFromMatrixScale(floorRoot.matrixWorld).y;
+    },
     get active() {
       return count > 0;
     },
@@ -658,12 +680,20 @@ export function residence(invalidate, actions) {
       directory.install(root);
       animateDoors = hingedDoors(root);
     },
-    draw(camera, actors, level, time) {
+    draw(camera, actors, level, time, baseY) {
       // Linked Blender meshes have their own transforms, but lighting,
       // corruption and ambient occlusion are anchored to the whole floor.
       if (floorRoot) {
         floorRoot.updateWorldMatrix(true, false);
         uniforms.floorInverse.value.copy(floorRoot.matrixWorld).invert();
+        if (animateDoors?.openings.has("32")) {
+          const scale = floorScale.setFromMatrixScale(floorRoot.matrixWorld).y;
+          if (baseY != null && camera.isPerspectiveCamera) {
+            camera.position.y = baseY + rise(camera.position, true) * scale;
+            camera.updateMatrixWorld();
+          }
+          for (const actor of actors) actor.y = .012 + rise(actor, false) * scale;
+        }
       }
       directory.update();
       uniforms.level.value = level;

@@ -31,7 +31,7 @@ for (const [kind, total] of [
   ["seat", 14],
   ["banquet", 18],
   ["china", 18],
-  ["opaline", 7],
+  ["opaline", 8],
   ["washer", 4],
   ["pendant", 14],
 ]) {
@@ -137,7 +137,7 @@ assert.deepEqual(
 assert.equal(volume[25], 2, "volume must have three independent RGB channels");
 const panels = scene.nodes.filter((n) => n.name.startsWith("Door_"));
 const openings = new Set(panels.map((n) => n.name.split("_")[1]));
-assert.equal(openings.size, 46);
+assert.equal(openings.size, 47);
 for (const id of openings) {
   const leaves = panels.filter((n) => n.name.split("_")[1] === id);
   const [a, b] = leaves.map((n) => n.extras);
@@ -158,7 +158,7 @@ for (const id of openings) {
     assert.notDeepEqual(leaves[0].translation, leaves[1].translation);
   }
 
-  if ([14, 33, 34, 17, 18, 19, 21, 22, 23, 24, 29, 30, 31].includes(+id) || +id >= 35) {
+  if ([14, 32, 33, 34, 17, 18, 19, 21, 22, 23, 24, 29, 30, 31].includes(+id) || +id >= 35) {
     assert.ok(leaves.every(n => n.extras.surfaceSheet), id);
   }
   if (Number(id) < 14) {
@@ -945,6 +945,7 @@ for (let y = 568; y <= 573; y++) {
 }
 const destinations = [
   [915, 618], [915, 715], [915, 866], [857, 909], [975, 905],
+  [1291, 685], [1296, 773], [1296, 842], [1248, 841], [1200, 841], [1200, 754], [1200, 689],
   [915, 243], [915, 197], [915, 278],
   [1485, 801], [1538, 742], [1433, 707], [1509, 707], [1417, 745],
   [1439, 816], [1504, 818], [1471, 844],
@@ -1008,8 +1009,8 @@ console.log(
   destinations.length,
   "outside",
   grid[1],
-  "locked stairs",
-  grid[index(1250, 780)],
+  "stair divider",
+  grid[index(1248, 780)],
 );
 assert.deepEqual(missed, []);
 // Walk to the bedside, wardrobe and desk, but never through the round table.
@@ -1034,4 +1035,6 @@ for (const node of dorms.filter((n) => /^Quarto_\d\d$/.test(n.name))) {
 }
 assert.equal(grid[index(915, 942)], 0, "sealed exterior");
 assert.equal(grid[1], 0);
-assert.equal(grid[index(1250, 780)], 0);
+assert.equal(grid[index(1248, 780)], 1);
+import { stairRise } from "../web/stair-height.js";
+for(const [x,y,z] of [[1296,700,0],[1296,760,20.75],[1248,841,41.5],[1200,760,62.25],[1200,690,83],[1200,600,0]]) assert.equal(stairRise(x,y),z);

@@ -91,11 +91,18 @@ const start = require("./edge.cjs");
       assert.ok((await a.next()).error);
     }
     a.send({ use: "door47", value: true });
-    a.send({ use: "door32", value: true });
     assert.ok((await a.next()).error);
+    for (const value of [true, false, true]) {
+      const gate = { use: "door32", value };
+      b.send(gate);
+      assert.ok((await b.next()).error);
+      a.send(gate);
+      for (const peer of [a, b]) assert.deepEqual(await peer.next(), gate);
+    }
     const c = connect("player");
     assert.deepEqual((await c.next()).sync.objects, {
       door25: false,
+      door32: true,
       door35: true,
       door46: true,
       lamp14: true,

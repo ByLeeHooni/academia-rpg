@@ -85,6 +85,7 @@ export function createVolume(view, url, notify, travel, actions) {
     pitch = -0.18;
   let start;
   const eye = new T.Vector3();
+  let flying = false;
   function resetWalk() {
     heading = inHall ? 0.58 : (start?.heading ?? 0);
     pitch = inHall ? -0.255 : start?.room ? -0.045 : -0.19;
@@ -158,7 +159,7 @@ export function createVolume(view, url, notify, travel, actions) {
           Math.round(camera.position.z - camera.position.y / Math.tan(0.85)),
         );
         const animate =
-          building.active && building.draw(camera, actors, atmosphere, now);
+          building.active && building.draw(camera, actors, atmosphere, now, flying ? null : eye.y);
         renderer.render(scene, camera);
         if (animate) {
           clearTimeout(lastTime);
@@ -547,6 +548,8 @@ export function createVolume(view, url, notify, travel, actions) {
     },
     preview,
     resumeWalk() {
+      if (flying) eye.y -= building.walkHeight(eye);
+      flying = false;
       eye.y = T.MathUtils.clamp(eye.y, 0.42, 3.1);
       if (inHall) {
         eye.x = T.MathUtils.clamp(eye.x, -7.65, 7.65);
@@ -564,6 +567,8 @@ export function createVolume(view, url, notify, travel, actions) {
       const destZ =
         eye.z +
         (Math.sin(heading) * side - Math.cos(heading) * forward) * speed;
+      if (fly && !flying) eye.y = camera.position.y;
+      flying = fly;
       if (fly) {
         eye.set(destX, eye.y + vertical * speed * 0.65, destZ);
         updateWalk();

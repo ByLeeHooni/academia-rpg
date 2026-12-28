@@ -135,7 +135,8 @@ export function tableMessage(game, ws, state, packet) {
     const { use, value } = packet;
     if (
       typeof use !== "string" ||
-      !/^(?:door(?:[012]\d|3[0134-9]|4[0-6])|lamp|north|west|kitchen|(?:bell|lamp)(?:0[1-9]|1[0-4]))$/.test(
+      (use === "door32" && role !== "master") ||
+      !/^(?:door(?:[012]\d|3[0-9]|4[0-6])|lamp|north|west|kitchen|(?:bell|lamp)(?:0[1-9]|1[0-4]))$/.test(
         use,
       ) ||
       typeof value !== "boolean"

@@ -70,7 +70,7 @@ def map_sheet(obj, material, center):
         # Source colours are linear. Preserve brass, ivory, blue fabric and
         # mahogany independently, even when they share one Blender object.
         tile=3
-        if "blazer" in name or "mat_roll" in name or "divan" in name or "quilt" in name or "privacy" in name or "linen" in name or "drying" in name or "sack" in name or "drape" in name or ("valance" in name and g<b) or ("banquet" in name and (b>r*1.25 or g<b)):
+        if ("tread" in name and r>g*2) or "blazer" in name or "mat_roll" in name or "divan" in name or "quilt" in name or "privacy" in name or "linen" in name or "drying" in name or "sack" in name or "drape" in name or ("valance" in name and g<b) or ("banquet" in name and (b>r*1.25 or g<b)):
             tile=1
         elif "dorm_bed_finish" in name:
             tile=1

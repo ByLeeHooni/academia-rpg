@@ -1285,3 +1285,18 @@ footer {
 }
 .brand strong { font-size: 21px; }
 #floorActions button { font-size: 17px; }
+
+#stairGate {
+  width: 100%;
+  justify-content: center;
+  margin: 0 0 16px;
+  padding: 10px 14px;
+  background: #4c192d;
+  border: 1px solid #db9f54;
+  color: #ffe2a8;
+  font: italic 800 17px "Barlow Condensed", sans-serif;
+  letter-spacing: .055em;
+  text-transform: uppercase;
+}
+#stairGate[aria-pressed="true"] { background: #153d39; color: #adffdb; }
+#stairGate:hover { filter: brightness(1.3); }

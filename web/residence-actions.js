@@ -100,6 +100,7 @@ export function fixtures(actions, lighting, invalidate) {
         ends = door.leaves[0].leaf.userData.doorEnds;
       if (ends && (!door.open || door.progress < 0.72))
         actions.closed.push(ends);
+      if (n === "32" && !actions.canControlGate?.()) continue;
       // Keep every collider, but don't offer doors through the stall partitions.
       if (+n >= 35) {
         const dx = px - (door.center.x * 25 + 909);
@@ -110,7 +111,7 @@ export function fixtures(actions, lighting, invalidate) {
         id,
         door.center.x * 25 + 909,
         door.center.z * 25 + 630.5,
-        door.open ? "Fechar porta" : "Abrir porta",
+        (door.open ? "Fechar " : "Abrir ") + (n === "32" ? "grade" : "porta"),
         door.open,
         63,
       );

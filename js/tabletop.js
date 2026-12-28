@@ -76,7 +76,7 @@ let state = empty(),
   engine;
 async function ensureVolume() {
   if (!volume) {
-    engine = await import("./table-volume.js?v=hall1");
+    engine = await import("./table-volume.js?v=stairs1");
     volume = engine.createVolume(
       view,
       url,
@@ -188,13 +188,30 @@ $("redo").onclick = () => restore(future, past);
 const actions = tableActions(
   notify,
   (key, value) => {
+    if (key === "door32" && !master) return true;
     if (!id) return false;
     if (sendPose?.interact) sendPose.interact(key, value);
     else notify("Aguardando conexão com a mesa.");
     return true;
   },
-  () => volume?.invalidate(),
+  () => {
+    volume?.invalidate();
+    syncGateButton();
+  },
 );
+function syncGateButton() {
+  const open = !!actions.values.door32;
+  $("stairGate").setAttribute("aria-pressed", String(open));
+  $("stairGate").textContent = (open ? "Fechar" : "Abrir") + " grade do 2º andar";
+}
+actions.canControlGate = () => master;
+$("stairGate").onclick = () => {
+  if (!master || !floorOne()) return;
+  const open = !actions.values.door32;
+  if (!id) actions.update("door32", open);
+  else if (sendPose?.interact) sendPose.interact("door32", open);
+  else notify("Aguardando conexão com a mesa.");
+};
 const floorOne = () =>
   state.pieces.find((p) => p.assetId === "school-1F" && !p.custom);
 let master = !id,
@@ -1344,6 +1361,7 @@ if (residenceDemo) {
       ["despensa", "Despensa"],
       ["lavanderia", "Lavanderia"],
       ["enfermaria", "Enfermaria"],
+      ["escada", "Escada"],
       ["saguao", "Saguão"],
       ["saida", "Saída"],
       ["limpeza", "Material de limpeza"],

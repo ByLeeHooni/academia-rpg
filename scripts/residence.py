@@ -108,6 +108,8 @@ from residence_props import fixtures
 models=fixtures(face,box,disk,paint)
 from residence_room03 import detailing
 suite=detailing(box,face,paint,disk,models)
+from residence_stair import stairway
+stair=stairway(box,face,models,suite)
 from residence_hall import rotunda
 hall=rotunda(box,face,models,suite)
 from residence_utility import utility
@@ -513,7 +515,7 @@ def doorway(i,label,w,part):
         '101_11':(.047,.055,.946,.988),'101_12':(.067,.056,.936,.991),
         '101_20':(.039,.049,.956,.977)
     }.get(tex,(.007,.008,.993,.992))
-    double=tex in ['101_7','101_11','101_12','101_15']
+    double=i==32 or tex in ['101_7','101_11','101_12','101_15']
     a=w/2-2.22
     leaves=[(-a,-.06,part+'_L'),(.06,a,part+'_R')] if double else [(-a,a,part)]
     for k in [-1,1]:
@@ -551,6 +553,12 @@ def doorway(i,label,w,part):
             else:
                 bath.entrance(i in (19,22))
                 leverMounts.append(('Handle_'+name[5:],name,point(right-5.2,0,26),trans[2]))
+            zone=saved
+            continue
+        if i==32:
+            saved=zone
+            zone=name
+            stair.gate((left+right)/2)
             zone=saved
             continue
         if label=='TRIBUNAL':
@@ -678,7 +686,7 @@ door(1588,254,90,'DESPENSA')
 room('Convivencia',[(1219,430),(1528,430),(1558,460),(1558,578),(1071,578)],'c095bb','bc8765')
 door(1442,430,180,'CONVIVÊNCIA');door(1208,578,0,'CONVIVÊNCIA');door(1558,510,-90,'CONVIVÊNCIA')
 room('Escada',[(1120,662),(1378,662),(1378,870),(1140,870),(1120,850)],'a56663')
-door(1291,662,180,'02  /  INTERDITADO',66,True)
+door(1291,662,180,'02  /  ESCADA',66)
 room('Limpeza',[(1390,662),(1558,662),(1558,840),(1520,878),(1390,878)])
 door(1558,742,-90,'LIMPEZA')
 room('Saida',[(828,834),(1002,834),(1002,932),(973,961),(857,961),(828,932)],'8a5654','6c5960')
@@ -760,7 +768,7 @@ for zone,(poly,c,tile) in rooms.items():
             obstacles.append([p,q])
         continue
     floorpoly(poly,0,trim,zone)
-    floorpoly(poly,83,'e4d4bc',pilot+'_ceiling' if zone==pilot else 'GaleriaCobertura' if zone=='Galeria' else 'Ceiling')
+    if zone!='Escada':floorpoly(poly,83,'e4d4bc',pilot+'_ceiling' if zone==pilot else 'GaleriaCobertura' if zone=='Galeria' else 'Ceiling')
     if zone!=pilot:surface(poly)
     visible=gallery_lining if zone=='Galeria' else poly
     for p,q in segments(visible.boundary.difference(allCuts)):wall(p,q,c)
@@ -771,7 +779,7 @@ for zone,(poly,c,tile) in rooms.items():
     for p,q in segments(poly.boundary.difference(doorCuts)):
         obstacles.append([p,q])
     frame(0,0)
-    if zone not in ('Galeria','Refeitorio','Cozinha','Despensa','Lavanderia','Enfermaria','WC0','WC1','Banho','Vest_M','Vest_F','Convivencia','Deposito','Limpeza','Saida') and not zone.startswith('Quarto'):
+    if zone not in ('Galeria','Refeitorio','Cozinha','Despensa','Lavanderia','Enfermaria','WC0','WC1','Banho','Vest_M','Vest_F','Convivencia','Deposito','Limpeza','Saida','Escada') and not zone.startswith('Quarto'):
         x,y=poly.centroid.coords[0]
         lamps.append((x,y,79.5,0,32,11,'room'))
         box(x,y,80,35,14,2,trim,'Ceiling')
@@ -1279,7 +1287,72 @@ for x,y in [(1320,504),(1470,485),(1470,525),(1197,513)]:
 monitor(1232,504,37,-pi/2)
 place(models.camera,1520,447,51,atan2(199,57))
 zone='Escada'
-for j in range(17):box(1250,715+8*j,0,122,8,4+j*4,steel)
+# Two ten-step flights. The centre spine prevents crossing between levels.
+for x in (1154,1342):
+    furniture(x,766,3,208)
+    box(x,766,.12,3,208,165.84,'421b38')
+    k=1 if x<1200 else -1
+    for j in range(8):
+        y=675+j*26
+        box(x+k*1.59,y,.21,.45,25.37,165.33,'4d2544' if j%2 else '522648')
+        for h in (28,79,136):
+            box(x+k*1.91,y,h,.45,24,3,'ac6236')
+            box(x+k*2.2,y,h+1,.28,24,1,gold)
+    for j in range(4):
+        y=692+j*49
+        h=54+min(41,max(0,(y-710)*.415)) if k<0 else 137-min(41,max(0,(y-710)*.415))
+        place(stair.sconcelight,x+2*k,y,h,-k*pi/2)
+        lamps.append((x+6*k,y,h,0,8,6,'pendant'))
+furniture(1248,736,6.1,148)
+box(1248,736,.21,6,148,82.79,trim)
+# Cover the blind sides and the upper landing, retaining headroom over the gate.
+box(1248,662,83,188,2,83,trim)
+box(1248,870,83,188,2,83,'502339')
+box(1248,766,166,190,210,1,trim,'Ceiling')
+box(1200,686,0,90,48,83,wood)
+box(1248,840,0,186,60,41.5,wood)
+for x,y,z,w,d in [(1296,686,.36,57,47),(1200,686,83,59,48),(1248,840,41.5,155,58)]:
+    box(x,y,z,w,d,.19,'751631')
+    for k in (-1,1):box(x+k*(w*.5-1.5),y,z+.22,1.27,d,.1,gold)
+for x,dir in ((1296,1),(1200,-1)):
+    for j in range(10):
+        z=(j+(0 if dir==1 else 10))*4.15
+        y=715+10*j if dir==1 else 805-10*j
+        place(stair.tread,x,y,z,0 if dir==1 else pi)
+        if z:box(x,y,0,89.92,9.96,z,wood)
+    for k in (-1,1):
+        u=x+40.8*k
+        # Newel posts stand on the landing, clear of the moving gate.
+        base=0 if dir==1 else 83
+        for y,h in ((706,base),(814,41.5)):
+            place(stair.finial,u,y,h+.27)
+        for j in range(10):
+            h=(j+1 if dir==1 else 20-j)*4.15
+            place(stair.baluster,u,715+j*10,h+.26)
+        for h,r,c in [(21.85,1.22,trim),(23.05,.72,gold)]:
+            models.rod((u,706,base+h),(u,814,41.5+h),r,c,10)
+        furniture(u,759,2.53,109)
+    place(kitchen.tasklight,x,748,151,pi/2)
+box(1248,736,83,6,148,1.23,gold)
+place(stair.landing_art,1248,867,91,pi)
+frame(1248,864.64,pi)
+sign(0,0,91,'II',29)
+frame(1200,663.3)
+models.shell(0,0,113,[(0,62,60,1.5,black),(2.4,60,59,1.3,gold),(2.77,57,57,1.2,trim)])
+for k in (-1,1):
+    box(k*14,3,85,27.23,.65,55,'6e1a39')
+    box(k*14,3.48,91,22,.33,42,wood)
+    box(k*14,3.79,92,21,.31,40,trim)
+    models.rod((k*4,4.33,105),(k*4,4.33,115),.69,gold)
+    for z in (105,115):models.rod((k*4,3.63,z),(k*4,4.33,z),.69,gold)
+sign(0,3.1,149,'2º ANDAR',9)
+box(0,4.44,116,49,1,8,black)
+sign(0,5.07,120,'ACESSO BLOQUEADO',4.1)
+frame(0,0)
+furniture(1200,665,64,7)
+for x,y,z in [(1296,708,72),(1200,718,151),(1248,836,142)]:
+    lamps.append((x,y,z,0,36,9,'pendant'))
+place(dining.opaline,1248,838,83)
 zone='Saida'
 # The outer iris is a sealed backdrop, behind a collision plane.
 frame(915,949,pi)
@@ -1576,7 +1649,7 @@ for obj in sc.objects:
             if vertex.co.z<11*s:
                 vertex.co=pivot+tilt@(vertex.co-pivot)
         body.update()
-    if (obj.name.startswith(('Door_', 'Handle_')) and int(obj.name.split('_')[1][:2]) in (14,33,34,17,18,19,21,22,23,24,29,30,31,*range(35,47))) or obj.name.startswith(('Door_25_','Handle_25_','Door_26_','Handle_26_','Door_27_','Handle_27_','Door_28','Door_20_','Handle_20_','Door_15','Door_16')) or kind.startswith(('Solid_drape','Solid_valance')) or (obj.name.startswith(('Refeitorio_','Cozinha_','Despensa_','Lavanderia_','Enfermaria_','WC0_','WC1_','Banho_','Vest_M_','Vest_F_','Convivencia_','Deposito_','Limpeza_','Elevador_','Saida_','Atrio_')) and obj.get('enamel') and kind not in ('Solid_monitor','Solid_camera','Solid_clock')) or obj.name in ('Galeria','Atrio','GaleriaCobertura') or kind.startswith(('Solid_directory','Solid_pier','Solid_mural','Solid_casing','Solid_surround','Solid_lightbox')):
+    if (obj.name.startswith(('Door_', 'Handle_')) and int(obj.name.split('_')[1][:2]) in (14,32,33,34,17,18,19,21,22,23,24,29,30,31,*range(35,47))) or obj.name.startswith(('Door_25_','Handle_25_','Door_26_','Handle_26_','Door_27_','Handle_27_','Door_28','Door_20_','Handle_20_','Door_15','Door_16')) or kind.startswith(('Solid_drape','Solid_valance')) or (obj.name.startswith(('Refeitorio_','Cozinha_','Despensa_','Lavanderia_','Enfermaria_','WC0_','WC1_','Banho_','Vest_M_','Vest_F_','Convivencia_','Deposito_','Limpeza_','Elevador_','Saida_','Atrio_','Escada_')) and obj.get('enamel') and kind not in ('Solid_monitor','Solid_camera','Solid_clock')) or obj.name in ('Galeria','Atrio','GaleriaCobertura') or kind.startswith(('Solid_directory','Solid_pier','Solid_mural','Solid_casing','Solid_surround','Solid_lightbox')):
         mesh=obj.data
         if mesh not in finished:
             map_sheet(obj,sheet,(0,0))
@@ -1641,6 +1714,16 @@ for index in atlas:
     acc.pop('min',None)
     acc.pop('max',None)
     view.pop('byteStride',None)
+# Standard normalized RGBA8 for vertex tints. Do not quantize position data.
+for acc in document['accessors']:
+    if (acc['type'],acc['componentType'],acc.get('normalized'))!=('VEC4',5123,True):continue
+    ref=acc['bufferView']
+    view=document['bufferViews'][ref]
+    if view.get('byteStride',8)!=8 or acc.get('byteOffset',0) or view['byteLength']!=acc['count']*8:continue
+    rgba=np.frombuffer(payload,dtype='<u2',count=acc['count']*4,offset=view.get('byteOffset',0))
+    quantized[ref]=np.rint(rgba/257.).astype('uint8').tobytes()
+    acc.update(componentType=5121)
+    view.pop('byteStride',None)
 packed=bytearray()
 offsets={}
 for ref,view in enumerate(document['bufferViews']):
@@ -1673,5 +1756,5 @@ for ob in sc.objects:
 for name in ['Ceiling','Lights']+[n+'_ceiling' for n,*_ in beds]:bpy.data.objects[name].hide_set(True)
 bpy.context.preferences.filepaths.save_version=0
 bpy.ops.wm.save_as_mainfile(filepath=str(root.parent/'outputs/Residencial-01.blend'),compress=True)
-meta={'id':'1F','name':'1º andar · Ala residencial','room':True,'dimensions':[1708*s,83*s,943*s],'spawn':[.24,3.4,0],'bytes':path.stat().st_size,'rev':hashlib.sha256(path.read_bytes()).hexdigest()[:12]}
+meta={'id':'1F','name':'1º andar · Ala residencial','room':True,'dimensions':[1708*s,167*s,943*s],'spawn':[.24,3.4,0],'bytes':path.stat().st_size,'rev':hashlib.sha256(path.read_bytes()).hexdigest()[:12]}
 (out/'1F.json').write_text(json.dumps(dict(**meta,barriers=[[[round((x-origin[0])/1708,6),round((y-origin[1])/1708,6)] for x,y in line] for line in obstacles]),ensure_ascii=False,separators=(',',':')),encoding='utf8')

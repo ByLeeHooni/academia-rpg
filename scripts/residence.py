@@ -156,7 +156,7 @@ def monitor(x,y,h,turn=0):
 def dial(x,y,h):
     place(models.clock,x,y,h)
 def leafy(x,y):
-    place(models.pot,x,y)
+    place(suite.planter,x,y)
 def matfile(tex):
     if tex not in palette:
         m=bpy.data.materials.new('School_'+tex)
@@ -852,7 +852,6 @@ for zone,x,y,r in beds:
     place(suite.tea_table,28,10,-.77)
     place(suite.lounge,28,10,-.77)
     place(models.nightstand,-19,-43)
-    box(-19,-40.94,14.96,5.9,.1,1.98,c)
     suite.finish()
     furniture(-19,-43,13.8,17.8)
     furniture(26,-26,12,12)
@@ -1047,8 +1046,11 @@ for x in (155,511):
         (10,42,26,6,'154551'),(10.42,42.76,26.76,6,gold),(12,43,27,6,'98512d'),
         (12.48,42.61,26.61,6,'da9762'),(12.48,38,22,4,'e9b77b'),
         (10.48,37.5,21.5,4,'327778'),(10.46,36,20,4,'68c7c2')])
-    for j in range(12):
-        slab(x+17*sin(j*17),972+j*3,10.54,7+j%5,.14,'a1e7dc')
+    place(bath.tub_fitting,x,964.85,12.48)
+    # Narrow cedar ribs and brass studs below the lip.
+    for side in (-1,1):
+        for j in range(-7,8):
+            box(x+5*j,989+25.98*side,2.51,4.76,.39,7.34,'74412e' if j%3 else '884b35')
     for side in (-1,1):
         for h in (3,8):box(x,989+side*26.12,h,74,.53,.68,gold)
     k=1 if x<325 else -1
@@ -1251,6 +1253,11 @@ for k in (-1,1):
     for j in range(-6,7):
         face([(1320+j*9+u,504+k*35.1+v,.53) for u,v in [(-3,0),(0,1.22),(3,0),(0,-1.22)]],cream)
 place(club.carom,1470,505)
+# Separate ball meshes allow a local break shot while the felt stays fixed.
+for i,(x,y,c) in enumerate([(0,22,'fff7dc'),(0,-9,'ffad15'),(-.82,-10.44,'334fa4'),(.82,-10.44,'cb2640'),
+    (-1.64,-11.88,'b948b7'),(0,-11.88,'171323'),(1.64,-11.88,'30895a'),
+    (-2.46,-13.32,'dc5421'),(-.82,-13.32,'e09723'),(.82,-13.32,'305196'),(2.46,-13.32,'df2440')]):
+    place(club.billiard,1470+x,505+y,19.21,0,i,c)
 furniture(1470,505,48,84)
 for i in range(2):
     frame(1142+i*21,537-i*21,-pi/4)

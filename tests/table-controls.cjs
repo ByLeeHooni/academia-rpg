@@ -80,13 +80,17 @@ const start = require("./edge.cjs");
       ["lamp", true],
       ["lamp14", true],
       ["bell14", true],
+      ["wash4", true],
+      ["tv25", true],
+      ["tap11", true],
+      ["shower6", true],
     ]) {
       const packet = { use, value };
       b.send(packet);
       assert.deepEqual(await a.next(), packet);
       assert.deepEqual(await b.next(), packet);
     }
-    for (const use of ["bell", "bell15", "lamp00"]) {
+    for (const use of ["bell", "bell15", "lamp00","wash0","wash5","tv0","tv26","tap12","tap0","shower7"]) {
       a.send({ use, value: true });
       assert.ok((await a.next()).error);
     }
@@ -106,6 +110,7 @@ const start = require("./edge.cjs");
       door35: true,
       door46: true,
       lamp14: true,
+      wash4:true, tv25:true, tap11:true, shower6:true,
       north: true,
       west: true,
       kitchen: true,

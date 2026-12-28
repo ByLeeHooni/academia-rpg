@@ -57,19 +57,46 @@ def depot(box,face,models,suite):
             rod(hook(j),hook(j+1),.18,brass,6)
         rod((-1,0,-.48),(0,0,-3.73),.19,brass)
         for k in (-1,1):rod((0,0,-3.7),(7.1*k,0,-6.3),.38,pine)
-        shell(0,0,-15.8,[(-1.73,11,20,1.1,iron),(-.8,12.7,21.4,1.4,color),
-                         (1.34,12.5,21.7,1.6,color),(1.8,11.8,21.5,1.4,color)])
+        # Taper the waist, round the shoulders and carry folds into the hem.
+        last=None
+        for z,w,d in [(-26.74,5.65,1.63),(-26.53,6.33,1.88),(-25.8,6.37,1.86),
+                      (-21,5.99,1.77),(-17.3,5.62,1.65),(-13,6.04,1.75),
+                      (-9,6.59,1.79),(-6.57,6.26,1.69),(-5.36,3.79,1.39),(-4.9,2.37,1.11)]:
+            level=max(0,(-z-16)/10)
+            row=[]
+            for i in range(24):
+                t=i*pi/12
+                u=cos(t)
+                depth=d*sin(t)*(1+.19*level*cos(9*t))
+                row.append((w*u,depth,z+.22*level*sin(7*t)))
+            if last:
+                for i in range(24):
+                    def shade(j):
+                        t=j*pi/12
+                        return .74+.2*sin(t)+.22*level*cos(9*t)
+                    a,b=shade(i-1),shade(i)
+                    face([last[i-1],last[i],row[i],row[i-1]],color,[a,b,b,a])
+            else:face(row,iron)
+            last=row
+        face(row,iron)
         for k in (-1,1):
-            rod((5.8*k,0,-6.7),(7.97*k,.1,-23.4),1.62,color,9)
-            rod((7.97*k,.1,-23.4),(8.05*k,.1,-24.2),1.64,brass,9)
+            models.ball(5.54*k,0,-7.51,1.63,1.58,1.72,color,12)
+            rod((5.54*k,0,-7.34),(7.91*k,.1,-23.4),1.68,color,12,1.28)
+            for z in (-21.34,-22.31):
+                rod((7.54*k,1.23,z),(7.54*k,1.5,z),.18,brass)
+            rod((k*4.98,.81,-26.29),(k*.15,1.89,-26.37),.075,brass)
+            rod((k*3.74,1.6,-5.39),(k*.18,2.16,-7.11),.44,ivory,8,.11)
+            rod((7.97*k,.1,-23.4),(8.05*k,.1,-24.2),1.32,brass,12)
             face([(k*x,1.87,z) for x,z in [(0,-5.1),(3.9,-5.1),(0,-13.4)]],ivory)
             face([(k*x,1.98,z) for x,z in [(3.82,-5.1),(5.33,-8.3),(2.7,-9),
                   (3.47,-10.27),(0,-15)]],edge)
             rod((k*3.68,2,-5.21),(0,2,-14.76),.12,brass,6)
-            box(k*3.59,1.95,-20,3.7,.25,.43,brass)
+            box(k*3.59,1.23,-20,3.7,1.09,.46,color)
+            box(k*3.59,1.79,-20,3.7,.11,.12,brass)
         face([(x,2.07,z) for x,z in [(0,-5.9),(.93,-8),(0,-13),(-.93,-8)]],red)
         for z in (-16,-19,-22):rod((0,1.77,z),(0,2.19,z),.38,brass)
-        box(-3.72,1.91,-14.87,2.2,.23,2.6,brass)
+        box(-3.72,1.53,-14.87,2.2,.96,2.6,color)
+        box(-3.72,2,-14.87,2.2,.09,2.6,brass)
         box(-3.72,2.07,-14.53,1.63,.15,1.95,red)
 
     def parcel(tone):

@@ -1,3 +1,4 @@
+import { fixtureType, detailHeader, detailVertex, detailSurface } from "./residence-devices.js";
 import { stairRise } from "./stair-height.js";
 import { plates } from "./residence-plates.js";
 import { fixtures } from "./residence-actions.js";
@@ -46,6 +47,7 @@ void main(){
 }
 `;
 const interior = `
+${detailHeader}
 uniform sampler2D proximity;
 uniform sampler2D irradiance;
 uniform bool baked;
@@ -227,11 +229,12 @@ void main(){
    lighting*=1.-.56*poolAt(room-vec2(8.9,-48.4),vec2(8.2,4.));
  }
  float teaTable=length(room-vec2(28.,10.));
- if(z>16.1 && z<16.22 && teaTable<13.4){
+ if(z>16.9 && z<17.02 && teaTable<13.4){
+   room=mat2(.71791,.69614,-.69614,.71791)*(room-vec2(28.,10.))+vec2(28.,10.);
    lighting*=1.-.65*poolAt(room-vec2(34.2,7.62),vec2(4.7));
    lighting*=1.-.48*poolAt(room-vec2(25.7,11.57),vec2(5.9,7.));
  }
- if(teaTable<13.7 && z>16. && z<21.)lighting*=.73;
+ if(teaTable<13.7 && z>16. && z<21.)lighting+=vec3(.19,.12,.058);
  #endif
  #ifdef GALLERY
    float spill=smoothstep(.31,.96,warm)*exp(-pow(abs(h-2.22)*1.63,2.));
@@ -375,15 +378,39 @@ void main(){
    if(along>83. && c.g>.55 && c.r>.72)lighting+=vec3(1.65,.95,.37);
    if(plan.y>862. && c.g>.44)lighting+=vec3(.67,.34,.12);
  }
+ // Water depth fades toward the lip. Ripples travel across both baths.
+ if(abs(h-.4184)<.001 && abs(plan.y-989.)<21.6 && abs(abs(plan.x-333.)-178.)<37.6){
+   vec2 poolPoint=vec2(plan.x-(plan.x>333.?511.:155.),plan.y-989.);
+   vec2 q=poolPoint/vec2(37.5,21.5);
+   float lightwell=max(0.,1.-pow(max(abs(q.x),abs(q.y)),4.));
+   vec2 drift=vec2(.16,-.11)*tick;
+   float ripple=noise2(poolPoint*.17+drift)+.35*noise2(poolPoint*.32-drift);
+   float sunbeam=pow(.5+.5*cos(14.*ripple+q.y*7.),9.);
+   float glint=pow(max(0.,rim+.12*ripple),4.);
+   c=mix(vec3(.034,.091,.128),vec3(.018,.39,.414),lightwell)*(.8+.26*ripple);
+   reflectedLight=vec3(.033,.19,.18)*sunbeam*lightwell+vec3(.26,.41,.52)*glint;
+   reflectedLight+=vec3(.079,.14,.18)*exp(-abs(q.y+.18*normalLocal.x-.33*ripple)*12.);
+ }
  // Interior club. Amber pendants over the seating and baize, cool cabinet glow.
  if(plan.y>430. && plan.y<578. && plan.x+plan.y>1649. &&
     plan.x<1558. && plan.x-plan.y<1098.){
+   if(abs(h-.004)<.001){
+     // Staggered walnut planks, with the old scuffed floor used only for wear.
+     vec2 u=(plan-vec2(1320.,504.))/vec2(57.,8.8);
+     u.x+=.5*mod(floor(u.y),2.);
+     vec2 plank=floor(u);
+     float grain=noise2(u*vec2(1.8,25.))+.32*noise2(u*vec2(6.,105.));
+     vec2 joint=abs(fract(u+.5)-.5);
+     vec2 seam=smoothstep(vec2(.0015,.006),vec2(.0015,.006)+fwidth(u),joint);
+     c=vec3(.221,.067,.042)*(.54+.28*grain+.24*hash(plank))*(.43+.57*min(seam.x,seam.y))+.083*c;
+   }
    vec2 d=plan-vec2(1320.,504.);
    vec2 game=vec2(plan.x-1470.,abs(plan.y-505.)-20.);
    vec2 entry=plan-vec2(1197.,513.);
    float r2=min(dot(d,d),min(dot(game,game),dot(entry,entry)));
    float poolLight=exp(-r2*.00076);
-   lighting*=vec3(1.04,.87,.94);
+   lighting*=vec3(.91,.84,.94);
+   if(abs(game.x)<25. && abs(plan.y-505.)<43. && h<.85)lighting*=.58;
    lighting+=poolLight*vec3(.46,.26,.10);
    vec2 play=vec2(plan.x-1163.,plan.y-534.);
    float cabinet=exp(-dot(play,play)*.0014-abs(h-1.35)*1.2);
@@ -421,6 +448,23 @@ void main(){
    if(tint.g>tint.r*2. && tint.b>tint.r*2.)
      reflectedLight+=mix(vec3(.015,.42,.31),vec3(1.,.28,.025),offState);
  #endif
+ // Satin highlights follow the finish tile and the actual viewpoint.
+ #ifdef SURFACE_SHEET
+   bool metalTile=texCoord.x<.5 && texCoord.y>.5;
+   bool lacquerTile=texCoord.x<.5 && texCoord.y<.5;
+   bool wovenTile=texCoord.x>.5 && texCoord.y<.5;
+   vec3 viewLocal=normalize(mat3(floorInverse)*sight);
+   vec3 rayReflect=reflect(viewLocal,normalLocal);
+   float strip=pow(max(0.,1.-abs(rayReflect.y-.68)*2.3),6.);
+   float kick=pow(max(0.,dot(rayReflect,normalize(vec3(-.5,.63,.4)))),18.);
+   float glancing=pow(max(0.,rim),3.);
+   vec3 glossTint=metalTile?mix(vec3(1.,.78,.51),vec3(.71,.88,1.),step(tint.r,tint.b)):vec3(.83,.87,1.);
+   float strength=metalTile?.32:lacquerTile?.106:wovenTile?.015:.146;
+   reflectedLight+=glossTint*strength*(.61*strip+.68*kick+.37*glancing)*
+      (.21+min(1.,dot(lighting,vec3(.25,.49,.26))))*surface.r;
+   lighting*=.87+.16*max(0.,normalLocal.y)+.073*max(0.,normalLocal.x);
+ #endif
+ ${detailSurface}
  if(isOrthographic)lighting=mix(lighting,vec3(.89),.42);
  // Keep violet in the unlit recesses and cyan under the strips.
  float low=1.-smoothstep(.12,.75,dot(lighting,vec3(.25,.64,.11)));
@@ -483,7 +527,6 @@ function buildOcclusion(lines) {
 export function residence(invalidate, actions) {
   const dining = new T.Vector4(0, 0, 0, 0);
   const directory = plates(actions, invalidate);
-  const controls = fixtures(actions, dining, invalidate);
   let floorFile, floorRoot;
   const localFoot = new T.Vector3();
   const floorScale = new T.Vector3();
@@ -501,7 +544,9 @@ export function residence(invalidate, actions) {
     volumeReady: { value: false },
     level: { value: 0 },
     tick: { value: 0 },
+    clockTime: {value:0},
   };
+  const controls = fixtures(actions, dining, invalidate, uniforms.tick);
   const shader = (fragmentShader, map) =>
     new T.ShaderMaterial({
       uniforms: map ? { ...uniforms, schoolMap: { value: map } } : uniforms,
@@ -514,11 +559,18 @@ export function residence(invalidate, actions) {
  varying vec2 texCoord;
  varying vec3 world;
  varying vec3 local;
+ #ifdef LIVING
+ varying vec3 fixturePoint;
+ uniform float tick;
+ uniform int kind;
+ #endif
  void main(){
+    vec3 pos=position;
+    ${detailVertex}
     texCoord=uv;
-    local=(floorInverse*modelMatrix*vec4(position,1.)).xyz;
+    local=(floorInverse*modelMatrix*vec4(pos,1.)).xyz;
     tint=color.rgb;
-    world=(modelMatrix*vec4(position,1.)).xyz;
+    world=(modelMatrix*vec4(pos,1.)).xyz;
     gl_Position=projectionMatrix*viewMatrix*vec4(world,1.);
  }`,
       fragmentShader: common + fragmentShader,
@@ -555,8 +607,11 @@ export function residence(invalidate, actions) {
     quilt,
     angle = 0,
     gallery = "",
+    mesh,
   ) {
-    const key = [map?.uuid, enamel, center, sheet, quilt, angle, gallery].join(
+    const kind=fixtureType(mesh);
+    const interactive=[3,4,5,6].includes(kind);
+    const key = [map?.uuid, enamel, center, sheet, quilt, angle, gallery, kind, interactive?mesh.name:""].join(
       ":",
     );
     if (!materials.has(key)) {
@@ -579,6 +634,10 @@ export function residence(invalidate, actions) {
           roomCenter: { value: new T.Vector2(...center) },
           roomAxis: { value: new T.Vector2(Math.cos(angle), Math.sin(angle)) },
         };
+      }
+      if(kind){
+        mat.defines.LIVING=1;
+        mat.uniforms={...mat.uniforms,kind:{value:kind},device:{value:new T.Vector4()}};
       }
       materials.set(key, mat);
     }
@@ -648,8 +707,12 @@ export function residence(invalidate, actions) {
         uniforms.lightVolume.value = volume;
         floorFile = piece.file;
       }
-      floorRoot = root;
+      // The loader wraps the GLB in a size-normalized group. The child carries
+      // the centering offset (including small details below floor level).
+      // Measure from that child's origin, the same origin as Blender's plan.
+      floorRoot = root.children.length===1 && root.children[0].isGroup ? root.children[0] : root;
       count++;
+      const devices = [];
       root.traverse((o) => {
         if (!o.isMesh) return;
 
@@ -667,9 +730,10 @@ export function residence(invalidate, actions) {
                     o.userData.quilt,
                     o.userData.roomAngle,
                     galleryFinish(o),
+                    o,
                   )
                 : wall;
-        controls.register(o);
+        devices.push(o);
         if (
           o.name === "Ceiling" ||
           o.name === "Lights" ||
@@ -677,6 +741,7 @@ export function residence(invalidate, actions) {
         )
           roofs.push(o);
       });
+      for (const mesh of devices) controls.register(mesh);
       directory.install(root);
       animateDoors = hingedDoors(root);
     },
@@ -696,6 +761,8 @@ export function residence(invalidate, actions) {
         }
       }
       directory.update();
+      const now = new Date();
+      uniforms.clockTime.value = (now.getHours()%12)*60+now.getMinutes();
       uniforms.level.value = level;
       uniforms.tick.value = reduced.matches ? 0 : time * 0.001;
       const inside = camera.isPerspectiveCamera === true;

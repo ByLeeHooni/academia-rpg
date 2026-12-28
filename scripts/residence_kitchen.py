@@ -213,12 +213,30 @@ def fittings(box,face,models,suite):
             ball(x,4.5,56,1.1,1.1,1.1,gold)
         rod((-28,4.4,56),(28,4.4,56),.62,gold)
         for x,r,h in [(-18,6.5,38),(-.8,8.1,35),(17.4,6,40)]:
-            rod((x,5,h),(x,5,56.8),.81,ink)
-            ball(x,5,56,.92,.93,.95,copper)
-            for a,b,scale,c in [(3,3.5,1,gold),(3.51,5.8,.96,copper),
-                    (5.81,6.3,.84,gold),(6.31,6.6,.77,copper),(6.61,6.9,.59,iron)]:
-                rod((x,a,h),(x,b,h),r*scale,c,24)
-            rod((x,5,h+r),(x,5,h+r+2),1.14,gold)
+            # Hang from a pierced eye. Rounded copper body with a steel lining.
+            rod((x,5,h+r-.43),(x,5,54.7),.73,ink,12,.92)
+            rod((x,5,h+r-.53),(x,5,h+r+1.7),1.01,copper,14,.87)
+            rod((x,5,h+r+1.64),(x,5,h+r+2.04),.91,gold,14)
+            for i in range(14):
+                def eye(j):return (x+1.2*cos(j*pi/7),4.4,56+1.2*sin(j*pi/7))
+                rod(eye(i),eye(i+1),.32,iron,7)
+            last=None
+            for d,ratio,c in [(2.48,.01,iron),(2.48,.78,copper),(2.71,.87,copper),
+                              (3.33,.92,'ad4525'),(6.42,.986,copper),(6.82,1,'faab56'),
+                              (7.05,.99,gold),(7.05,.953,milk),(6.81,.932,steel),
+                              (4.11,.86,'767483'),(3.52,.78,'524c5d'),(3.37,.68,iron),
+                              (3.37,.61,'5d6473'),(3.37,.57,iron),(3.37,.01,'565668')]:
+                ring=[(x+r*ratio*cos(j*pi/20),d,h+r*ratio*sin(j*pi/20)) for j in range(40)]
+                if last:
+                    def shine(j):
+                        t=j*pi/20
+                        return .71+.25*sin(t)+.89*abs(cos(t+.36))**18
+                    for j in range(40):
+                        a,b=shine(j-1),shine(j)
+                        face([last[j-1],last[j],ring[j],ring[j-1]],c,[a,b,b,a])
+                last=ring
+            for k in (-1,1):
+                ball(x+k*.69,5.39,h+r*.89,.28,.29,.32,milk)
 
     def drygoods():
         for x in (-24,24):

@@ -151,6 +151,21 @@ def wet_rooms(box,face,models,suite):
             rod((x+5,8,29.7),(x+5,8.56,29.7),.76,gold)
         box(0,0,57.25,82,15,1.27,bronze)
 
+    def tub_fitting():
+        # Tub rim carries the mixer and the two ceramic valve caps.
+        for k in (-1,1):
+            x=4.26*k
+            turn(x,0,[(0,1.61,bronze),(.32,1.59,gold),(.43,1.2,steel),(1.89,.94,ice),
+                      (2,1.44,gold),(2.63,1.45,steel),(2.75,1.12,aqua if k<0 else rose)],16)
+            rod((x-1.88,0,2.22),(x+1.88,0,2.22),.34,ice)
+        turn(0,0,[(0,1.86,bronze),(.31,1.73,gold),(.76,1.29,ink),(1,.86,steel),
+                  (5,.86,ice),(5.33,.85,gold)],20)
+        for j in range(14):
+            def pt(i):return (0,3.43*(1-cos(i*pi/14)),5.24+3.43*sin(i*pi/14))
+            rod(pt(j),pt(j+1),.75,steel,12)
+            ball(*pt(j),.751,.751,.751,ice,10)
+        turn(0,6.86,[(3.91,.94,navy),(4.22,.96,gold),(5.34,.78,ice)],16)
+
     def slatted_bench():
         for x in (-24,24):
             for y in (-4,4):turn(x,y,[(.27,1.38,navy),(1.33,1.27,bronze),(10.2,.88,ink)],8)

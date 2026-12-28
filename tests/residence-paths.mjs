@@ -277,7 +277,8 @@ for (const fixture of [
   "pendant",
 ]) {
   const models = scene.nodes.filter(
-    (n) => n.extras?.fixture === "Solid_" + fixture && n.extras.enamel,
+    (n) => n.extras?.fixture === "Solid_" + fixture && n.extras.enamel &&
+      !(fixture === "planter" && n.name.startsWith("Atrio_")),
   );
   assert.equal(models.length, 14, fixture);
   assert.ok(models.every((n) => dorms.includes(n)));
@@ -292,6 +293,8 @@ for (const n of dorms) {
     );
   }
 }
+assert.equal(scene.nodes.filter(n=>n.extras?.fixture==="Solid_planter" && n.name.startsWith("Atrio_")).length,2);
+assert.equal(scene.nodes.filter(n=>n.extras?.fixture?.startsWith("Solid_billiard_")).length,11);
 const cabinet = pilot.find((n) => n.extras.fixture === "Solid_wardrobe");
 const ext =
   scene.accessors[scene.meshes[cabinet.mesh].primitives[0].attributes.POSITION];

@@ -375,19 +375,42 @@ def detailing(box, face, paint, disk, models):
         for j,c in enumerate([wine,"2f505b","25233d","356163","97452e","793441",dark]):
             x=-19.98+j*1.62
             h=7.2+j*7%5*.53
-            box(x,-3.82,19.5,1.51,5,h,c)
-            box(x,-3.68,19.5+h,1.18,4.32,.06,cream)
-            for a in (1,1.43,h-1.41,h-.9):
-                box(x,-1.29,19.5+a,1.43,.09,.14,gold)
-            box(x,-1.28,19.5+h*.52,1.09,.12,2.63,brass)
-            box(x,-1.21,19.62+h*.52,.87,.06,2.39,c)
+            # Separate covers, signatures and a rounded, gilded spine.
+            front=-1.32+.18*sin(j*2)
+            for dx in (-.689,.689):
+                box(x+dx,front-2.5,19.5,.13,4.96,h,c)
+            box(x,front-2.41,19.58,1.23,4.58,h-.19,"eed4ac")
+            for u in (-.35,-.14,.27,.49):
+                box(x+u,front-2.41,19.5+h-.105,.019,4.52,.01,"b09575")
+            def curve(a,r=.755):
+                return x+r*sin(a),front-.13+r*cos(a)*.53
+            for z,t,r,col in [(0,h,.755,c),(.72,.12,.789,brass),(.92,.055,.79,gold),
+                                (h-.93,.12,.79,gold),(h-1.17,.058,.792,brass)]:
+                for n in range(8):
+                    p,q=[curve((k/8-.5)*pi,r) for k in (n,n+1)]
+                    face([(*p,19.5+z),(*q,19.5+z),(*q,19.5+z+t),(*p,19.5+z+t)],col,.59+.42*sin((n+.5)*pi/8))
+            y=front+.286
+            for n in range(j%3+1):
+                box(x,y,19.5+h*.65+n*.27,.74-n*.08,.06,.09,gold)
+            for k in (-1,1):
+                rod((x+.33*k,y,19.5+h*.42),(x,y,19.5+h*.42+.56),.054,gold,5)
+                rod((x+.33*k,y,19.5+h*.42),(x,y,19.5+h*.42-.56),.054,gold,5)
         for x in [-21.14,-9.08]:
             box(x,-3.69,19.51,.44,5.3,5,brass)
         profile(.84,.53,[(19.49,9.44,6.24,.61,wine),(19.56,9.44,6.24,.61,brass),
                           (19.6,9.16,5.97,.41,"19433d")])
-        box(.95,.16,19.61,7.96,9.99,.19,"f5deb8")
-        for i in range(7):
-            box(.24,-3.43+i*.92,19.81,5.66 if i<6 else 3,.066,.03,"745a51")
+        # A page of field notes with a folded corner and a stamped seal.
+        box(.95,.16,19.61,7.96,9.99,.13,"c9a375")
+        box(.95,.16,19.75,7.91,9.96,.039,"ffe8bf")
+        for i in range(9):
+            y=-2.29+i*.71
+            for j in range(4-(i%4==3)):
+                w=.89+.41*sin(i*4+j*1.7)
+                box(-1.48+j*1.55,y,19.792,w,.068,.012,"52423c")
+        for i in range(2):box(-.28,-3.91+i*.37,19.793,3.99-i*1.4,.144,.01,navy)
+        disk(3.47,3.75,19.8,.76,"a92a3e",.086,14)
+        disk(3.47,3.75,19.89,.55,"7a1425",.044,14)
+        face([(3.46+u,3.75+v,19.94) for u,v in [(0,-.47),(.28,0),(0,.47),(-.28,0)]],gold)
         rod((6.44,2.87,19.8),(7.23,-3.55,19.8),.18,dark,12)
         rod((6.44,2.87,19.8),(6.35,3.59,19.8),.18,gold,10,.02)
         rod((7.14,-2.71,19.8),(7.23,-3.55,19.8),.21,brass,12)
@@ -468,28 +491,32 @@ def detailing(box, face, paint, disk, models):
         box(-2.2,1.31,18.42,3.14,4.22,.04,wine)
         box(.35,7.1,17.71,.53,2.3,.05,blue)
         x,y=6.18,-2.38
-        disk(x,y,17.02,3.57,cream,.26,36)
-        disk(x,y,17.28,3.42,gold,.12,36)
-        disk(x,y,17.4,3.26,cream,.09,36)
-        turned(x,y,[(17.49,1.07,brass),(17.71,1.23,cream),(17.84,1.43,"e9d6bf"),
-                    (18.31,1.81,cream),(19.26,2.08,"fff3d6"),(20.5,2.13,cream)],40)
-        disk(x,y,20.5,2.14,gold,.17,32)
-        disk(x,y,20.67,1.95,cream,.03,32)
-        disk(x,y,20.71,1.8,"351d24",.02,32)
+        for i in range(8):
+            a=i*pi/4
+            face([(-2.2+r*cos(a+t),1.31+r*sin(a+t),18.48)
+                  for r,t in [(.19,0),(.62,.29),(1.36,0),(.62,-.29)]],gold)
+        porcelain(x,y,17.02)
+
+    def porcelain(x,y,h):
+        # Rolled saucer, raised foot, porcelain lip and a recessed meniscus.
+        turned(x,y,[(h+z,r,c) for z,r,c in [
+            (0,1.68,walnut),(.13,2.8,cream),(.48,3.53,cream),(.57,3.55,gold),
+            (.59,3.42,cream),(.25,2.26,cream),(.23,2.13,brass),(.22,1.96,cream),
+            (.22,1.24,cream),(.38,1.26,gold),(.48,1.16,cream),(.88,1.68,cream),
+            (1.27,1.88,"ffe1bb"),(2,2.03,cream),(2.32,2.04,navy),(2.45,2.04,gold),
+            (2.76,2.04,cream),(2.88,2.08,gold),(2.93,2.04,gold),(2.93,1.9,cream),
+            (2.84,1.89,cream),(2.53,1.88,"ddac77"),(2.48,1.87,"783a17"),
+            (2.43,1.73,"442015"),(2.43,1.56,"492416")]],36)
         def ear(a):
-            return (x+1.67+sin(a)*1.69,y,19.15+cos(a)*1.06)
+            return (x+1.65+sin(a)*1.61,y,h+1.68+cos(a)*.86)
         for j in range(14):
-            rod(ear(pi*j/14),ear(pi*(j+1)/14),.22,cream)
+            rod(ear(pi*j/14),ear(pi*(j+1)/14),.19,gold if j in (2,11) else cream)
+        for j in range(10):
+            a=1.76+j*.088
+            rod((x+1.51*cos(a),y+1.51*sin(a),h+2.442),
+                (x+1.51*cos(a+.088),y+1.51*sin(a+.088),h+2.442),.032,"d68e60",5)
 
     def finish():
-        # Recessed tuner dial on the bedside radio.
-        box(-19,-40.82,15.08,5.64,.12,1.71,navy)
-        for j in range(16):
-            box(-21.47+j*.33,-40.73,16,.057,.07,.45 if j%5==0 else .22,cream)
-        box(-19,-40.73,15.77,5.08,.08,.065,brass)
-        box(-18.32,-40.65,15.37,.14,.08,1.19,"ff503f")
-        for x in [-22.05,-15.96]:
-            rod((x,-40.97,15.44),(x,-40.54,15.44),.44,brass,16)
         # Join the exposed ends of the utility pipes to the wall.
         for j in range(3):
             z=33+j*2.8
@@ -528,5 +555,5 @@ def detailing(box, face, paint, disk, models):
         for h in [30.2,62.45]:
             box(-57.2,2,h,.62,30.12,.51,brass)
 
-    return SimpleNamespace(turned=turned, planter=planter, pendant=pendant, lining=lining, window=window, parquet=parquet, carpet=carpet,
+    return SimpleNamespace(turned=turned, porcelain=porcelain, planter=planter, pendant=pendant, lining=lining, window=window, parquet=parquet, carpet=carpet,
                            wardrobe=wardrobe, seat=seat, vessel=vessel, tea_table=tea_table, writing_desk=writing_desk, lounge=lounge, finish=finish)

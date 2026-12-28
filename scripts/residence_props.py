@@ -36,18 +36,21 @@ def fixtures(face, box, disk, paint):
                 for i in range(n)
             ]
 
-        a = row(-1.32)
-        face(a, c, 0.28)
-        for i, t in enumerate([-0.73, 0, 0.73, 1.32]):
-            b = row(t)
+        # Continuous vertex lighting instead of horizontal bands on rounded parts.
+        rings = max(5, min(14, n // 2))
+        def light(lat, j):
+            return .72 + .38*sin(lat) - .19*cos(lat)*cos(tau*j/n)
+        lat = -1.48
+        a = row(lat)
+        face(a, c, .34)
+        for i in range(rings):
+            top = (i+1)*2.96/rings - 1.48
+            b = row(top)
             for j in range(n):
-                face(
-                    [a[j - 1], a[j], b[j], b[j - 1]],
-                    c,
-                    [0.29, 0.52, 0.84, 1.1][i] * (0.85 - 0.19 * cos(tau * j / n)),
-                )
-            a = b
-        face(a, c, 1.12)
+                face([a[j-1],a[j],b[j],b[j-1]], c,
+                     [light(lat,j-1),light(lat,j),light(top,j),light(top,j-1)])
+            a,lat = b,top
+        face(a,c,1.1)
 
     # Cross sections run from the back through the bevel to the recessed front.
     def shell(x, y, z, sections):
@@ -166,8 +169,7 @@ def fixtures(face, box, disk, paint):
                 (7.96 * cos(t * tau / 40), 1.6, 8.8 + 7.96 * sin(t * tau / 40)) for t in [i, i + 1]
             ]
             paint("135_14", p, [(0.5 + x / 17.2, 0.5 - (h - 8.8) / 17.2) for x, y, h in p])
-        for x, z in [(-3.4, 11.4), (4.1, 13.1)]:
-            rod((0, 1.64, 8.8), (x, 1.64, z), 0.21, ink)
+        # Hands are drawn on the dial at runtime.
         rod((0, 1.65, 8.8), (0, 1.99, 8.8), 0.61, gold)
 
     def chair(material):
@@ -281,11 +283,23 @@ def fixtures(face, box, disk, paint):
             for x in (-1.65,1.65):
                 rod((x,8.68,h),(x,9.52,h),.22,bronze,12)
             rod((-1.86,9.52,h),(1.86,9.52,h),.24,gold,16)
-        shell(0,0,15.93,[
-            (-2,7.5,4,.32,black),(-1.74,8,4.46,.48,ink),
-            (1.84,8,4.46,.48,black),(2.05,7.61,4.07,.36,"674538"),
-            (2.06,6.29,2.36,.19,ink)
-        ])
+        # Walnut receiver, brass grille, inset glass dial and knurled knobs.
+        shell(0,0,16.29,[
+            (-2,10.4,4.8,.6,ink),(-1.6,11,5.16,.71,wood),
+            (1.97,11,5.16,.71,"8b4326"),(2.13,10.78,4.94,.64,gold),
+            (2.22,10.43,4.58,.58,ink),(2.26,10.1,4.26,.5,"492728")])
+        for i in range(7):
+            box(-4.55+i*.44,2.32,14.58,.22,.18,3.41,bronze)
+        shell(1.74,2.26,17.04,[(0,6.03,1.96,.19,black),(.16,5.86,1.85,.13,gold),
+                              (.16,5.63,1.62,.12,bronze),(.1,5.5,1.53,.11,"132633")])
+        for x in (-.37,3.86):
+            for a,b,r,col in [(2.26,2.42,.84,ink),(2.42,2.81,.69,bronze),(2.81,2.87,.58,gold),(2.87,2.9,.46,"5c3728")]:
+                rod((x,a,15.18),(x,b,15.18),r,col,20)
+            box(x+.13,2.91,15.31,.085,.06,.31,cream)
+        for x in (.91,1.77,2.63):
+            box(x,2.39,14.91,.59,.44,.49,cream)
+        for j in range(8):
+            box(j*.68-2.4,0,18.87,.31,2.51,.035,ink)
 
     def dorm_bed():
         # The feet terminate under the rail. Inset brass ferrules have a
@@ -494,9 +508,19 @@ def fixtures(face, box, disk, paint):
         for j in range(12):
             x = (j % 4) * 6 - 9
             y = (j // 4) * 7 - 7
-            h = 8 + sin(j * 17) * 1.3
-            ball(x, y, h, 3.45, 3.32, 3.8, ["ca4130", "6f9836", "e4a633"][index], 7)
-            rod((x, y, h + 3), (x + 0.71, y, h + 4.87), 0.33, "674432", 5)
+            h = 7.34 + .34*sin(j * 17)
+            c = (["c72828","e43d27","b32525"],["89a735","87b244","a8bd4f"])[index][j%3]
+            # Deep crate insert supports the fruit. Outer rows clear the staves.
+            ball(x,y,h,2.96,3.16,3.08,c,14)
+            rod((x,y,h+2.76),(x+.48,y,h+3.73),.145,"63352a",7)
+            k = 1 if j%2 else -1
+            face([(x+.25,y,h+3.38),(x+k*.91,y+.68,h+3.6),
+                  (x+k*2.01,y+.5,h+3.44),(x+k*1.23,y-.36,h+3.24)],"4a8032")
+        box(0,0,1.51,26,22,3.08,"723620")
+        for k in (-1,1):
+            for u in (-12,12):
+                for z in (2.75,6.76):
+                    rod((u,12.48*k,z),(u,12.69*k,z),.24,bronze,8)
 
     def faucet():
         disk(0, 0, 0, 1.53, steel, 1, 10)

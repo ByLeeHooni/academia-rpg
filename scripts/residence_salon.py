@@ -60,12 +60,23 @@ def social_club(box,face,models,suite):
                 turn(k*21.23,y,[(18.4,2,wood),(20.32,2.15,gold),(20.36,1.79,ink)],14)
             for y in range(-30,31,10):
                 if y:box(22*k,y,20.21,.61,.61,.07,cream)
-        for i,(x,y,c) in enumerate([(-7,22,cream),(6,-10,ink),(-8,-25,velvet),(13,11,gold),
-                                   (-12,-4,'5595ec'),(-4,15,'bd62ce'),(2,-22,cream),(11,-27,brass)]):
-            ball(x,y,19.24,.87,.87,.87,c,10)
-            ball(x-.23,y-.27,20,.12,.12,.1,cream,5)
-        rod((-16,-28,18.86),(11,31,18.86),.42,'e3b075',8)
-        rod((11,31,18.86),(13,35.37,18.86),.48,wine,8)
+        # A tapered cue resting on the long rail, clear of the play area.
+        for a,b,r,t,col in [(-34,-33,.38,.37,ink),(-33,-19,.37,.31,wine),
+                            (-19,-18,.31,.3,gold),(-18,27,.3,.16,'efc88e'),(27,28,.16,.16,cream),(28,28.32,.16,.16,teal)]:
+            rod((-22,a,20.66),(-22,b,20.66),r,col,12,t)
+
+    def billiard(i,c):
+        rows=[]
+        for j in range(15):
+            a=(j/14-.5)*3.1
+            col=cream if i>=7 and (j<6 or j>9) else c
+            rows.append((.81*sin(a),.81*cos(a),col))
+        turn(0,0,rows,20)
+        if i:
+            turn(0,0,[(.753,.296,cream),(.794,.19,cream),(.816,.052,cream)],14)
+            for j in range(i%3+1):
+                u=.09*(j-.5*(i%3))
+                box(u,0,.818,.044,.24,.013,ink)
 
     def arcade():
         profile(0,0,[(.25,10,10,1,ink),(2,10.5,10.5,1,gold),(21,10,9,1,wine),
@@ -73,16 +84,25 @@ def social_club(box,face,models,suite):
         box(0,-5,24,21,9,24,ink)
         shell(0,0,35,[(0,20,20,1,wood),(1,19,19,1,brass),(2,18,18,1,ink)])
         shell(0,-10,48,[(0,22,6,1,ink),(15,22,6,1,velvet),(15.41,20,4.6,1,teal)])
-        for i in range(7):
-            for j in range(3):
-                box(i*2.1-6.3,2.14,39-j*1.64,1.83,.22,1.3,[velvet,gold,'4cfcef'][j])
-        box(2,2.14,28,5,.21,.63,cream)
-        ball(1,2.33,30,.54,.33,.54,gold)
-        rod((-5,8,24),(-5,8,28),.46,brass)
-        ball(-5,8,28,1.36,1.36,1.36,velvet)
-        for x in (2,5,8):turn(x,8,[(24,1,ink),(24.65,.92,gold)],9)
-        box(0,9.8,9,6,1,8,ink)
-        for x in (-1.44,1.44):box(x,10.36,12,.47,.17,3,gold)
+        # Recessed CRT, gasket, illuminated push buttons and speaker grille.
+        shell(0,2,35,[(-.06,18,18,1,ink),(.34,17.85,17.85,.91,'486062'),
+                      (.41,17,17,.85,'252138'),(.09,16,16,.77,ink)])
+        for k in (-1,1):
+            box(k*9.65,1.06,25.3,.34,1.17,19.44,gold)
+            for i in range(6):
+                box(k*(3.47+i*.78),5.47,45.91,.38,.18,.62,ink)
+        turn(-5,8,[(24,2.13,ink),(24.22,2.07,brass),(24.34,1.8,ink),
+                  (24.59,1.27,teal),(24.82,.81,ink),(25,.56,ink)],20)
+        rod((-5,8,25),(-5,8,28),.39,brass,14)
+        ball(-5,8,28,1.36,1.36,1.36,velvet,20)
+        for i,col in enumerate([velvet,gold,'49dfdb']):
+            turn(1.6+3*i,8+.39*i,[(24,1.41,ink),(24.19,1.39,ink),(24.25,1.22,brass),
+                (24.3,1.1,ink),(24.68,1.03,col),(24.86,.9,col),(24.9,.67,col)],18)
+        shell(0,9.8,12,[(0,8,9,.56,ink),(.46,7.9,8.9,.52,brass),(.62,7.42,8.4,.48,ink)])
+        for x in (-1.65,1.65):
+            box(x,10.48,12,1.9,.52,3.64,velvet)
+            box(x,10.79,13,.49,.15,2.17,ink)
+            box(x,10.48,9,2.15,.46,1.72,'484251')
 
     def low_table():
         for x in (-24,24):
@@ -93,8 +113,6 @@ def social_club(box,face,models,suite):
             box(13+j*.58,0,11.08+j*1.22,9,12,1.22,c)
             box(13+j*.58,6,11.26+j*1.22,8.42,.14,.85,cream)
         for x in (-18,-8):
-            turn(x,1,[(11.08,3,brass),(11.32,3.1,cream),(11.48,1.7,cream),
-                       (14.7,2.25,cream),(14.83,2,gold),(14.53,1.88,wood)],14)
-            rod((x+1.84,1,13),(x+2.81,1,13),.69,cream)
+            suite.porcelain(x,1,11.08)
 
     return SimpleNamespace(**locals())

@@ -1,3 +1,4 @@
+import { contactPass } from "./residence-depth.js";
 import { residence } from "./residence.js";
 import * as T from "three";
 import { createOutline } from "./table-outline.js";
@@ -69,6 +70,7 @@ export function createVolume(view, url, notify, travel, actions) {
   renderer.setPixelRatio(Math.min(2, devicePixelRatio));
   const canvas = renderer.domElement;
   const outline = createOutline(renderer);
+  const contacts = contactPass(renderer);
   const building = residence(() => invalidate(), actions);
   let atmosphere = 0,
     actors = [],
@@ -160,7 +162,8 @@ export function createVolume(view, url, notify, travel, actions) {
         );
         const animate =
           building.active && building.draw(camera, actors, atmosphere, now, flying ? null : eye.y);
-        renderer.render(scene, camera);
+        if(building.active && camera.isPerspectiveCamera) contacts.render(scene,camera);
+        else renderer.render(scene, camera);
         if (animate) {
           clearTimeout(lastTime);
           lastTime = setTimeout(invalidate, 60);
@@ -287,6 +290,7 @@ export function createVolume(view, url, notify, travel, actions) {
       o.material?.dispose();
     });
     actions?.show([]);
+    if (!retainFloor) contacts.release();
     building.reset(retainFloor);
     actors = [];
     clearTimeout(lastTime);

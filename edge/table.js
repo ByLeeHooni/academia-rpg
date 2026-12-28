@@ -136,7 +136,7 @@ export function tableMessage(game, ws, state, packet) {
     if (
       typeof use !== "string" ||
       (use === "door32" && role !== "master") ||
-      !/^(?:door(?:[012]\d|3[0-9]|4[0-6])|lamp|north|west|kitchen|(?:bell|lamp)(?:0[1-9]|1[0-4]))$/.test(
+      !/^(?:door(?:[012]\d|3[0-9]|4[0-6])|lamp|north|west|kitchen|tv(?:[1-9]|1\d|2[0-5])|wash[1-4]|shower[1-6]|tap(?:[1-9]|1[01])|(?:bell|lamp)(?:0[1-9]|1[0-4]))$/.test(
         use,
       ) ||
       typeof value !== "boolean"

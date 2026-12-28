@@ -1,4 +1,4 @@
-import { tableActions } from "./table-actions.js?v=manual1";
+import { tableActions } from "./table-actions.js?v=life1";
 import { createLibrary, applyAsset } from "./table-library.js?v=manual1";
 import { flatPick } from "./table-hit.js?v=world1";
 import {
@@ -76,7 +76,7 @@ let state = empty(),
   engine;
 async function ensureVolume() {
   if (!volume) {
-    engine = await import("./table-volume.js?v=stairs1");
+    engine = await import("./table-volume.js?v=life1");
     volume = engine.createVolume(
       view,
       url,

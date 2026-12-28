@@ -51,6 +51,10 @@ export function tableActions(notify, broadcast, redraw) {
   function use(i) {
     const item = options[i];
     if (!item || document.querySelector("dialog[open]")) return false;
+    if (item.run) {
+      item.run();
+      return true;
+    }
     if (item.id.startsWith("bell")) {
       if (performance.now() - lastBell < 1000) return true;
       lastBell = performance.now();
@@ -60,7 +64,7 @@ export function tableActions(notify, broadcast, redraw) {
   }
   function show(list) {
     options = list.slice(0, keys.length);
-    const signature = options.map((o) => o.id + o.on).join(",");
+    const signature = options.map((o) => o.id + o.on + o.label).join(",");
     if (last === signature) return;
     last = signature;
     bar.replaceChildren(

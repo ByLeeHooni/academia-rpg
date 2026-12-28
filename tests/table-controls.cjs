@@ -72,6 +72,8 @@ const start = require("./edge.cjs");
     assert.equal((await photo.json()).photo, "data:image/jpeg;base64,AAAA");
     for (const [use, value] of [
       ["door25", false],
+      ["door35", true],
+      ["door46", true],
       ["north", true],
       ["west", true],
       ["kitchen", true],
@@ -88,11 +90,14 @@ const start = require("./edge.cjs");
       a.send({ use, value: true });
       assert.ok((await a.next()).error);
     }
+    a.send({ use: "door47", value: true });
     a.send({ use: "door32", value: true });
     assert.ok((await a.next()).error);
     const c = connect("player");
     assert.deepEqual((await c.next()).sync.objects, {
       door25: false,
+      door35: true,
+      door46: true,
       lamp14: true,
       north: true,
       west: true,

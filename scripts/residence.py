@@ -108,6 +108,8 @@ from residence_props import fixtures
 models=fixtures(face,box,disk,paint)
 from residence_room03 import detailing
 suite=detailing(box,face,paint,disk,models)
+from residence_bath import wet_rooms
+bath=wet_rooms(box,face,models,suite)
 from residence_clinic import infirmary
 clinic=infirmary(box,face,models,suite)
 from residence_laundry import washroom
@@ -244,6 +246,12 @@ def wallskin(w,header=False):
                         clear_bays.append((cx,cy))
                     frame(*saved)
         else:
+            if zone in ('WC0','WC1','Vest_M','Vest_F','Banho') and not header:
+                for h in range(30,56,6):box(0,1.24*k,h,w,.11,.11,'708c99')
+                count=max(1,round(w/12))
+                for j in range(1,count):box(w*(j/count-.5),1.32*k,24,.12,.11,30,'708c99')
+                box(0,1.37*k,54,w,.33,5,'702142' if zone in ('WC1','Vest_F') else '14384b')
+                for h in (54,58.59):box(0,1.56*k,h,w,.15,.41,gold)
             if zone=='Lavanderia' and not header:
                 # Porcelain splashback. Keep the grout behind the metal trim.
                 for h in range(28,56,5):
@@ -507,6 +515,18 @@ def doorway(i,label,w,part):
             handle='Handle_'+name[5:]
             leverMounts.append((handle,name,point(right-5.2,0,26),trans[2]))
             continue
+        if i in (18,19,21,22,23,24):
+            saved=zone
+            zone=name
+            if double:
+                bath.bath_leaf((left+right)/2)
+                zone='Handle_'+name[5:]
+                laundry.grip(1 if left>0 else -1)
+            else:
+                bath.entrance(i in (19,22))
+                leverMounts.append(('Handle_'+name[5:],name,point(right-5.2,0,26),trans[2]))
+            zone=saved
+            continue
         if label=='LAVANDERIA':
             saved=zone
             zone=name
@@ -718,7 +738,7 @@ for zone,(poly,c,tile) in rooms.items():
     for p,q in segments(poly.boundary.difference(doorCuts)):
         obstacles.append([p,q])
     frame(0,0)
-    if zone not in ('Galeria','Refeitorio','Cozinha','Despensa','Lavanderia','Enfermaria') and not zone.startswith('Quarto'):
+    if zone not in ('Galeria','Refeitorio','Cozinha','Despensa','Lavanderia','Enfermaria','WC0','WC1','Banho','Vest_M','Vest_F') and not zone.startswith('Quarto'):
         x,y=poly.centroid.coords[0]
         lamps.append((x,y,79.5,0,32,11,'room'))
         box(x,y,80,35,14,2,trim,'Ceiling')
@@ -893,15 +913,49 @@ for x in (419,469):
     box(x,545,54,44,4,1.5,steel)
     box(x,544,53.5,40,2,.56,cream)
     lamps.append((x,540,53,0,40,3,'pendant'))
+def cabin(x,y,angle,pink):
+    global zone
+    saved=zone
+    frame(x,y,angle*pi/180)
+    zone='Door_'+str(len(doors))
+    door(x,y,angle,'Cabine',31.44)
+    bath.stall(pink)
+    zone=saved
+    for side in (-1,1):
+        box(side*16.3,0,.3,5.18,2.2,56,trim)
+        box(side*16.3,0,1,3,2.5,54,wood)
+        furniture(side*16.3,0,5.18,2.2)
+    frame(0,0)
+
+def screens(start,y):
+    for j in range(4):
+        a=start+j*38
+        furniture(a,y,1.62,54)
+        box(a,y,.27,1.62,54,55,'9ebcb9')
+        box(a,y,55.27,2.1,54,1.28,trim)
+        for side in (-1,1):
+            box(a+side*.9,y,46.22,.23,53,4.72,'134857')
+            for i in range(7):
+                t=y-21+i*7
+                face([(a+side*1.04,t+dx,48.6+dz) for dx,dz in [(0,-1.7),(1.37,0),(0,1.7),(-1.37,0)]],gold)
+        for h in (4,46,51):box(a,y,h,1.84,53,.51,gold)
+
+def wetlight(x,y,r=0):
+    place(kitchen.tasklight,x,y,67,r)
+    lamps.append((x,y,65,r,32,8,'pendant'))
+
 for i,x in enumerate([260,392]):
     zone='WC'+str(i)
-    for j in range(3):
-        a=x+27+j*36
-        box(a-17,607,0,1.5,48,53,'538f93')
-        box(a,592,0,14,7,20,white)
-        disk(a,606,.3,7,white,11);disk(a,606,11.4,5,'568da3')
-    box(x+112,676,0,19,68,20,white)
-    for k in [-1,1]:disk(x+112,676+k*15,20.3,7,teal)
+    screens(x+6,609)
+    for cx in (x+25,x+63,x+101):
+        cabin(cx,636,0,bool(i))
+        place(bath.toilet,cx,594)
+        furniture(cx,594,14,22)
+    for y in (662,695):place(bath.basin,x+126,y,0,pi/2)
+    furniture(x+116,679,20,62)
+    wetlight(x+61,670)
+    wetlight(x+63,603)
+    place(bath.drain,x+88,683)
 zone='Lavanderia'
 for i,x in enumerate([554,595,636,677]):
     place(laundry.washer,x,542)
@@ -938,20 +992,45 @@ sconces.append((583,681))
 place(models.camera,539,532,51,-atan2(82,88))
 monitor(703,550,45,atan2(88,69))
 zone='Banho'
-for x in [170,460]:
-    box(x,1008,0,135,88,7,cream)
-    box(x,1008,7,128,81,.4,'65c9c8')
-    for k in range(6):slab(x+(-1)**k*23,977+12*k,7.5,42,.65,'b9eeee')
-for x in [149,190,231,411,452,493]:
-    box(x,1097,2,29,2,33,wood)
-    art('144_7',x,1095,2,-29,33)
-    place(models.shower,x,1094)
-    disk(x+11,1070,.32,5,cream,5)
-for x,zone in [(221,'Vest_M'),(456,'Vest_F')]:
-    for k in [-1,1]:
-        place(models.lockers,x+k*85,876,0,k*pi/2)
-    place(models.bench,x+41,873)
-    furniture(x+41,873,18,57)
+for x in (155,511):
+    furniture(x,989,86,54)
+    models.profile(x,989,[(.19,42,26,6,trim),(1.8,43,27,6,wood),(2.4,42,26,6,gold),
+        (10,42,26,6,'154551'),(10.42,42.76,26.76,6,gold),(12,43,27,6,'98512d'),
+        (12.48,42.61,26.61,6,'da9762'),(12.48,38,22,4,'e9b77b'),
+        (10.48,37.5,21.5,4,'327778'),(10.46,36,20,4,'68c7c2')])
+    for j in range(12):
+        slab(x+17*sin(j*17),972+j*3,10.54,7+j%5,.14,'a1e7dc')
+    for side in (-1,1):
+        for h in (3,8):box(x,989+side*26.12,h,74,.53,.68,gold)
+    k=1 if x<325 else -1
+    place(bath.tub_steps,x+50*k,990,0,-k*pi/2)
+    furniture(x+50*k,990,14,28)
+    wetlight(x,986)
+for start in (136,402):
+    screens(start,1074)
+    for x in (start+19,start+57,start+95):
+        cabin(x,1047,180,False)
+        place(bath.shower_set,x,1101,0,pi)
+        place(bath.drain,x,1058)
+    wetlight(start+57,1080)
+for x in (284,370):
+    place(bath.slatted_bench,x,1060,0,pi/2)
+    furniture(x,1060,13,60)
+    place(laundry.linen,x,1080,12.14,pi/2)
+wetlight(327,1002,pi/2)
+for zone,rows,benches in [('Vest_M',[(103,889,-pi/2),(327,876,pi/2)],(180,267)),
+                          ('Vest_F',[(401,830,0),(555,876,pi/2)],(410,507))]:
+    for j,(x,y,r) in enumerate(rows):
+        place(bath.lockers,x,y,0,r,zone=='Vest_F')
+        frame(x,y,r)
+        furniture(0,0,81,16)
+        for k in range(5):sign((k-2)*16,8.23,40.7,'%02d'%(j*5+k+1),2,black)
+        frame(0,0)
+    for x in benches:
+        place(bath.slatted_bench,x,878)
+        place(laundry.linen,x-19,878,12.14)
+        furniture(x,878,60,13)
+        wetlight(x,878)
 zone='Refeitorio'
 for x in [1126,1217,1308]:
     furniture(x,242,65,26)
@@ -1305,7 +1384,7 @@ for obj in sc.objects:
             if vertex.co.z<11*s:
                 vertex.co=pivot+tilt@(vertex.co-pivot)
         body.update()
-    if obj.name.startswith(('Door_25_','Handle_25_','Door_26_','Handle_26_','Door_27_','Handle_27_','Door_28','Door_20_','Handle_20_','Door_15','Door_16')) or kind.startswith(('Solid_drape','Solid_valance')) or (obj.name.startswith(('Refeitorio_','Cozinha_','Despensa_','Lavanderia_','Enfermaria_')) and obj.get('enamel') and kind not in ('Solid_monitor','Solid_camera','Solid_clock')) or obj.name in ('Galeria','Atrio','GaleriaCobertura') or kind.startswith(('Solid_directory','Solid_pier','Solid_mural','Solid_casing','Solid_surround','Solid_lightbox')):
+    if (obj.name.startswith(('Door_', 'Handle_')) and int(obj.name.split('_')[1][:2]) in (18,19,21,22,23,24,*range(35,47))) or obj.name.startswith(('Door_25_','Handle_25_','Door_26_','Handle_26_','Door_27_','Handle_27_','Door_28','Door_20_','Handle_20_','Door_15','Door_16')) or kind.startswith(('Solid_drape','Solid_valance')) or (obj.name.startswith(('Refeitorio_','Cozinha_','Despensa_','Lavanderia_','Enfermaria_','WC0_','WC1_','Banho_','Vest_M_','Vest_F_')) and obj.get('enamel') and kind not in ('Solid_monitor','Solid_camera','Solid_clock')) or obj.name in ('Galeria','Atrio','GaleriaCobertura') or kind.startswith(('Solid_directory','Solid_pier','Solid_mural','Solid_casing','Solid_surround','Solid_lightbox')):
         mesh=obj.data
         if mesh not in finished:
             map_sheet(obj,sheet,(0,0))

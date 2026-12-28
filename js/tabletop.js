@@ -76,7 +76,7 @@ let state = empty(),
   engine;
 async function ensureVolume() {
   if (!volume) {
-    engine = await import("./table-volume.js?v=kitchen2");
+    engine = await import("./table-volume.js?v=bath1");
     volume = engine.createVolume(
       view,
       url,
@@ -1344,6 +1344,11 @@ if (residenceDemo) {
       ["despensa", "Despensa"],
       ["lavanderia", "Lavanderia"],
       ["enfermaria", "Enfermaria"],
+      ["banho", "Banho coletivo"],
+      ["masculino", "Banheiro masculino"],
+      ["feminino", "Banheiro feminino"],
+      ["vestiario", "Vestiário masculino"],
+      ["vestiario-f", "Vestiário feminino"],
     ]).get(query.get("local"));
     const start =
       spots.find(([name]) => name === "Dormitório " + query.get("quarto")) ??

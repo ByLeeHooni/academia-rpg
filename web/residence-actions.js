@@ -100,6 +100,12 @@ export function fixtures(actions, lighting, invalidate) {
         ends = door.leaves[0].leaf.userData.doorEnds;
       if (ends && (!door.open || door.progress < 0.72))
         actions.closed.push(ends);
+      // Keep every collider, but don't offer doors through the stall partitions.
+      if (+n >= 35) {
+        const dx = px - (door.center.x * 25 + 909);
+        const dy = py - (door.center.z * 25 + 630.5);
+        if (Math.abs(dx) > 18 || Math.abs(dy) > 53) continue;
+      }
       offer(
         id,
         door.center.x * 25 + 909,

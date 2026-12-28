@@ -8,6 +8,7 @@ const m = JSON.parse(readFileSync("assets/school/1F.json"));
 // Ensure the shipped GLB still carries the school textures and their UVs.
 const glb = readFileSync("assets/school/1F.glb");
 assert.equal(glb.length, m.bytes);
+assert.ok(glb.length <= 25 * 1024 * 1024, "Pages asset size limit");
 const scene = JSON.parse(glb.toString("utf8", 20, 20 + glb.readUInt32LE(12)));
 for (const name of ["103_19", "blue", "rose", "011_27", "144_6", "136_26"]) {
   assert.ok(
@@ -87,6 +88,13 @@ assert.equal(
 );
 // Hallway accents are linked fixtures with their own depth and UVs.
 for (const [key, min] of [
+  ["slatted_bench", 6],
+  ["toilet", 6],
+  ["basin", 4],
+  ["shower_set", 6],
+  ["drain", 8],
+  ["lockers_True", 2],
+  ["lockers_False", 2],
   ["pier", 40],
   ["mural", 1],
 
@@ -125,7 +133,7 @@ assert.deepEqual(
 assert.equal(volume[25], 2, "volume must have three independent RGB channels");
 const panels = scene.nodes.filter((n) => n.name.startsWith("Door_"));
 const openings = new Set(panels.map((n) => n.name.split("_")[1]));
-assert.equal(openings.size, 34);
+assert.equal(openings.size, 46);
 for (const id of openings) {
   const leaves = panels.filter((n) => n.name.split("_")[1] === id);
   const [a, b] = leaves.map((n) => n.extras);
@@ -146,6 +154,9 @@ for (const id of openings) {
     assert.notDeepEqual(leaves[0].translation, leaves[1].translation);
   }
 
+  if ([18, 19, 21, 22, 23, 24].includes(+id) || +id >= 35) {
+    assert.ok(leaves.every(n => n.extras.surfaceSheet), id);
+  }
   if (Number(id) < 14) {
     const leaf = leaves[0];
     const fittings = leaf.children.map((i) => scene.nodes[i]);
@@ -428,6 +439,7 @@ const partitions = scene.nodes
     return obj;
   });
 for (const id of openings) {
+  if (Number(id) >= 35) continue; // freestanding stalls have no header
   const door = panels.find((n) => n.name.split("_")[1] === id).extras;
   const [[x0, z0], [x1, z1]] = door.doorEnds;
   const tangent = new T.Vector3(x1 - x0, 0, z1 - z0).normalize();
@@ -818,11 +830,13 @@ const destinations = [
   [460, 388], [277, 492], [450, 514],
   [295, 455], [355, 455], [415, 455],
   [324, 416], [384, 416], [469, 420], [424, 529], [360, 515],
+  ...[285, 323, 361, 417, 455, 493].flatMap(x => [[x, 618], [x, 646]]),
+  ...[155, 193, 231, 421, 459, 497].flatMap(x => [[x, 1069], [x, 1031]]),
   [340, 690],
   [465, 690],
   [354, 889],
   [221, 886],
-  [315, 1020],
+  [315, 1020], [227, 990], [440, 990], [223, 908], [456, 908], [325, 980],
   [630, 557 + 40],
   // Laundry: double doors, all four drums, sink, folding area and linen.
   [625, 635],

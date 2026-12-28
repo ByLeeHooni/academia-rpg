@@ -25,13 +25,13 @@ for (const mesh of scene.meshes) {
 // A sprite over a separate box looked fine head-on, but broke when orbiting.
 // Require the actual shared mesh to have depth, textured surfaces and no cutout.
 for (const [kind, total] of [
-  ["monitor", 21],
+  ["monitor", 22],
   ["dorm_bed", 14],
   ["nightstand", 14],
   ["seat", 14],
   ["banquet", 18],
   ["china", 18],
-  ["opaline", 3],
+  ["opaline", 7],
   ["washer", 4],
   ["pendant", 14],
 ]) {
@@ -89,6 +89,10 @@ assert.equal(
 // Hallway accents are linked fixtures with their own depth and UVs.
 for (const [key, min] of [
   ["slatted_bench", 6],
+  ["divan", 2],
+  ["arcade", 2],
+  ["carom", 1],
+  ["low_table", 1],
   ["toilet", 6],
   ["basin", 4],
   ["shower_set", 6],
@@ -154,7 +158,7 @@ for (const id of openings) {
     assert.notDeepEqual(leaves[0].translation, leaves[1].translation);
   }
 
-  if ([18, 19, 21, 22, 23, 24].includes(+id) || +id >= 35) {
+  if ([18, 19, 21, 22, 23, 24, 29, 30, 31].includes(+id) || +id >= 35) {
     assert.ok(leaves.every(n => n.extras.surfaceSheet), id);
   }
   if (Number(id) < 14) {
@@ -517,6 +521,35 @@ const laundryBounds = (name) => {
 };
 assert.ok(laundryBounds("wash").min.z - laundryBounds("washer").max.z > 0.8);
 assert.ok(laundryBounds("drying").min.y - laundryBounds("dresser").max.y > 0.4);
+// The old bath window must be a continuous wall, including above eye level.
+const bathWall = exportedMesh(scene.nodes.find(n => n.name === "Banho"));
+for (const x of [260, 291, 325, 362, 390]) {
+  for (const h of [26, 41, 68]) {
+    const ray = new T.Raycaster(
+      new T.Vector3((x-909)*.04, h*.04, (1094-630.5)*.04),
+      new T.Vector3(0,0,1), 0, .34,
+    );
+    assert.ok(ray.intersectObject(bathWall).length, "Gap in bath wall at " + x);
+  }
+}
+for (const id of ["29", "30", "31"]) {
+  const leaf = scene.nodes.find(n => n.name === "Door_" + id);
+  assert.ok(leaf.children.some(i => scene.nodes[i].name === "Handle_" + id));
+  const mesh = exportedMesh(leaf);
+  const normal = id === "31" ? new T.Vector3(1,0,0) : new T.Vector3(0,0,1);
+  const center = new T.Vector3(leaf.extras.centerX, 43.5*.04, leaf.extras.centerZ);
+  const ray = new T.Raycaster(center.sub(normal), normal);
+  assert.equal(ray.intersectObject(mesh).length, 0, leaf.name);
+  ray.ray.origin.y -= .4;
+  assert.ok(ray.intersectObject(mesh).length, leaf.name);
+}
+for (const name of ["monitor", "camera"]) {
+  const node = scene.nodes.find(n => n.name === "Convivencia_" + name);
+  const forward = new T.Vector3(0,0,1).applyQuaternion(exportedMesh(node).quaternion);
+  const toward = new T.Vector3((1320-909)*.04,0,(504-630.5)*.04)
+    .sub(new T.Vector3(...node.translation)).setY(0).normalize();
+  assert.ok(forward.dot(toward) > .98, name);
+}
 // Both kitchen entrances must have real, unobstructed portholes.
 for (const id of ["26", "27"]) {
   for (const side of ["L", "R"]) {
@@ -867,7 +900,8 @@ const destinations = [
   [1708, 278],
   [1662, 274],
   [1470, 761],
-  [1199, 544],
+  [1199, 544], [1208, 562], [1442, 448], [1536, 510],
+  [1268, 502], [1320, 481], [1320, 528], [1416, 501], [1515, 501], [1166, 554],
   [915, 420],
 ];
 for (let j = 0; j < 4; j++)

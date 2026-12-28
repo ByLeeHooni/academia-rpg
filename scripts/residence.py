@@ -108,6 +108,8 @@ from residence_props import fixtures
 models=fixtures(face,box,disk,paint)
 from residence_room03 import detailing
 suite=detailing(box,face,paint,disk,models)
+from residence_salon import social_club
+club=social_club(box,face,models,suite)
 from residence_bath import wet_rooms
 bath=wet_rooms(box,face,models,suite)
 from residence_clinic import infirmary
@@ -252,6 +254,15 @@ def wallskin(w,header=False):
                 for j in range(1,count):box(w*(j/count-.5),1.32*k,24,.12,.11,30,'708c99')
                 box(0,1.37*k,54,w,.33,5,'702142' if zone in ('WC1','Vest_F') else '14384b')
                 for h in (54,58.59):box(0,1.56*k,h,w,.15,.41,gold)
+            if zone=='Convivencia' and not header:
+                for z,c in [(24.17,gold),(61.1,'602041'),(62.4,'f5bd62')]:
+                    box(0,k*1.57,z,w,.72,.64,c)
+                n=max(1,round(w/23))
+                for j in range(n):
+                    a=w*((j+.5)/n-.5)
+                    box(a,k*1.64,5,w/n-.46,.54,14,'562035')
+                    box(a,k*2,6,w/n-1.26,.31,12,'884433')
+                    box(a,k*2.24,6.8,w/n-2,.27,10.4,'572032')
             if zone=='Lavanderia' and not header:
                 # Porcelain splashback. Keep the grout behind the metal trim.
                 for h in range(28,56,5):
@@ -505,11 +516,12 @@ def doorway(i,label,w,part):
                     disk(k*a,-.86,z,.47,'efd7a3',.24,12)
     box(0,0,59.54,w-2.2,9.7,.53,'ba8345')
     for left,right,name in leaves:
-        if label in ('DESPENSA','ENFERMARIA'):
+        if label in ('DESPENSA','ENFERMARIA','CONVIVÊNCIA'):
             global zone
             saved=zone
             zone=name
             if label=='ENFERMARIA':clinic.clinic_door()
+            elif label=='CONVIVÊNCIA':club.leaf()
             else:pantry.pantry_door()
             zone=saved
             handle='Handle_'+name[5:]
@@ -633,7 +645,6 @@ room('Vest_F',(346,818,567,934),'b4c3cb','a0caca')
 door(281,818,180,'VESTIÁRIO M');door(456,818,180,'VESTIÁRIO F')
 room('Banho',[(89,942),(567,942),(567,1053),(519,1101),(138,1101),(89,1052)],'97d0c7','dfd4be')
 for x in [221,456]: door(x,938,0,'BANHO')
-window(325,1101,180,136)
 room('Refeitorio',[(1132,160),(1374,160),(1374,346),(1075,346),(1075,217)],'d9916b','efcf9f')
 window(1245,160,0,188);window(1075,269,-90,74)
 door(1257,346,0,'REFEITÓRIO',56)
@@ -738,7 +749,7 @@ for zone,(poly,c,tile) in rooms.items():
     for p,q in segments(poly.boundary.difference(doorCuts)):
         obstacles.append([p,q])
     frame(0,0)
-    if zone not in ('Galeria','Refeitorio','Cozinha','Despensa','Lavanderia','Enfermaria','WC0','WC1','Banho','Vest_M','Vest_F') and not zone.startswith('Quarto'):
+    if zone not in ('Galeria','Refeitorio','Cozinha','Despensa','Lavanderia','Enfermaria','WC0','WC1','Banho','Vest_M','Vest_F','Convivencia') and not zone.startswith('Quarto'):
         x,y=poly.centroid.coords[0]
         lamps.append((x,y,79.5,0,32,11,'room'))
         box(x,y,80,35,14,2,trim,'Ceiling')
@@ -1113,13 +1124,32 @@ for zone,x,y in [('Deposito',644,486),('Limpeza',1474,686)]:
     for k in [-1,1]:box(x+k*61,y,0,2,23,56,black)
     furniture(x,y,122,23)
 zone='Convivencia'
-for y,k in [(451,-1),(558,1)]:
-    box(1322,y,0,134,25,10,'592443');box(1322,y+k*10,10,134,6,16,red)
-    for i in range(4):box(1273+i*33,y,10,32,20,4,'de595b')
-    furniture(1322,y,134,24)
-table(1322,504,63,27,11);leafy(1144,550)
-table(1494,504,50,85);slab(1494,504,19.6,44,79,'286952')
-for j in range(9):disk(1494+random.uniform(-15,15),504+random.uniform(-30,30),20,2,random.choice([red,white,gold]),2)
+for y,r in [(454,0),(554,pi)]:
+    place(club.divan,1320,y,0,r)
+    furniture(1320,y,118,27)
+place(club.low_table,1320,504)
+furniture(1320,504,60,24)
+for w,d,h,c in [(141,78,.21,trim),(139,76,.28,gold),(137,74,.35,'5a1438'),(130,67,.42,'bc6b3d'),(129,66,.49,'43162e')]:
+    slab(1320,504,h,w,d,c)
+for k in (-1,1):
+    for j in range(-6,7):
+        face([(1320+j*9+u,504+k*35.1+v,.53) for u,v in [(-3,0),(0,1.22),(3,0),(0,-1.22)]],cream)
+place(club.carom,1470,505)
+furniture(1470,505,48,84)
+for i in range(2):
+    frame(1142+i*21,537-i*21,-pi/4)
+    place(club.arcade,0,0)
+    sign(0,5.59,48,['REPLAY','PULSO'][i],3)
+    furniture(0,1,22,24)
+frame(0,0)
+for x,y in [(1120,561),(1527,557),(1235,456)]:
+    place(dining.palm,x,y)
+    furniture(x,y,12,12)
+for x,y in [(1320,504),(1470,485),(1470,525),(1197,513)]:
+    place(dining.opaline,x,y)
+    lamps.append((x,y,57,0,18,17,'pendant'))
+monitor(1232,504,37,-pi/2)
+place(models.camera,1520,447,51,atan2(199,57))
 zone='Escada'
 for j in range(17):box(1250,715+8*j,0,122,8,4+j*4,steel)
 zone='Saida'
@@ -1384,7 +1414,7 @@ for obj in sc.objects:
             if vertex.co.z<11*s:
                 vertex.co=pivot+tilt@(vertex.co-pivot)
         body.update()
-    if (obj.name.startswith(('Door_', 'Handle_')) and int(obj.name.split('_')[1][:2]) in (18,19,21,22,23,24,*range(35,47))) or obj.name.startswith(('Door_25_','Handle_25_','Door_26_','Handle_26_','Door_27_','Handle_27_','Door_28','Door_20_','Handle_20_','Door_15','Door_16')) or kind.startswith(('Solid_drape','Solid_valance')) or (obj.name.startswith(('Refeitorio_','Cozinha_','Despensa_','Lavanderia_','Enfermaria_','WC0_','WC1_','Banho_','Vest_M_','Vest_F_')) and obj.get('enamel') and kind not in ('Solid_monitor','Solid_camera','Solid_clock')) or obj.name in ('Galeria','Atrio','GaleriaCobertura') or kind.startswith(('Solid_directory','Solid_pier','Solid_mural','Solid_casing','Solid_surround','Solid_lightbox')):
+    if (obj.name.startswith(('Door_', 'Handle_')) and int(obj.name.split('_')[1][:2]) in (18,19,21,22,23,24,29,30,31,*range(35,47))) or obj.name.startswith(('Door_25_','Handle_25_','Door_26_','Handle_26_','Door_27_','Handle_27_','Door_28','Door_20_','Handle_20_','Door_15','Door_16')) or kind.startswith(('Solid_drape','Solid_valance')) or (obj.name.startswith(('Refeitorio_','Cozinha_','Despensa_','Lavanderia_','Enfermaria_','WC0_','WC1_','Banho_','Vest_M_','Vest_F_','Convivencia_')) and obj.get('enamel') and kind not in ('Solid_monitor','Solid_camera','Solid_clock')) or obj.name in ('Galeria','Atrio','GaleriaCobertura') or kind.startswith(('Solid_directory','Solid_pier','Solid_mural','Solid_casing','Solid_surround','Solid_lightbox')):
         mesh=obj.data
         if mesh not in finished:
             map_sheet(obj,sheet,(0,0))
@@ -1428,11 +1458,35 @@ document.setdefault('extensionsUsed',[]).append('KHR_materials_unlit')
 # Identical accessor payloads (especially indices of repeated fixtures) can
 # share bytes. Preserve every view ID, layout, and original alignment.
 payload=raw[end+8:]
+# Pack the clamped finish atlas UVs in normalized 16-bit pairs.
+# This keeps the full map below the Pages limit without resizing textures.
+import numpy as np
+atlas=set()
+for mesh in document['meshes']:
+    for prim in mesh['primitives']:
+        if document['materials'][prim['material']]['name']=='School_Suite03':
+            atlas.add(prim['attributes']['TEXCOORD_0'])
+quantized={}
+for index in atlas:
+    acc=document['accessors'][index]
+    ref=acc['bufferView']
+    view=document['bufferViews'][ref]
+    if acc['componentType']!=5126 or view.get('byteStride',8)!=8 or acc.get('byteOffset',0) or view['byteLength']!=acc['count']*8:continue
+    uv=np.frombuffer(payload,dtype='<f4',count=acc['count']*2,offset=view.get('byteOffset',0))
+    if uv.min()<0 or uv.max()>1:continue
+    quantized[ref]=np.rint(uv*65535).astype('<u2').tobytes()
+    acc.update(componentType=5123,normalized=True)
+    acc.pop('min',None)
+    acc.pop('max',None)
+    view.pop('byteStride',None)
 packed=bytearray()
 offsets={}
-for view in document['bufferViews']:
+for ref,view in enumerate(document['bufferViews']):
     begin=view.get('byteOffset',0)
     data=payload[begin:begin+view['byteLength']]
+    if ref in quantized:
+        data=quantized[ref]
+        view['byteLength']=len(data)
     if data not in offsets:
         offsets[data]=len(packed)
         packed.extend(data)

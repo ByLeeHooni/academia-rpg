@@ -322,6 +322,22 @@ void main(){
    scatter*=span/8.;
    reflectedLight+=vec3(.047,.036,.019)*scatter.x*daylightPass+vec3(.052,.013,.002)*scatter.y;
  }
+ // Interior club. Amber pendants over the seating and baize, cool cabinet glow.
+ if(plan.y>430. && plan.y<578. && plan.x+plan.y>1649. &&
+    plan.x<1558. && plan.x-plan.y<1098.){
+   vec2 d=plan-vec2(1320.,504.);
+   vec2 game=vec2(plan.x-1470.,abs(plan.y-505.)-20.);
+   vec2 entry=plan-vec2(1197.,513.);
+   float r2=min(dot(d,d),min(dot(game,game),dot(entry,entry)));
+   float poolLight=exp(-r2*.00076);
+   lighting*=vec3(1.04,.87,.94);
+   lighting+=poolLight*vec3(.46,.26,.10);
+   vec2 play=vec2(plan.x-1163.,plan.y-534.);
+   float cabinet=exp(-dot(play,play)*.0014-abs(h-1.35)*1.2);
+   reflectedLight+=cabinet*vec3(.016,.12,.16);
+   if(h>2.31 && h<2.71 && r2<106. && c.g>.24)
+     lighting+=vec3(1.65,1.01,.44);
+ }
  // Dining salon. Keep the two windows independent of the pendant circuit.
 
  if(plan.x>1075. && plan.x<1374. && plan.y>160. && plan.y<346. && plan.x+plan.y>1292.){

@@ -312,8 +312,10 @@ server.listen(0, "127.0.0.1", async () => {
       "drag at eye level",
     );
     await p.keyboard.press("l");
+    assert.equal(await p.evaluate(() => document.pointerLockElement), null);
+    await p.keyboard.press("F1");
     await p.waitForSelector("#reticle");
-    await p.keyboard.press("l");
+    await p.keyboard.press("F1");
     await p.waitForSelector("#reticle", { state: "hidden" });
     await p.keyboard.press("Escape");
     await p.mouse.click(660, 286);

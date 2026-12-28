@@ -893,7 +893,10 @@ for x,y in [(575,581),(665,580)]:
 place(pantry.hanging,583,681)
 lamps.append((583,681,57,0,15,15,'pendant'))
 sconces.append((583,681))
-camera(700,537)
+# Look down the long diagonal from above washer 01. Keep the opposite
+# corner free for the TV, facing the folding counter and the entrance.
+place(models.camera,539,532,51,-atan2(82,88))
+monitor(703,550,45,atan2(88,69))
 zone='Banho'
 for x in [170,460]:
     box(x,1008,0,135,88,7,cream)
@@ -1253,6 +1256,15 @@ frame(0,0)
 finished={}
 for obj in sc.objects:
     kind=obj.get('fixture','')
+    if obj.name=='Lavanderia_camera':
+        # Pitch the camera body about its cradle, leaving the ceiling stem vertical.
+        body=obj.data=obj.data.copy()
+        pivot=Vector((0,0,7*s))
+        tilt=Matrix.Rotation(math.radians(16),3,'X')
+        for vertex in body.vertices:
+            if vertex.co.z<11*s:
+                vertex.co=pivot+tilt@(vertex.co-pivot)
+        body.update()
     if obj.name.startswith(('Door_25_','Handle_25_','Door_26_','Handle_26_','Door_27_','Handle_27_','Door_28','Door_20_','Handle_20_')) or kind.startswith(('Solid_drape','Solid_valance')) or (obj.name.startswith(('Refeitorio_','Cozinha_','Despensa_','Lavanderia_')) and obj.get('enamel') and kind not in ('Solid_monitor','Solid_camera','Solid_clock')) or obj.name in ('Galeria','Atrio','GaleriaCobertura') or kind.startswith(('Solid_directory','Solid_pier','Solid_mural','Solid_casing','Solid_surround','Solid_lightbox')):
         mesh=obj.data
         if mesh not in finished:

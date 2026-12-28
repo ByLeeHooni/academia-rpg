@@ -1221,7 +1221,7 @@ document.addEventListener("pointerlockchange", () => {
   $("reticle").hidden = !locked;
   for (const button of document.querySelectorAll("[data-aim]")) {
     button.setAttribute("aria-pressed", locked);
-    button.title = locked ? "Soltar mira (Esc)" : "Travar mira (L)";
+    button.title = locked ? "Soltar mira (F1 ou Esc)" : "Travar mira (F1)";
     button.setAttribute("aria-label", button.title);
   }
   if (!locked) return;
@@ -1288,9 +1288,9 @@ addEventListener(
       if (!e.repeat) setNoclip(!noclip);
       return;
     }
-    if (key === "l" && !e.repeat) {
+    if (key === "f1") {
       e.preventDefault();
-      toggleAim();
+      if (!e.repeat) toggleAim();
       return;
     }
     if (key === "escape" && !e.repeat && !drag) {

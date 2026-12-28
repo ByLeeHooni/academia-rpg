@@ -24,7 +24,7 @@ for (const mesh of scene.meshes) {
 // A sprite over a separate box looked fine head-on, but broke when orbiting.
 // Require the actual shared mesh to have depth, textured surfaces and no cutout.
 for (const [kind, total] of [
-  ["monitor", 20],
+  ["monitor", 21],
   ["dorm_bed", 14],
   ["nightstand", 14],
   ["seat", 14],
@@ -538,6 +538,17 @@ const plate = new T.Box3().setFromObject(exportedMesh(marker));
 assert.ok(plate.min.z > kitchenBounds("cold_store").max.z);
 assert.ok(plate.min.z > (272 - 630.5) * 0.04, "Sign must clear the pantry jamb");
 assert.equal(scene.nodes.filter((n) => n.name.startsWith("Despensa_rack")).length, 5);
+// The security camera and screen should face into the laundry from opposite sides.
+const laundryCenter = new T.Vector3((621 - 909) * .04, 0, (620 - 630.5) * .04);
+for (const [name, side] of [["camera", -1], ["monitor", 1]]) {
+  const fixture = exportedMesh(scene.nodes.find((n) => n.name === "Lavanderia_" + name));
+  const forward = new T.Vector3(0, 0, 1).applyQuaternion(fixture.quaternion);
+  const target = laundryCenter.clone().sub(fixture.position);
+  target.y = 0;
+  assert.ok(target.x * side < -2.5, name + " corner");
+  assert.ok(forward.dot(target.normalize()) > 0.99, name + " heading");
+  assert.ok(new T.Box3().setFromObject(fixture).min.y > 1.76);
+}
 const diningNodes = scene.nodes.filter((n) => n.name.startsWith("Refeitorio"));
 const tv = exportedMesh(
   diningNodes.find((n) => n.name === "Refeitorio_monitor"),

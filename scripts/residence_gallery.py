@@ -109,24 +109,4 @@ def details(face, box, disk, models):
                 box(k*6.3,j,77.83,1.25,.81,2.49,bronze)
         box(0,0,78.16,.59,40,1.32,shadow)
 
-    def mural():
-        # Pinned notices under a machined display rail.
-        panel(0,1.48,43,38,27,1.7,.86,shadow)
-        panel(0,2.34,43,37.26,26.25,1.38,.42,bronze)
-        panel(0,2.76,43,36.38,25.43,1.13,.35,green)
-        for x,z,w,h,c in [(-10.8,41.23,9.8,14.8,"f4dfb7"),(.52,40,9.5,13.8,"9d2041"),
-                          (10.6,42.58,8.44,12.84,"f2dec5")]:
-            box(x,3.25,z-h/2,w,.25,h,c)
-            ball(x,3.6,z+h/2-.7,.42,.32,.42,gilt)
-            if x<0 or x>2:
-                box(x,3.42,z+2,w*.76,.08,2,"88203b")
-                for j in range(5):
-                    box(x,3.43,z+.12-j*.81,w*(.68-.05*(j%3)),.09,.28,"493444")
-            else:
-                gem(x,3.44,z,3.96,4.86,ivory)
-                gem(x,3.5,z,3.28,3.8,shadow)
-                ball(x,3.61,z,1.67,.21,1.67,"e03258")
-        box(0,3.5,49.8,32,.2,.19,gilt)
-        box(0,3.43,56,38,2.46,.57,walnut)
-
-    return SimpleNamespace(**{f.__name__:f for f in (pier,casing,directory,surround,lightbox,mural)})
+    return SimpleNamespace(**{f.__name__:f for f in (pier,casing,directory,surround,lightbox)})

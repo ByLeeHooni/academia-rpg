@@ -132,7 +132,6 @@ dining=salon(box,face,models,suite)
 from residence_gallery import details
 gallery=details(face,box,disk,models)
 sconces=[]
-boards,clear_bays=[],[]
 pilot='Quarto_03'
 placements=defaultdict(list)
 def place(draw,x,y,z=0,turn=0,*args):
@@ -236,25 +235,6 @@ def wallskin(w,header=False):
                     px=(j+.5)*w/count-w/2
                     place(gallery.pier,px,0,0,yaw)
                     sconces.append(coord(px,k*3.4))
-                # Use a clear bay away from the reader, jamb and pilaster.
-                span=w/count
-                if span>=79:
-                    saved=trans
-                    px=k*(w*.5-span*.26)
-                    cx,cy=coord(px,0)
-                    dist=lambda point:math.hypot(cx-point[0],cy-point[1])
-                    free=min(dist(d)-d[4]*.5 for d in doors)
-                    # Room numbers and handles stay clear even on short returns.
-                    if free<17:continue
-                    if span>101 and free>28 and all(dist(pt)>220 for pt in boards):
-                        boards.append((cx,cy))
-                        place(gallery.mural,px,0,0,yaw)
-                        frame(cx,cy,saved[2]+yaw)
-                        sign(0,3.33,52.65,'AVISOS',4.36)
-                    elif all(dist(pt)>331 for pt in clear_bays):
-                        # Keep an empty bay between displays without relocating the signs.
-                        clear_bays.append((cx,cy))
-                    frame(*saved)
         else:
             if zone in ('WC0','WC1','Vest_M','Vest_F','Banho') and not header:
                 for h in range(30,56,6):box(0,1.24*k,h,w,.11,.11,'708c99')
@@ -1649,7 +1629,7 @@ for obj in sc.objects:
             if vertex.co.z<11*s:
                 vertex.co=pivot+tilt@(vertex.co-pivot)
         body.update()
-    if (obj.name.startswith(('Door_', 'Handle_')) and int(obj.name.split('_')[1][:2]) in (14,32,33,34,17,18,19,21,22,23,24,29,30,31,*range(35,47))) or obj.name.startswith(('Door_25_','Handle_25_','Door_26_','Handle_26_','Door_27_','Handle_27_','Door_28','Door_20_','Handle_20_','Door_15','Door_16')) or kind.startswith(('Solid_drape','Solid_valance')) or (obj.name.startswith(('Refeitorio_','Cozinha_','Despensa_','Lavanderia_','Enfermaria_','WC0_','WC1_','Banho_','Vest_M_','Vest_F_','Convivencia_','Deposito_','Limpeza_','Elevador_','Saida_','Atrio_','Escada_')) and obj.get('enamel') and kind not in ('Solid_monitor','Solid_camera','Solid_clock')) or obj.name in ('Galeria','Atrio','GaleriaCobertura') or kind.startswith(('Solid_directory','Solid_pier','Solid_mural','Solid_casing','Solid_surround','Solid_lightbox')):
+    if (obj.name.startswith(('Door_', 'Handle_')) and int(obj.name.split('_')[1][:2]) in (14,32,33,34,17,18,19,21,22,23,24,29,30,31,*range(35,47))) or obj.name.startswith(('Door_25_','Handle_25_','Door_26_','Handle_26_','Door_27_','Handle_27_','Door_28','Door_20_','Handle_20_','Door_15','Door_16')) or kind.startswith(('Solid_drape','Solid_valance')) or (obj.name.startswith(('Refeitorio_','Cozinha_','Despensa_','Lavanderia_','Enfermaria_','WC0_','WC1_','Banho_','Vest_M_','Vest_F_','Convivencia_','Deposito_','Limpeza_','Elevador_','Saida_','Atrio_','Escada_')) and obj.get('enamel') and kind not in ('Solid_monitor','Solid_camera','Solid_clock')) or obj.name in ('Galeria','Atrio','GaleriaCobertura') or kind.startswith(('Solid_directory','Solid_pier','Solid_casing','Solid_surround','Solid_lightbox')):
         mesh=obj.data
         if mesh not in finished:
             map_sheet(obj,sheet,(0,0))

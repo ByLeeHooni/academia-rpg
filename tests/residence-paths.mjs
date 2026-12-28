@@ -73,7 +73,7 @@ assert.equal(
 );
 assert.ok(!clocks.some((n) => n.name.startsWith("Refeitorio")));
 assert.ok(
-  !scene.nodes.some((n) => /Solid_(crest|chime)/.test(n.extras?.fixture)),
+  !scene.nodes.some((n) => /Solid_(crest|chime|mural)/.test(n.extras?.fixture)),
 );
 assert.deepEqual(
   scene.nodes
@@ -100,8 +100,6 @@ for (const [key, min] of [
   ["lockers_True", 2],
   ["lockers_False", 2],
   ["pier", 40],
-  ["mural", 1],
-
   ["lightbox", 30],
   ["casing", 14],
   ["directory", 35],

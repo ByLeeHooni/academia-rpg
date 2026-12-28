@@ -135,21 +135,78 @@ def infirmary(box,face,models,suite):
         ball(-11,5,.44,1.22,2.15,.78,steel)
 
     def cabinet():
-        shell(0,0,27,[(-8,46,53,1.4,ink),(7,46,53,1.3,blue)])
-        for x in (-11,11):
-            shell(x,7.14,11,[(0,21,19,1,dark),(.64,20.6,18.6,.8,ice)])
-            rod((x*.27,8.4,9),(x*.27,8.4,15),.55,copper)
-        box(0,7.3,21,43,.78,31,ink)
-        for i in range(3):
-            z=21.23+i*10
-            box(0,11,z,44,7,1,ice)
-            for j in range(7):
-                x=(j-3)*6
-                h=z+6+(i+j)%3
-                turn(x,11,[(z+1,2,copper),(h-1.36,2,milk),(h,1.33,steel),
-                    (h+.86,1.39,[ruby,blue,gold][(i+j)%3])],10)
-                box(x,13,z+2,2.7,.21,1.71,[ruby,blue,gold][(i+j)%3])
-        for x in (-22,0,22):box(x,11,21,.83,7.2,31,steel)
-        box(0,11,52,46,7.5,1.54,ice)
+        # Flush-front enamel pharmacy unit. The compartments use the entire
+        # carcass depth instead of projecting off the doors below.
+        shell(0,0,10,[(-8,45,19.4,.7,ink),(11,45,19.4,.7,dark)])
+        box(0,10.98,1.27,44,.31,.56,copper)
+        for x in (-10.86,10.86):
+            for j in range(3):
+                h=5.01+5.5*j
+                shell(x,11,h,[(0,21.39,5.19,.33,ink),(.62,21.14,5,.33,blue),
+                             (.77,20.53,4.54,.31,'306471')])
+                # Recessed label pulls, with two seated pivots and a curved lip.
+                shell(x,11.78,h+.34,[(0,7,2.6,.36,copper),(.21,6.6,2.32,.24,gold),
+                                     (.29,5.82,1.72,.18,milk)])
+                for d in (-3,3):rod((x+d,11.71,h-.86),(x+d,12.92,h-.86),.26,copper)
+                rod((x-3,12.92,h-.86),(x+3,12.92,h-.86),.24,gold)
+        shell(0,0,20.12,[(-8,46,1.6,.26,dark),(12.8,46,1.6,.26,copper),
+                          (13.15,45.61,1.45,.2,milk)])
+        box(0,-7.24,20.92,45,1.52,29.89,'253547')
+        for x in (-21.78,21.78):
+            box(x,2.4,20.92,1.44,17.72,29.89,blue)
+            box(x,11.4,20.92,1.42,.37,29.89,dark)
+            box(x,11.63,21,.32,.21,29.7,gold)
+        for h in (30.5,40.5):
+            box(0,2.17,h,42.12,17.3,1,'b7d4cd')
+            box(0,10.99,h,42.12,.43,1,blue)
+            box(0,11.26,h+.15,42.1,.13,.21,gold)
+        for h in (30.5,40.5,50.5):
+            box(0,8.88,h-.22,40,1.4,.22,'ffefac')
+        box(0,2.05,50.5,42.12,17.66,.31,dark)
+        shell(0,0,53.32,[(-8,46,5.02,.72,blue),(11.88,46,5.02,.72,dark),
+                          (12.14,45.4,4.76,.63,copper),(12.31,44.69,4.21,.54,milk)])
+        for x in (-19,19):
+            box(x,12.42,51.91,.84,.19,2.8,ruby)
+            for d in (-1,1):box(x+d*.93,12.42,52.9,1.03,.19,.84,ruby)
+
+    def vial(kind):
+        # Labels wrap around the glass using one continuous revolved surface.
+        c,cap,h,r=[('894327',copper,7.84,1.94),('12616c',cyan,6.41,1.69),
+                   ('edf3eb',ruby,5.16,1.98)][kind]
+        turn(0,0,[(0,r*.84,ink),(.26,r,c),(.85,r,c),(1,r,milk),
+                  (1.52,r,cap),(h*.61,r,milk),(h*.62,r,c),(h*.74,r,c),
+                  (h*.83,r*.61,c),(h*.86,r*.61,ink),(h*.87,r*.7,cap),
+                  (h-.14,r*.7,cap),(h,r*.62,milk)],16)
+        for z,w in [(1.88,2.12),(2.27,1.39),(2.63,1.77)]:
+            for j in range(-2,2):
+                def p(t,d):
+                    a=t*w/(4*r)
+                    return ((r+.065)*sin(a),(r+.065)*cos(a),z+d)
+                face([p(j,0),p(j+1,0),p(j+1,.16),p(j,.16)],ink)
+
+    def dressing_pack(col):
+        box(0,0,0,5.51,7,6.73,milk)
+        box(0,3.55,.5,5.49,.14,1.38,col)
+        for z,w in [(2.25,3.8),(2.62,2.37),(3.01,3)]:
+            box(0,3.55,z,w,.14,.16,dark)
+        box(0,3.55,3.88,.69,.14,2.2,col)
+        for d in (-1,1):box(.73*d,3.55,4.62,.78,.14,.69,col)
+        box(0,0,6.73,5.51,7,.11,col)
+
+    def gauze():
+        for x,z in [(-4.6,2.28),(0,2.28),(4.6,2.28),(-2.3,6.26),(2.3,6.26)]:
+            rod((x,-4,z),(x,3.52,z),2.27,ice,16)
+            rod((x,3.52,z),(x,3.63,z),1.64,milk,16)
+            rod((x,3.63,z),(x,3.68,z),.75,steel,12)
+            rod((x,3.68,z),(x,3.7,z),.47,ink,12)
+
+    def supply_bin():
+        shell(0,0,2.7,[(-5,15,5.4,.55,dark),(5,15,5.4,.55,blue),
+                         (5.24,14.56,5,.41,'648d93')])
+        shell(0,5.28,3.41,[(0,6,1.4,.49,dark),(.19,5.62,1.1,.41,ink)])
+        for x in (-5,5):
+            for i in range(3):box(x,5.32,1.23+i*.96,2.8,.18,.42,dark)
+        for i in range(4):
+            box(-5.1+i*3.4,0,5.4,3.14,8,1.5+.36*(i%3),[ice,milk,steel,cyan][i])
 
     return SimpleNamespace(**locals())

@@ -896,9 +896,34 @@ place(laundry.linen,326,541,21.78,.08)
 for i in range(3):
     box(346+i*.25,541-i*.3,21.8+i*.15,7,10,.14,white)
     for j in range(4):box(346+i*.25,542-j+i*.12,21.95+i*.15,4,.17,.02,black)
-for x in (419,469):
+for i,x in enumerate((419,469)):
     place(clinic.cabinet,x,561,0,pi)
     furniture(x,558,46,23)
+    frame(x,561,pi)
+    sign(0,12.58,53.3,['FARMÁCIA','CURATIVOS'][i],3.42,black)
+    for j in range(6):
+        sign(-10.86+21.72*(j%2),12.16,5.35+5.5*(j//2),'AB'[i]+'-'+str(j+1).zfill(2),1.63,black)
+    def stock(start,z,count,kind):
+        for index in range(count):
+            place(clinic.vial,start+index*4.82,7-.47*(index%2),z,.11*sin(index*7+z),kind)
+    def packs(start,z,count,col):
+        for index in range(count):
+            place(clinic.dressing_pack,start+index*6.09,6.3-.38*(index%2),z,0,col)
+    if not i:
+        stock(-18,41.5,5,0)
+        packs(10,41.5,2,teal)
+        packs(-17,31.5,3,red)
+        stock(4,31.5,4,2)
+        place(clinic.supply_bin,-12,5,20.92)
+        stock(0,20.92,4,1)
+    else:
+        place(clinic.gauze,-13,6,41.5)
+        place(clinic.supply_bin,8,5,41.5)
+        stock(-18,31.5,2,1)
+        packs(-7,31.5,5,teal)
+        place(clinic.gauze,12,6,20.92)
+        packs(-17,20.92,3,red)
+    frame(0,0)
 place(kitchen.wash,498,420,0,pi/2)
 furniture(498,420,32,35)
 place(laundry.trolley,492,518,0,-.18)
@@ -921,8 +946,6 @@ for k in (-1,1):
     for v in (-1,1):models.rod((12*k,3.3,43+12*v),(12*k,3.9,43+12*v),.5,steel)
 frame(0,0)
 for x in (419,469):
-    box(x,545,54,44,4,1.5,steel)
-    box(x,544,53.5,40,2,.56,cream)
     lamps.append((x,540,53,0,40,3,'pendant'))
 def cabin(x,y,angle,pink):
     global zone

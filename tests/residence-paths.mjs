@@ -602,6 +602,21 @@ for (const [kind, count] of Object.entries({
   assert.equal(items.length, count, kind);
   assert.equal(new Set(items.map((n) => n.mesh)).size, 1);
 }
+// Every package must sit on a shelf, between the stiles, with clear headroom.
+const supplies = clinic.filter(n => /^Solid_(vial_|dressing_pack_|gauze|supply_bin)/.test(n.extras?.fixture));
+assert.equal(supplies.length, 32);
+const stocked = [];
+for (const item of supplies) {
+  const box = new T.Box3().setFromObject(exportedMesh(item));
+  const center = box.getCenter(new T.Vector3());
+  const x = center.x / .04 + 909 < 444 ? 419 : 469;
+  const z = [20.92, 31.5, 41.5].find(level => Math.abs(box.min.y / .04 - level) < .025);
+  assert.ok(z && box.max.y / .04 < z + 8.75, item.name);
+  assert.ok(box.min.x/.04+909 > x-21 && box.max.x/.04+909 < x+21, item.name);
+  assert.ok(box.min.z/.04+630.5 > 550 && box.max.z/.04+630.5 < 567, item.name);
+  assert.ok(stocked.every(b => !box.intersectsBox(b)), item.name);
+  stocked.push(box);
+}
 for (const id of ["15", "16"]) {
   const leaf = scene.nodes.find((n) => n.name === "Door_" + id);
   assert.ok(leaf.extras.surfaceSheet);

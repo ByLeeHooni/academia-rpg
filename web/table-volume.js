@@ -538,6 +538,20 @@ export function createVolume(view, url, notify, travel, actions) {
         450 + ((eye.z - Math.cos(heading) * distance) * 900) / depth,
       ];
     },
+    pointerAt(e){
+      if(!camera)return null;
+      cast(e);
+      const hit=ray.intersectObjects(pieces,true).find(h=>h.object.visible);
+      const v=hit?.point || ray.ray.intersectPlane(floor,new T.Vector3());
+      if(!v || v.distanceTo(ray.ray.origin)>camera.far)return null;
+      return [800+v.x*100,450+v.z*900/depth,v.y];
+    },
+    projectPointer([x,y,z]){
+      if(!camera)return null;
+      const p=new T.Vector3((x-800)/100,z,(y-450)*depth/900).project(camera)
+      if(!(Math.abs(p.z)<=1))return null;
+      return [(1+p.x)*canvas.clientWidth/2,(1-p.y)*canvas.clientHeight/2]
+    },
     footOffset,
     pick,
     draw,

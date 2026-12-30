@@ -76,6 +76,49 @@ function publish(game, table, packet, except) {
     } catch {}
   }
 }
+// Presence is transient and separate from characters placed on the map.
+function online(game, table, except) {
+  const peers = [];
+  const c = read(game.sql, "campaigns/" + table);
+  for (const peer of game.ctx.getWebSockets()) {
+    if (peer === except || peer.readyState !== 1) continue;
+    const m = peer.deserializeAttachment();
+    if (!m?.live || m.table !== table) continue;
+    if (
+      m.expires < Date.now() ||
+      !(c?.ownerUid === m.uid || c?.members?.includes(m.uid))
+    ) {
+      peer.close(1008);
+      continue;
+    }
+    peers.push({
+      peer,
+      uid: m.uid,
+      slot: m.slot,
+      master: c.ownerUid === m.uid,
+    });
+  }
+  return peers;
+}
+export function tablePresence(game, table, except) {
+  const peers = online(game, table, except);
+  const users = new Map();
+  for (const { uid, master, slot } of peers) {
+    if (users.has(uid)) continue;
+    const profile = read(game.sql, "profiles/" + uid);
+    const name = String(
+      profile?.name || profile?.handle || (master ? "Mestre" : "Jogador"),
+    )
+      .trim()
+      .slice(0, 36);
+    users.set(uid, { uid, name, master, slot });
+  }
+  const msg = JSON.stringify({ online: [...users.values()] });
+  for (const { peer } of peers)
+    try {
+      peer.send(msg);
+    } catch {}
+}
 export function refreshTables(game, roots) {
   const tables = new Set(
     game.ctx
@@ -85,6 +128,7 @@ export function refreshTables(game, roots) {
   );
   for (const table of tables) {
     init(game.sql);
+    tablePresence(game, table);
     publish(game, table, {
       sync: snapshot(game.sql, table),
       refreshPortraits: roots.includes("cards"),
@@ -101,10 +145,45 @@ export function tableMessage(game, ws, state, packet) {
   const send = (data) => ws.send(JSON.stringify(data));
   if (!state.table) {
     init(sql);
-    ws.serializeAttachment({ ...state, table });
-    return send({ role, sync: snapshot(sql, table) });
+    const live = packet.live === true;
+    let slot = 0;
+    if (live) {
+      const others = online(game, table, ws);
+      slot = others.find((p) => p.uid === uid)?.slot ?? 0;
+      while (others.some((p) => p.uid !== uid && p.slot === slot)) slot++;
+    }
+    ws.serializeAttachment({ ...state, table, live, slot });
+    send({ role, sync: snapshot(sql, table) });
+    if (live) tablePresence(game, table);
+    return;
   }
   if (packet?.ping) return;
+  if (packet?.cursor !== undefined) {
+    const { cursor } = packet,
+      now = Date.now();
+    if (
+      !state.live ||
+      (cursor !== null &&
+        (!Array.isArray(cursor) ||
+          cursor.length !== 3 ||
+          !cursor.every((n) => Number.isFinite(n) && Math.abs(n) < 1e9)))
+    )
+      return;
+    if (cursor !== null && now - (state.lastCursor || 0) < 65) return;
+    if (cursor === null && !state.pointing) return;
+    ws.serializeAttachment({
+      ...state,
+      lastCursor: now,
+      pointing: cursor !== null,
+    });
+    const data = JSON.stringify({ uid, cursor });
+    for (const dest of online(game, table, ws))
+      if (dest.uid !== uid)
+        try {
+          dest.peer.send(data);
+        } catch {}
+    return;
+  }
   if (packet?.roomNumber !== undefined) {
     const { roomNumber, occupant } = packet;
     if (

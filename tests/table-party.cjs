@@ -62,6 +62,23 @@ async function run() {
     }
     const m = await tab("master"),
       p = await tab("player");
+    await m.waitForFunction(
+      () => document.querySelector("#onlineCount").textContent === "2 online",
+    );
+    const color = (page) =>
+      page.locator("#myColor").evaluate((el) => el.style.color);
+    assert.notEqual(await color(m), await color(p));
+    await p.mouse.move(550, 370);
+    await m.waitForSelector(".tablePointer");
+    assert.equal(
+      await m.locator(".tablePointer").evaluate((el) => el.style.color),
+      await color(p),
+    );
+    await m.mouse.move(470, 310);
+    await p.waitForSelector(".tablePointer");
+    await p.mouse.move(20, 10);
+    await m.waitForSelector(".tablePointer", { state: "detached" });
+    console.log("Live pointers in both directions OK");
     assert.equal(await m.locator("#dorms select").count(), 14);
     assert.equal(await p.locator("#dorms select").count(), 0);
     const linked = m.waitForResponse((r) =>
@@ -138,6 +155,12 @@ async function run() {
         clip: { x: 540, y: 300, width: 270, height: 260 },
       });
     }
+    await m.click("#space");
+    await m.waitForSelector("#orbit");
+    await p.mouse.move(540, 545);
+    await m.waitForSelector(".tablePointer:visible");
+    await m.click("#flat");
+    console.log("3D pointer projection OK");
     await p.locator("#pitch").press("PageUp");
     const angle = await p.locator("#pitch").inputValue();
     assert.notEqual(angle, "0");
@@ -249,6 +272,9 @@ async function run() {
     await m.waitForSelector('[data-card="hero"]', { state: "detached" });
     await m.click("#openLibrary");
     await m.click('[data-shelf="rooms"]');
+    // Allow software WebGL to compile the full school scene.
+    m.setDefaultTimeout(60000);
+    p.setDefaultTimeout(60000);
     await m.fill("#assetSearch", "residencial");
     await m.click("#assetGrid button");
     await m.click("#assetAdd");
@@ -292,6 +318,10 @@ async function run() {
     });
     console.log(
       "Master controls the simulation, players follow live and after reload",
+    );
+    await p.close();
+    await m.waitForFunction(
+      () => document.querySelector("#onlineCount").textContent === "1 online",
     );
     assert.deepEqual(errors, []);
     console.log(

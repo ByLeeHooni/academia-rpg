@@ -1,5 +1,5 @@
 import { DurableObject } from "cloudflare:workers";
-import { tableFile, tableMessage, refreshTables } from "./table.js";
+import { tablePresence, tableFile, tableMessage, refreshTables } from "./table.js";
 import wasm from "./target/wasm32-unknown-unknown/release/reverie_edge.wasm";
 const encoder = new TextEncoder(),
   decoder = new TextDecoder();
@@ -127,10 +127,12 @@ export class Reverie extends DurableObject {
   }
   webSocketClose(ws, code, reason) {
     const s=ws.deserializeAttachment();
+    if(s?.live)tablePresence(this,s.table,ws);
     if(s?.room)this.voicePeers(ws,s,peer=>peer.send(JSON.stringify({left:s.peer})));
     ws.close(code, reason);
   }
   webSocketError(ws) {
+    const s=ws.deserializeAttachment();if(s?.live)tablePresence(this,s.table,ws);
     ws.close(1011);
   }
   broadcast(roots) {

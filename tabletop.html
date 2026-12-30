@@ -5,7 +5,7 @@
     <meta name="viewport" content="width=device-width,initial-scale=1" />
     <title>Mesa virtual • Shattered Reverie</title>
     <link rel="preload" href="assets/fonts/barlow/BarlowCondensed-ExtraBoldItalic.ttf" as="font" type="font/ttf" crossorigin />
-    <link rel="stylesheet" href="css/tabletop.css?v=stairs1" />
+    <link rel="stylesheet" href="css/tabletop.css?v=online1" />
   </head>
   <body>
     <header>
@@ -41,7 +41,7 @@
       </div>
       <div class="actions">
         <button id="partyOpen" title="Meu personagem" data-icon="users" hidden>
-          <span>Minha ficha</span>
+          <i id="myColor"></i><span id="onlineCount">Minha ficha</span>
         </button>
         <button id="openLibrary" title="Biblioteca" data-icon="library">
           <span>Biblioteca</span>
@@ -304,7 +304,7 @@
         <h2>Minha ficha</h2>
         <button data-close title="Fechar" data-icon="close"></button>
       </div>
-      <p id="partyStatus"></p>
+      <div id="onlineList"></div><p id="partyStatus"></p>
       <label>Personagem da campanha<select id="sheet"></select></label>
       <p>
         O personagem usa o sprite Parado do pacote da ficha. Sem pacote, aparece
@@ -378,6 +378,6 @@
       </footer>
     </dialog>
     <script src="js/sfx.js?v=cue1"></script>
-    <script type="module" src="js/tabletop.js?v=life1"></script>
+    <script type="module" src="js/tabletop.js?v=online1"></script>
   </body>
 </html>

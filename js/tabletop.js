@@ -1,4 +1,5 @@
 import { tableActions } from "./table-actions.js?v=life1";
+import {tablePresence} from "./table-presence.js?v=online1";
 import { createLibrary, applyAsset } from "./table-library.js?v=manual1";
 import { flatPick } from "./table-hit.js?v=world1";
 import {
@@ -76,7 +77,7 @@ let state = empty(),
   engine;
 async function ensureVolume() {
   if (!volume) {
-    engine = await import("./table-volume.js?v=life1");
+    engine = await import("./table-volume.js?v=online1");
     volume = engine.createVolume(
       view,
       url,
@@ -632,7 +633,7 @@ function mode(t) {
   tool = t;
   for (const b of document.querySelectorAll("[data-tool]"))
     b.setAttribute("aria-pressed", b.dataset.tool === t);
-  view.style.cursor = t === "select" || t === "hand" ? "grab" : "crosshair";
+  view.style.cursor = t === "select" || t === "hand" ? "var(--my-pointer, grab)" : "crosshair";
   board.dataset.tool = t;
   $("mapList").hidden = t !== "map";
   if (
@@ -1442,9 +1443,11 @@ if (id && !demo) {
     }
     fn();
   };
-  import("./table-room.js?v=manual1")
+  import("./table-room.js?v=online1")
     .then(({ connectTable }) => {
       sendPose = connectTable(id, {
+        presence:tablePresence(view,e=>board.hidden ? volume.pointerAt(e) : [...point(e),0],
+        ([x,y,z])=>board.hidden?volume.projectPointer([x,y,z]):[view.clientWidth/2+dx+(x-800)*w/1600,view.clientHeight/2+dy+(y-450)*h/900]),
         notify,
         interact: actions.update,
         directory: actions.directory,

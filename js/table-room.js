@@ -160,6 +160,7 @@ export function connectTable(
     interact,
     directory,
     spawn,
+    presence,
   },
 ) {
   const status = $("partyStatus"),
@@ -308,13 +309,16 @@ export function connectTable(
       if (ws !== socket) return;
       const msg = JSON.parse(e.data);
       if (msg === null) {
-        ws.send(JSON.stringify({ table: id }));
+        ws.send(JSON.stringify({ table: id, live:true }));
         return;
       }
+      if(msg.online)return presence.update(msg.online,user.uid);
+      if(msg.cursor!==undefined)return presence.receive(msg);
       if (msg.role) {
         ready = true;
         attempt = 0;
         role = msg.role;
+        presence.start(cursor=>{if(ready && socket===ws && ws.readyState===1 && ws.bufferedAmount<8192)send({cursor})});
         roleChanged(role);
       }
       if (msg.refreshArt) images.clear();
@@ -347,6 +351,7 @@ export function connectTable(
     ws.onclose = (e) => {
       clearTimeout(renew);
       if (ws !== socket) return;
+      presence.stop();
       ready = false;
       epoch++;
       loaded = false;
@@ -369,6 +374,7 @@ export function connectTable(
     };
   }
   onAuthStateChanged(auth, (u) => {
+    presence.stop();
     const old = socket;
     socket = null;
     old?.close();

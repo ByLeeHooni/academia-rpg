@@ -1,5 +1,5 @@
 import { Object3D, Vector4 } from "three";
-import { classrooms } from "../web/academy-rooms.js";
+import { classrooms, facingFacultyDoor } from "../web/academy-rooms.js";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { travel } from "../js/table-world.js";
@@ -61,7 +61,11 @@ const meshes = new Map([...names].map((n) => [n, new Object3D()]));
 const actions = { values: {} };
 const rooms = classrooms(
   { getObjectByName: (n) => meshes.get(n) },
-  { shadesA: { value: new Vector4() }, shadesB: { value: new Vector4() } },
+  {
+    staff: { value: new Vector4() },
+    shadesA: { value: new Vector4() },
+    shadesB: { value: new Vector4() },
+  },
   actions,
   () => {},
 );
@@ -85,3 +89,40 @@ for (const i of [0, 1]) {
   }
 }
 console.log("2-A e 2-B: câmeras, TVs, cortinas e interruptores OK");
+
+interact(770, 294, -1, 0, "staffLamp");
+interact(910, 201, 0, -1, "staffShade");
+interact(806, 225, -0.25, -0.9, "staffTV");
+assert(meshes.get("BroadcastStaff").visible);
+for (const k of ["L", "R"]) assert.equal(meshes.get("Drape20" + k).scale.x, 1);
+for (const path of [
+  [
+    [728, 265],
+    [811, 265],
+  ],
+  [
+    [811, 265],
+    [811, 361],
+  ],
+  [
+    [811, 361],
+    [1009, 361],
+  ],
+  [
+    [1009, 361],
+    [1009, 221],
+  ],
+  [
+    [1009, 221],
+    [811, 221],
+  ],
+])
+  assert(reaches(...path), "Circulação na sala dos professores " + path);
+console.log("Docentes: circulação, TV, cortina, interruptor OK");
+
+const [xDoor, yDoor, , widthDoor] = doors[3];
+const facultyDoor = { x: xDoor, y: yDoor, w: widthDoor };
+assert(facingFacultyDoor(facultyDoor, 710, 265, { x: 1, z: 0 }));
+assert(facingFacultyDoor(facultyDoor, 790, 270, { x: -1, z: 0 }));
+assert(!facingFacultyDoor(facultyDoor, 778, 235, { x: -1, z: -0.04 }));
+assert(!facingFacultyDoor(facultyDoor, 790, 265, { x: 1, z: 0 }));

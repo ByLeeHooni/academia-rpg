@@ -1,4 +1,4 @@
-import { classrooms, roomShader } from "./academy-rooms.js";
+import { classrooms, roomShader, facingFacultyDoor } from "./academy-rooms.js";
 import * as T from "three";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 
@@ -9,8 +9,8 @@ let files;
 function load() {
   const path = new URL("../assets/school/2F", import.meta.url);
   return (files ??= Promise.all([
-    new GLTFLoader().loadAsync(path + ".glb?v=classroom1"),
-    fetch(path + ".json?v=classroom1").then((r) => r.json()),
+    new GLTFLoader().loadAsync(path + ".glb?v=faculty1"),
+    fetch(path + ".json?v=faculty1").then((r) => r.json()),
   ]).catch((e) => {
     files = null;
     throw e;
@@ -102,6 +102,7 @@ export function academy(actions, invalidate, warp, notify) {
         model.position.x = offset * 0.04;
         const materials = new Map();
         const roomUniforms = {
+          staff: { value: new T.Vector2() },
           shadesA: { value: new T.Vector4(0, 0, 0, 0) },
           shadesB: { value: new T.Vector4(0, 0, 0, 0) },
         };
@@ -147,6 +148,7 @@ export function academy(actions, invalidate, warp, notify) {
              lit+=vec3(.015,.19,.26)*(.5+.6*pow(abs(wave)*.5,6.));
            }
            if(pos.x>1055. && pos.x<1745. && pos.y>160. && pos.y<580.) lit=aula(lit,albedo,pos,tint,clock);
+           else if(pos.x>750. && pos.x<1055. && pos.y>160. && pos.y<463. && pos.y<pos.x-403.) lit=facultyLight(pos,tint,lit,albedo,clock);
            lit*=mix(vec3(1.),vec3(1.26,.38,.52),glitch);
            gl_FragColor=vec4(lit,1.);
            #include <colorspace_fragment>
@@ -239,6 +241,7 @@ export function academy(actions, invalidate, warp, notify) {
       model.traverse((o) => {
         if (o.name.startsWith("Roof_")) o.visible = inside;
       });
+    camera.getWorldDirection(dir).transformDirection(inverse);
     const u = x - offset;
     let options = [];
     for (const d of entries) {
@@ -253,14 +256,16 @@ export function academy(actions, invalidate, warp, notify) {
         o.position.set(v * d.axis[0], 0, v * d.axis[1]);
       });
       if (!on || d.amount < 0.8) actions.closed.push(d.ends);
-      if (Math.hypot(u - d.x, y - d.y) < 48)
+      const distance = Math.hypot(u - d.x, y - d.y);
+      // Avoid offering the faculty door while looking at the intercom or into the room.
+      if (d.id === "door50" && !facingFacultyDoor(d, u, y, dir)) continue;
+      if (distance < 48)
         options.push({
           id: d.id,
           on,
           label: on ? "Fechar porta" : "Abrir porta",
         });
     }
-    camera.getWorldDirection(dir).transformDirection(inverse);
     updateRooms(u, y, dt, time, reduced, options, dir);
     if (inside && up) {
       if (Math.hypot(u - 1290, y - 859) < 47)

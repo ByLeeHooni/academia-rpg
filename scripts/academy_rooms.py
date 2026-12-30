@@ -119,6 +119,7 @@ def casement(room,j):
     global zone
     # The simulated horizon stays behind the wooden muntins. Each panel has
     # its own folded silhouette, weighted hem and sliding rings.
+    start={key:len(value[0]) for key,value in batches.items()} if room==2 else {}
     box(0,2.7,22,103,1.65,45,trim)
     box(0,3.7,23,100,.55,43,'afd5fc')
     box(0,4.4,21,107,5.4,1.5,'aa6335')
@@ -144,9 +145,16 @@ def casement(room,j):
         for n in range(48):
             for a,b in [(6,7),(7,7.56),(7.56,9),(9,9.32),(9.32,20),(20,38),(38,55),(55,66),(66,67)]:
                 def shade(t):return .74+.34*cos(t*pi/4)+.08*sin(t*pi/4)
-                face([knot(n,a),knot(n+1,a),knot(n+1,b),knot(n,b)],gold if a in (7,9,66) else ['3953a4','9b2851'][room],[shade(n),shade(n+1),shade(n+1),shade(n)])
+                face([knot(n,a),knot(n+1,a),knot(n+1,b),knot(n,b)],gold if a in (7,9,66) else ['3953a4','9b2851','822341'][room],[shade(n),shade(n+1),shade(n+1),shade(n)])
             if n%8==0:rod(knot(n,66),(knot(n,67)[0],9,69),.38,brass)
     zone=old
+    if room==2:
+        # North-facing faculty casement is wider than the classroom modules.
+        center=point(0,0,0)[0]
+        for key,(vs,_,_) in batches.items():
+            for idx in range(start.get(key,0),len(vs)):
+                x,y,z=vs[idx]
+                vs[idx]=(center+(x-center)*1.25,y,z)
 
 def classroom(i,x):
     global zone

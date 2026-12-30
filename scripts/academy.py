@@ -86,7 +86,7 @@ def wall(a,b,c,h):
 built=[]
 for zone,(poly,c,h) in rooms.items():
     assert poly.is_valid and poly.area
-    if zone.startswith('Sala2'):
+    if zone.startswith('Sala2') or zone=='Docentes':
         face([(x,y,0) for x,y in list(poly.exterior.coords)[:-1]],'271a23')
     else:surface(poly,0,'001_22' if zone=='GaleriaII' else '144_3' if zone.startswith(('Vest','WC','Piscina')) else '141_6',92 if zone=='GaleriaII' else 45,zone+'_piso')
     surface(poly,h,'141_19',42,'Roof_'+zone+'_forro')
@@ -107,6 +107,7 @@ for zone,(poly,c,h) in rooms.items():
                 if zone=='Ginasio' and rect(195,337,629,618).contains(patch):continue
                 shade=['9a533d','864433','95503a','9f5943','8b493a'][(j*17+i*13)%5]
                 face([(a,b,.064) for a,b in list(patch.exterior.coords)[:-1]],shade)
+    if zone=='Docentes':continue
     if zone!='GaleriaII':
         for y in range(int(poly.bounds[1])+54,int(poly.bounds[3]),99):
             for x in range(int(poly.bounds[0])+55,int(poly.bounds[2]),111):
@@ -128,11 +129,13 @@ def crest():
         face([(v[i]/40,v[i+2]/40,v[i+1]/40) for i in (0,3,6)],gold)
     rod((0,-.54,0),(0,.54,0),3.27,red,20)
     for k in (-1,1):face([(0,k*.59,2.6),(1.6,k*.59,0),(0,k*.59,-2.6),(-1.6,k*.59,0)],cream)
-kit=Path(__file__).with_name('academy_rooms.py')
-exec(compile(kit.read_text(encoding='utf8'),str(kit),'exec'))
+for script in ('academy_rooms.py','academy_faculty.py'):
+    kit=Path(__file__).with_name(script)
+    exec(compile(kit.read_text(encoding='utf8'),str(kit),'exec'))
 for i,(x,y,r,w,name,c) in enumerate(doors):
     frame(x,y,r);zone='Portal'
     for k in [-1,1]:
+        frame(x,y,r)
         box(k*(w/2-1),0,0,2,4,61,navy)
         box(k*(w/2-.88),0,0,.5,4.4,60,gold)
         frame(x,y,r+(pi if k<0 else 0))
@@ -142,6 +145,9 @@ for i,(x,y,r,w,name,c) in enumerate(doors):
     for k in (-1,1):
         zone='Slide%02d%s'%(i,'L' if k<0 else 'R')
         m=w/4*k
+        if name=="PROFESSORES":
+            faculty_leaf(m,w/2,k)
+            continue
         if name.startswith("SALA"):
             class_leaf(m,w/2,k,c)
             continue
@@ -185,20 +191,7 @@ def window(x,y,w,angle,c):
                 face([fold(j,z),fold(j+1,z),fold(j+1,t),fold(j,t)],gold if z in (10,31) else c,.75+.25*sin(j*1.5))
     frame(0,0)
 for i in range(2):classroom(i,1227.5+345*i)
-zone='Docentes'
-window(908,160,125,0,'48406b')
-box(906,297,18,156,47,2.5,'854332')
-for k in [-1,1]:
-    box(906+k*62,297,.24,9,37,18,trim)
-    for j in range(4):
-        x=846+j*40
-        place(models.chair,x,297+k*37,0,0 if k>0 else pi,1)
-        box(x,297+k*12,20.6,12,14,.6,cream);box(x,297+k*12,21.22,12,14,.3,[navy,wine][j%2])
-        disk(x+10,297+k*14,20.6,2.1,cream,4.5);disk(x+10,297+k*14,25.12,1.7,trim)
-furniture(906,297,162,92)
-frame(1055,298,pi/2);bank(-95,12,12);frame(0,0)
-screen(794,192,.6);camera(1000,180)
-for x,y in [(795,188),(884,437),(1004,435)]:place(models.pot,x,y)
+faculty()
 zone='Ginasio'
 def ring(x,y,z,r,w,c,n=48):
     for j in range(n):
@@ -356,7 +349,7 @@ for j in range(8):
 frame(0,0)
 camera(982,567);screen(966,548,.25)
 # Upholstered storage benches, lamp sconces, washroom hardware and rescue kit.
-for zone,x,y,r in [('Ginasio',660,540,pi/2),('GaleriaII',714,1088,pi),('Patamar',1045,766,-pi/2),('Docentes',948,459,pi)]:
+for zone,x,y,r in [('Ginasio',660,540,pi/2),('GaleriaII',714,1088,pi),('Patamar',1045,766,-pi/2)]:
     frame(x,y,r)
     for a in (-19,19):
         box(a,6,0,3,10,11,trim)
@@ -438,6 +431,9 @@ for tex,material in palette.items():
     tree.links.new(mul.outputs[0],shader.inputs['Base Color'])
 for x,y,h in lights:
     data=bpy.data.lights.new('Luz','AREA');data.energy=150 if h<100 else 540;data.size=1.9
+    if rooms['Docentes'][0].contains(Point(x,y)):
+        data.color=(1,.76,.45) if h==54 else (1,.9,.72)
+        data.energy=95 if h==54 else 65
     obj=bpy.data.objects.new('Luminaria',data);sc.collection.objects.link(obj);obj.location=point(x,y,h-1)
 sc.unit_settings.system='METRIC'
 bpy.context.preferences.filepaths.save_version=0

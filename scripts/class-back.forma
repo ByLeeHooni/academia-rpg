@@ -1,0 +1,3 @@
+units("mm")
+_grip = box(122,32,40) | bevel(vertical,14,segs=6)
+encosto = box(430,222,18) | bevel(vertical,33,segs=6) | cut(_grip,at=[(0,58,0)]) | cut(cyl(5,40,segs=12),at=[(-172,35,0),(172,35,0),(-172,-60,0),(172,-60,0)])

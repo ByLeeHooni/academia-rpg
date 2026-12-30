@@ -1,3 +1,4 @@
+import { classrooms, roomShader } from "./academy-rooms.js";
 import * as T from "three";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 
@@ -8,8 +9,8 @@ let files;
 function load() {
   const path = new URL("../assets/school/2F", import.meta.url);
   return (files ??= Promise.all([
-    new GLTFLoader().loadAsync(path + ".glb?v=academy1"),
-    fetch(path + ".json?v=academy1").then((r) => r.json()),
+    new GLTFLoader().loadAsync(path + ".glb?v=classroom1"),
+    fetch(path + ".json?v=classroom1").then((r) => r.json()),
   ]).catch((e) => {
     files = null;
     throw e;
@@ -57,7 +58,8 @@ function lighting({ lights, walls }) {
 }
 export function academy(actions, invalidate, warp, notify) {
   let retryAfter = 0;
-  let model,
+  let updateRooms,
+    model,
     layout,
     root,
     previous,
@@ -99,6 +101,11 @@ export function academy(actions, invalidate, warp, notify) {
         model = asset.scene.clone();
         model.position.x = offset * 0.04;
         const materials = new Map();
+        const roomUniforms = {
+          shadesA: { value: new T.Vector4(0, 0, 0, 0) },
+          shadesB: { value: new T.Vector4(0, 0, 0, 0) },
+        };
+        updateRooms = classrooms(model, roomUniforms, actions, invalidate);
         model.traverse((o) => {
           if (!o.isMesh) return;
           const map = o.material.map;
@@ -110,6 +117,7 @@ export function academy(actions, invalidate, warp, notify) {
                 side: T.DoubleSide,
                 vertexColors: true,
                 uniforms: {
+                  ...roomUniforms,
                   brushed: { value: o.material.name.includes("141_19") },
                   surface: { value: map },
                   lighting: { value: atlas },
@@ -123,6 +131,7 @@ export function academy(actions, invalidate, warp, notify) {
            tint=color.rgb;tc=uv;gl_Position=projectionMatrix*viewMatrix*q;}`,
                 fragmentShader: `uniform bool brushed;uniform sampler2D surface,lighting;uniform float clock,glitch;
            varying vec2 tc;varying vec3 tint,pos;
+           ${roomShader}
            void main(){
            vec2 cleanUV=brushed?.055+.89*abs(fract(tc*.5)*2.-1.):tc;
            vec3 albedo=texture2D(surface,cleanUV).rgb*tint;
@@ -137,6 +146,7 @@ export function academy(actions, invalidate, warp, notify) {
              float wave=sin(pos.y*.6+sin(pos.x*.14+clock))+cos(pos.x*.22+sin(pos.y*.17+clock));
              lit+=vec3(.015,.19,.26)*(.5+.6*pow(abs(wave)*.5,6.));
            }
+           if(pos.x>1055. && pos.x<1745. && pos.y>160. && pos.y<580.) lit=aula(lit,albedo,pos,tint,clock);
            lit*=mix(vec3(1.),vec3(1.26,.38,.52),glitch);
            gl_FragColor=vec4(lit,1.);
            #include <colorspace_fragment>
@@ -250,6 +260,8 @@ export function academy(actions, invalidate, warp, notify) {
           label: on ? "Fechar porta" : "Abrir porta",
         });
     }
+    camera.getWorldDirection(dir).transformDirection(inverse);
+    updateRooms(u, y, dt, time, reduced, options, dir);
     if (inside && up) {
       if (Math.hypot(u - 1290, y - 859) < 47)
         options = [

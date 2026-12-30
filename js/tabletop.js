@@ -77,7 +77,7 @@ let state = empty(),
   engine;
 async function ensureVolume() {
   if (!volume) {
-    engine = await import("./table-volume.js?v=academy1");
+    engine = await import("./table-volume.js?v=classroom1");
     volume = engine.createVolume(
       view,
       url,

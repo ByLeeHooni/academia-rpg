@@ -86,7 +86,9 @@ def wall(a,b,c,h):
 built=[]
 for zone,(poly,c,h) in rooms.items():
     assert poly.is_valid and poly.area
-    surface(poly,0,'001_22' if zone=='GaleriaII' else '144_3' if zone.startswith(('Vest','WC','Piscina')) else '141_6',92 if zone=='GaleriaII' else 45,zone+'_piso')
+    if zone.startswith('Sala2'):
+        face([(x,y,0) for x,y in list(poly.exterior.coords)[:-1]],'271a23')
+    else:surface(poly,0,'001_22' if zone=='GaleriaII' else '144_3' if zone.startswith(('Vest','WC','Piscina')) else '141_6',92 if zone=='GaleriaII' else 45,zone+'_piso')
     surface(poly,h,'141_19',42,'Roof_'+zone+'_forro')
     edges=poly.boundary.difference(holes)
     for prev in built:edges=edges.difference(prev)
@@ -126,6 +128,8 @@ def crest():
         face([(v[i]/40,v[i+2]/40,v[i+1]/40) for i in (0,3,6)],gold)
     rod((0,-.54,0),(0,.54,0),3.27,red,20)
     for k in (-1,1):face([(0,k*.59,2.6),(1.6,k*.59,0),(0,k*.59,-2.6),(-1.6,k*.59,0)],cream)
+kit=Path(__file__).with_name('academy_rooms.py')
+exec(compile(kit.read_text(encoding='utf8'),str(kit),'exec'))
 for i,(x,y,r,w,name,c) in enumerate(doors):
     frame(x,y,r);zone='Portal'
     for k in [-1,1]:
@@ -138,6 +142,9 @@ for i,(x,y,r,w,name,c) in enumerate(doors):
     for k in (-1,1):
         zone='Slide%02d%s'%(i,'L' if k<0 else 'R')
         m=w/4*k
+        if name.startswith("SALA"):
+            class_leaf(m,w/2,k,c)
+            continue
         box(m,0,.16,w/2-.1,1.45,58.65,c)
         box(m,0,3,w/2-3,1.59,22,trim)
         box(m,0,4,w/2-4,1.74,20,c)
@@ -148,19 +155,6 @@ for i,(x,y,r,w,name,c) in enumerate(doors):
             for z in (21,32):box(k*2.5,t,z,.8,1,.8,brass)
     frame(0,0)
 
-def desk():
-    box(0,0,18,22,14,1.35,'cea65e')
-    box(0,0,17,21,13,1,wood)
-    box(0,0,13,19,11,.6,steel)
-    box(0,-5.3,13,19,.6,4,navy)
-    for k in (-9,9):
-        for j in (-5,5):
-            rod((k,j,.28),(k,j,17),.53,steel)
-            disk(k,j,.1,.68,ink,1,8)
-        box(k,0,13,.5,11,4,steel)
-    box(3,1,19.36,7,9,.46,'ede4cd')
-    box(-.3,1,19.85,.45,9,.12,red)
-    rod((-7,-4,19.6),(-4,3,19.6),.19,gold)
 def bank(x,y,n):
     for i in range(n):
         for j in range(3):
@@ -190,33 +184,7 @@ def window(x,y,w,angle,c):
             for z,t in [(9,10),(10,11),(11,31),(31,33),(33,68)]:
                 face([fold(j,z),fold(j+1,z),fold(j+1,t),fold(j,t)],gold if z in (10,31) else c,.75+.25*sin(j*1.5))
     frame(0,0)
-for i in range(2):
-    zone='Sala2'+'AB'[i];x=1227.5+345*i
-    for a in range(4):
-        for b in range(4):
-            q=x+(a-1.5)*64;t=275+b*62
-            place(desk,q,t);place(models.chair,q+sin(b+a),t+16,0,.09*cos(a*4+b),0)
-            furniture(q,t+6,23,28)
-    for k in (-1,1):
-        box(x+49*k,163,23,98,4,41,wood)
-        box(x+49*k,165,24.6,95,1,38,'154c48')
-    box(x,166,23,201,4,1.5,brass)
-    for n in range(5):box(x+48+n*6,167,24.5,3,.75,.65,[cream,'edc469'][n%2])
-    sign(x-48,166,49,['QUEM FALTOU HOJE?','AULA  02    /    LÓGICA'][i],7)
-    for j in range(5):box(x-50,166,43-j*3,60-j*5,.1,.23,cream)
-    sign(x+48,166,44,'2 – '+'AB'[i],19,gold)
-    box(x+32,203,.2,44,18,24,wood);box(x+32,203,24,46,20,2,'d39c62')
-    for a in range(4):box(x+42,204,26+a*1.4,9,13,1.33,[red,navy,cream,jade][a])
-    furniture(x+32,203,46,20)
-    for j in range(3):window(x-172.5,257+117*j,100,-pi/2,['374e89',wine][i])
-    frame(x,580,pi);bank(-85,12,11);frame(0,0)
-    screen(x-122,191,.42);camera(x+144,190)
-    for k in (-1,1):place(models.pot,x+146*k,545)
-    frame(x+172.5,340,pi/2);box(0,2,28,88,2,33,wood);box(0,3.4,29,85,1,31,'42625b')
-    for j in range(6):
-        box(j*13-32,4.1,36+j%2*3,11,.25,16,cream)
-        for m in range(4):box(j*13-32,4.34,39+m*2+j%2*3,7,.1,.32,steel)
-    frame(0,0)
+for i in range(2):classroom(i,1227.5+345*i)
 zone='Docentes'
 window(908,160,125,0,'48406b')
 box(906,297,18,156,47,2.5,'854332')

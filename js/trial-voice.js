@@ -38,7 +38,7 @@ export function speakerFor(seats, presence, session, now) {
     requests:queue.map(q=>q.id)
   };
 }
-import {microphone,disposeMic} from "./voice-audio.js?v=call2";
+import {microphone,disposeMic} from "./voice-audio.js?v=call3";
 export function VoiceControls({ publish, locked, configuring, line, audio, settings }) {
   const [mic, setMic] = useState("off"),
     [speaking, show] = useState(false),
@@ -65,7 +65,11 @@ export function VoiceControls({ publish, locked, configuring, line, audio, setti
   function hold(value) {
     if(value && blocked.current)return;
     manual.current = value;
-    if(handle.current)handle.current.manual=value;
+    const job=handle.current;
+    if(job){
+      job.manual=value;
+      job.updateGate?.();
+    }
     sync();
   }
   function stop() {
@@ -102,16 +106,18 @@ export function VoiceControls({ publish, locked, configuring, line, audio, setti
     const down = (e) => {
       if (
         e.code !== "Space" ||
-        e.repeat ||
         blocked.current ||
         e.altKey ||
         e.ctrlKey ||
         e.metaKey ||
-        e.target.closest("input,textarea,select,button,a,[contenteditable]")
+        e.defaultPrevented ||
+        e.target.closest("input,textarea,select,a,[contenteditable]") ||
+        (e.target.closest("button") &&
+          !e.target.closest(".speech-line[aria-pressed=true],.face-slot,.hud-actions,.hud-name"))
       )
         return;
       e.preventDefault();
-      hold(true);
+      if(!e.repeat)hold(true);
     };
     const up = (e) => {
       if (e.code === "Space") hold(false);
@@ -177,7 +183,7 @@ export function VoiceControls({ publish, locked, configuring, line, audio, setti
         { "aria-hidden": true },
         ...[0, 1, 2, 3, 4].map((i) => h("i", { key: i })),
       ),
-      speaking ? "Falando" : mic==="on"&&audio.link?"Falar":"Indicar fala",
+      speaking ? (mic==="on"?"Falando":"Indicando fala") : mic==="on"&&audio.link?"Falar":"Indicar fala",
       h("kbd", null, "Espaço"),
     ),
     h(
@@ -209,7 +215,9 @@ export function VoiceControls({ publish, locked, configuring, line, audio, setti
       mic === "pending" ? "Cancelar" : mic === "on" ? (audio.link?(audio.options.mode==="ptt"?"Por tecla":"Ao vivo"):"Detecção") : (audio.link?"Ligar mic":"Entrar no áudio"),
     ),
     h("button",{className:"voice-settings",onClick:settings,title:"Configurar voz","aria-label":"Configurar voz"},audio.link?(audio.status.startsWith("Reconectando")?"Reconectando…":"Áudio ✓"):"Voz"),
-    line && h("button",{type:"button",className:"speech-line",onClick:line.toggle,"aria-pressed":line.queued},line.label),
+    line && h("button",{type:"button",className:"speech-line",onClick:e=>{e.currentTarget.blur();line.toggle()},"aria-pressed":line.queued},line.label),
+    speaking && mic==="off" && !notice && h("small",{role:"status"},
+      audio.link?"Microfone desligado. Clique em Ligar mic para transmitir.":"Sem transmissão. Entre no áudio e ligue o microfone."),
     notice && h("small", { role: "status", onClick: () => note("") }, notice),
   );
 }

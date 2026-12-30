@@ -713,7 +713,7 @@ async function main() {
     assert.equal(await second.evaluate(()=>window.cues.filter(x=>["024","026"].includes(x)).length),poseCount);
     console.log("Talking expression keeps the speaker unchanged and background changes are silent");
     // Synthetic, silent input. The test never requests access to a real microphone.
-    await p.evaluate(() => {
+    for(const participant of [p,second])await participant.evaluate(() => {
       navigator.mediaDevices.getUserMedia = async () => {
         const ctx = new AudioContext(),
           tone = ctx.createOscillator(),
@@ -796,6 +796,39 @@ async function main() {
       await p.locator(".mic-toggle").click();
       await p.evaluate(()=>window.testMic.close());
       console.log("Push to talk with synthetic microphone OK");
+      await second.locator(".voice-settings").click();
+      await second.locator(".audio-field select").nth(1).selectOption("ptt");
+      await second.keyboard.press("Escape");
+      await second.locator(".mic-toggle").click();
+      await second.locator('.mic-toggle[aria-pressed=true]').waitFor();
+      await line(second).click();
+      await line(second).filter({hasText:"Encerrar fala"}).waitFor();
+      await line(p).click();
+      await line(p).filter({hasText:"Sair da fila"}).waitFor();
+      const incoming=async()=>p.evaluate(async()=>{
+        const stats=await window.rtc[0].getStats();
+        return [...stats.values()].find(s=>s.type==="inbound-rtp")?.totalAudioEnergy||0;
+      });
+      const before=await incoming();
+      await second.keyboard.down("Space");
+      await second.locator(".court-voice[data-speaking=true]").waitFor({timeout:3000});
+      await p.waitForFunction(async baseline=>{
+        const stats=await window.rtc[0].getStats();
+        return [...stats.values()].some(s=>s.type==="inbound-rtp" && s.totalAudioEnergy>baseline);
+      },before);
+      await line(second).filter({hasText:"Encerrar fala"}).waitFor();
+      await second.keyboard.up("Space");
+      await line(p).filter({hasText:"Encerrar fala"}).waitFor();
+      await focused(second,"target");
+      await p.waitForTimeout(500);
+      const after=await incoming();
+      await p.waitForTimeout(400);
+      assert.ok((await incoming())-after<0.00001);
+      await line(p).click();
+      await line(second).filter({hasText:"Entrar na fila"}).waitFor();
+      await second.locator(".mic-toggle").click();
+      await second.evaluate(()=>window.testMic.close());
+      console.log("Queued player Space transmits to peer, silences and passes turn OK");
     }
     await second.keyboard.down("Space");
     await focused(p, "hero");

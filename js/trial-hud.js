@@ -1,6 +1,6 @@
 import {playerSprite} from "./test-sprites.js";
-import {useCourtAudio,VoicePanel,icon} from "./voice-audio.js?v=call2";
-import { VoiceControls } from "./trial-voice.js?v=call2";
+import {useCourtAudio,VoicePanel,icon} from "./voice-audio.js?v=call3";
+import { VoiceControls } from "./trial-voice.js?v=call3";
 import {OpeningTitle} from "./trial-opening.js?v=motion4";
 import React, { useEffect, useState } from "react";
 

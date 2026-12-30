@@ -89,6 +89,14 @@ export async function microphone(job,opt,fx,local,levels){
   job.adjust(opt,fx);
   const buffer=new Float32Array(meter.fftSize);
   let last=-1000,active=false,passing=false;
+  // Open push-to-talk on the input event, even during a slow render frame.
+  job.updateGate=()=>{
+    const pass=!!(local?active:job.manual||(opt.mode==="auto" && active));
+    if(passing===pass)return;
+    passing=pass;
+    gate.gain.setTargetAtTime(pass?(local ? .52:1):0,ctx.currentTime,pass ? .004:.018);
+  };
+  job.updateGate();
   job.timer=setInterval(()=>{
     meter.getFloatTimeDomainData(buffer);
     let sum=0;
@@ -97,8 +105,7 @@ export async function microphone(job,opt,fx,local,levels){
     if(db>opt.gate-(active?4:0))last=now;
     active=now-last<620;
     levels(active,db);
-    const pass=local?active:job.manual||(opt.mode==="auto" && active);
-    if(passing!==!!pass){passing=!!pass;gate.gain.setTargetAtTime(pass ? (local ? .52 : 1) : 0,ctx.currentTime,pass ? .004 : .018)}
+    job.updateGate();
   },25);
 }
 export function disposeMic(job){

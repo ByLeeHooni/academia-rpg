@@ -1,5 +1,5 @@
 import { tableActions } from "./table-actions.js?v=shared2";
-import {tablePresence} from "./table-presence.js?v=motion3";
+import { tablePresence } from "./table-presence.js?v=motion3";
 import { createLibrary, applyAsset } from "./table-library.js?v=manual1";
 import { flatPick } from "./table-hit.js?v=world1";
 import {
@@ -160,6 +160,7 @@ function historyButtons() {
 }
 function save() {
   historyButtons();
+  if (id && master && !demo) sendPose?.changed?.();
   if (db && !demo && !shared)
     try {
       const tx = db.transaction("tables", "readwrite");
@@ -203,9 +204,10 @@ const actions = tableActions(
 function syncGateButton() {
   const open = !!actions.values.door32;
   $("stairGate").setAttribute("aria-pressed", String(open));
-  $("stairGate").textContent = (open ? "Fechar" : "Abrir") + " grade do 2º andar";
+  $("stairGate").textContent =
+    (open ? "Fechar" : "Abrir") + " grade do 2º andar";
 }
-if(id&&!demo)actions.play=(key,value)=>sendPose?.activity(key,value);
+if (id && !demo) actions.play = (key, value) => sendPose?.activity(key, value);
 actions.canControlGate = () => master;
 $("stairGate").onclick = () => {
   if (!master || !floorOne()) return;
@@ -526,6 +528,53 @@ function url(file) {
   if (!urls.has(file)) urls.set(file, URL.createObjectURL(file));
   return urls.get(file);
 }
+let marks = [];
+function inkState() {
+  return marks.length
+    ? { ...state, lines: [...state.lines, ...marks.map((m) => m.points)] }
+    : state;
+}
+function updateMarks(msg, uid) {
+  if (msg.all) marks = msg.all;
+  if (msg.mark) marks.push(msg.mark);
+  if (msg.eraseMark)
+    marks = marks.filter(
+      (m) => msg.eraseMark !== "all" && m.id !== msg.eraseMark,
+    );
+  $("ink")
+    .querySelectorAll(".annotation")
+    .forEach((el) => el.remove());
+  for (const m of marks) {
+    m.mine = m.uid === uid;
+    stroke(m.points).classList.add("annotation");
+  }
+  drawWalls();
+}
+function projectPoint([x, y, z]) {
+  return board.hidden
+    ? volume.projectPointer([x, y, z])
+    : [
+        view.clientWidth / 2 + dx + ((x - 800) * w) / 1600,
+        view.clientHeight / 2 + dy + ((y - 450) * h) / 900,
+      ];
+}
+function pulseAt(coords) {
+  const ring = document.createElement("div");
+  ring.className = "ping";
+  view.append(ring);
+  const until = performance.now() + 1700;
+  function placePing() {
+    if (performance.now() > until) return ring.remove();
+    const pos = projectPoint(coords);
+    ring.hidden = !pos;
+    if (pos) {
+      ring.style.left = pos[0] + "px";
+      ring.style.top = pos[1] + "px";
+    }
+    requestAnimationFrame(placePing);
+  }
+  placePing();
+}
 function stroke(points, wall = false) {
   const el = document.createElementNS("http://www.w3.org/2000/svg", "polyline");
   for (const [a, b] of Object.entries({
@@ -593,6 +642,7 @@ function render() {
   $("lines").setAttribute("aria-pressed", state.grid);
   $("ink").replaceChildren();
   state.lines.forEach((line) => stroke(line));
+  for (const mark of marks) stroke(mark.points).classList.add("annotation");
   drawWalls();
   $("pieces").replaceChildren();
   $("mapList").replaceChildren(new Option("Localizar mapa…", ""));
@@ -626,15 +676,16 @@ function drawWalls() {
   const show = !shared && ["wall", "erase", "map"].includes(tool);
   const visible = show ? walls(state).map(({ points }) => points) : [];
   for (const line of visible) stroke(line, true);
-  if (board.hidden) volume.draw(state, visible);
+  if (board.hidden) volume.draw(inkState(), visible);
 }
 function mode(t) {
-  if (shared && (t === "wall" || t === "map")) return;
+  if (shared && ["wall", "map"].includes(t)) return;
   clearHover();
   tool = t;
   for (const b of document.querySelectorAll("[data-tool]"))
     b.setAttribute("aria-pressed", b.dataset.tool === t);
-  view.style.cursor = t === "select" || t === "hand" ? "var(--my-pointer, grab)" : "crosshair";
+  view.style.cursor =
+    t === "select" || t === "hand" ? "var(--my-pointer, grab)" : "crosshair";
   board.dataset.tool = t;
   $("mapList").hidden = t !== "map";
   if (
@@ -651,6 +702,7 @@ function mode(t) {
 for (const b of document.querySelectorAll("[data-tool]"))
   b.onclick = () => mode(b.dataset.tool);
 $("lines").onclick = () => {
+  if (shared) return;
   remember();
   state.grid = !state.grid;
   render();
@@ -758,14 +810,8 @@ const library = createLibrary({
       render();
       save();
     }
-    if (publish && sendPose?.refresh) {
-      try {
-        if (await sendPose.refresh(items))
-          return "Arquivo atualizado na mesa e na campanha.";
-      } catch {
-        return "Atualizado localmente. Não foi possível sincronizar. Publique o cenário novamente.";
-      }
-    }
+    if (changed && publish && id && master)
+      return "Arquivo atualizado. Sincronizando na campanha.";
     return "Arquivo atualizado na Biblioteca e nas cópias da mesa.";
   },
 });
@@ -878,6 +924,7 @@ $("help").onclick = () => $("guide").showModal();
 $("reset").onclick = () => {
   remember();
   state = empty();
+  if (master && marks.length) sendPose?.annotate({ eraseMark: "all" });
   selected = -1;
   render();
   save();
@@ -911,6 +958,14 @@ view.onpointerdown = (e) => {
     action = selected >= 0 ? "piece" : dimension === "space" ? "orbit" : "pan";
   }
   if (action === "ping") {
+    if (id && !demo) {
+      const pos = board.hidden ? volume.pointerAt(e) : [x, y, 0];
+      if (pos) {
+        pulseAt(pos);
+        sendPose?.annotate({ signal: pos });
+      }
+      return;
+    }
     const ring = document.createElement("div");
     ring.className = "ping";
     ring.style.left = e.clientX + "px";
@@ -932,8 +987,8 @@ view.onpointerdown = (e) => {
         return;
       }
     }
-    const hits = state.lines
-      .map((points, i) => ({
+    const hits = inkState()
+      .lines.map((points, i) => ({
         i,
         d: points.reduce(
           (min, [a, b]) =>
@@ -944,8 +999,11 @@ view.onpointerdown = (e) => {
           Infinity,
         ),
       }))
+      .filter((hit) => !shared || marks[hit.i - state.lines.length]?.mine)
       .sort((a, b) => a.d - b.d);
     if (hits[0]?.d < 20) {
+      const mark = marks[hits[0].i - state.lines.length];
+      if (mark) return sendPose?.annotate({ eraseMark: mark.id });
       remember();
       state.lines.splice(hits[0].i, 1);
       render();
@@ -1055,7 +1113,7 @@ view.onpointermove = (e) => {
     d.el.setAttribute("points", d.points.join(" "));
     if (board.hidden)
       volume.draw(
-        state,
+        inkState(),
         d.action === "wall"
           ? [...walls(state).map((w) => w.points), d.points]
           : [],
@@ -1075,6 +1133,15 @@ view.onlostpointercapture = (e) => {
     remember();
     addWall(state, d.points);
     save();
+  } else if (shared && d.action === "pen" && d.points.length > 1) {
+    d.el?.remove();
+    const count = Math.min(256, d.points.length);
+    const mark = Array.from({ length: count }, (_, i) =>
+      d.points[Math.round((i * (d.points.length - 1)) / (count - 1))].map(
+        (n) => Math.round(n * 100) / 100,
+      ),
+    );
+    sendPose?.annotate({ mark });
   } else if (d.action === "pen" && d.points.length > 1) {
     remember();
     state.lines.push(d.points);
@@ -1290,7 +1357,7 @@ addEventListener(
     const key = e.key.toLowerCase();
     if (key === "home") {
       e.preventDefault();
-      if(!e.repeat) $("fit").click();
+      if (!e.repeat) $("fit").click();
       return;
     }
     if (key === "f") {
@@ -1437,6 +1504,7 @@ mode("select");
 render();
 historyButtons();
 if (id && !demo) {
+  let receivedMap = false;
   const apply = (fn) => {
     if (drag || document.querySelector("#properties input:active")) {
       setTimeout(() => apply(fn), 100);
@@ -1444,13 +1512,19 @@ if (id && !demo) {
     }
     fn();
   };
-  import("./table-room.js?v=shared2")
+  import("./table-room.js?v=sync3")
     .then(({ connectTable }) => {
       sendPose = connectTable(id, {
-        presence:tablePresence(view,()=>volume?.invalidate(),e=>board.hidden ? volume.pointerAt(e) : [...point(e),0],
-        ([x,y,z])=>board.hidden?volume.projectPointer([x,y,z]):[view.clientWidth/2+dx+(x-800)*w/1600,view.clientHeight/2+dy+(y-450)*h/900]),
+        presence: tablePresence(
+          view,
+          () => volume?.invalidate(),
+          (e) => (board.hidden ? volume.pointerAt(e) : [...point(e), 0]),
+          projectPoint,
+        ),
+        signal: pulseAt,
+        marks: updateMarks,
         notify,
-        activity:actions.receive,
+        activity: actions.receive,
         interact: actions.update,
         directory: actions.directory,
         refreshBuiltins: (pieces) => library.sync(pieces, true),
@@ -1502,10 +1576,16 @@ if (id && !demo) {
           place($("pieces").children[i], p);
           if (i === selected) select(i);
         },
-        showScene: (data) =>
+        showScene: (data, owner) =>
           apply(() => {
-            const initial = !shared || !floorOne();
-            shared = true;
+            const initial =
+              !receivedMap ||
+              (!floorOne() &&
+                data.pieces.some(
+                  (p) => p.assetId === "school-1F" && !p.custom,
+                ));
+            receivedMap = true;
+            shared = !owner;
             state = upgrade(data);
             if (initial && floorOne() && dimension !== "space")
               fitFloor(floorOne());
@@ -1513,16 +1593,18 @@ if (id && !demo) {
               volume.enterRoom(floorOne());
             selected = -1;
             past.length = future.length = 0;
-            document.body.classList.add("shared");
+            document.body.classList.toggle("shared", shared);
             document.querySelector(".brand small").textContent =
               "Mesa da campanha";
-            mode("select");
+            if (initial) mode("select");
             render();
             historyButtons();
             // The 2D floor plan is a static preview. Enter the actual shared
             // building on arrival, without overriding later changes of view.
-            if (initial && floorOne() && dimension === "flat") $("space").click();
-            notify("Cenário do mestre carregado.");
+            if (initial && floorOne() && dimension === "flat")
+              $("space").click();
+            if (initial && state.pieces.length)
+              notify("Mapa da campanha carregado.");
           }),
       });
     })

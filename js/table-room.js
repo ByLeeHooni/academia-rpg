@@ -1,5 +1,4 @@
 import { auth, onAuthStateChanged } from "./firebase/firebase.js?v=session2";
-import { applyAsset } from "./table-library.js?v=tower1";
 
 const $ = (id) => document.getElementById(id);
 const fields = ({ card, x, y, rotation = 0, pitch = 0, size }) => ({
@@ -35,28 +34,30 @@ function pack(state) {
   const header = new TextEncoder().encode(JSON.stringify(info));
   const length = new DataView(new ArrayBuffer(4));
   length.setUint32(0, header.length);
-  return new Blob([length, header, ...assets]);
+  return { layout: new Blob([length, header]), assets };
 }
-async function unpack(blob) {
+async function unpack(blob, cached) {
   const length = new DataView(await blob.slice(0, 4).arrayBuffer()).getUint32(
     0,
   );
   if (length > 4000000) throw Error();
   let end = 4 + length;
   const info = JSON.parse(await blob.slice(4, end).text());
-  const files = info.files.map(([size, mime]) => {
-    if (!Number.isSafeInteger(size) || size < 1 || end + size > blob.size)
-      throw Error();
-    const part = blob.slice(
-      end,
-      end + size,
-      ["image/png", "image/jpeg", "image/webp"].includes(mime)
-        ? mime
-        : "application/octet-stream",
-    );
-    end += size;
-    return part;
-  });
+  const files =
+    cached ||
+    info.files.map(([size, mime]) => {
+      if (!Number.isSafeInteger(size) || size < 1 || end + size > blob.size)
+        throw Error();
+      const part = blob.slice(
+        end,
+        end + size,
+        ["image/png", "image/jpeg", "image/webp"].includes(mime)
+          ? mime
+          : "application/octet-stream",
+      );
+      end += size;
+      return part;
+    });
   function checkWalls(lines = []) {
     if (
       !Array.isArray(lines) ||
@@ -135,14 +136,19 @@ async function unpack(blob) {
   )
     throw Error();
   return {
-    aspect:
-      Number.isFinite(info.aspect) && info.aspect > 0 ? info.aspect : undefined,
-    walls: checkWalls(info.walls),
-    map: info.map ? piece(info.map) : null,
-    pieces,
-    grid: !!info.grid,
-    lines: info.lines,
-    hall: !!info.hall,
+    files,
+    data: {
+      aspect:
+        Number.isFinite(info.aspect) && info.aspect > 0
+          ? info.aspect
+          : undefined,
+      walls: checkWalls(info.walls),
+      map: info.map ? piece(info.map) : null,
+      pieces,
+      grid: !!info.grid,
+      lines: info.lines,
+      hall: !!info.hall,
+    },
   };
 }
 export function connectTable(
@@ -162,6 +168,8 @@ export function connectTable(
     activity,
     spawn,
     presence,
+    signal,
+    marks,
   },
 ) {
   const status = $("partyStatus"),
@@ -176,7 +184,7 @@ export function connectTable(
     epoch = 0,
     attempt = 0,
     revision = 0,
-    published = false,
+    dirty = false,
     ready = false,
     last = 0;
   const images = new Map();
@@ -189,7 +197,7 @@ export function connectTable(
         body,
       },
     );
-    if (!r.ok) throw Error();
+    if (!r.ok) throw Object.assign(Error(), { status: r.status });
     return r;
   }
   async function image(card) {
@@ -218,26 +226,115 @@ export function connectTable(
       );
     return images.get(card);
   }
+  const source = crypto.randomUUID(),
+    message = $("sceneStatus");
+  let rev = "",
+    assetKey = "",
+    files = [],
+    saving = false,
+    timer,
+    loading = false,
+    retries = 0;
   async function loadScene() {
     const r = ++revision;
+    loading = true;
+    message.textContent = "Carregando mapa…";
     try {
-      const data = await unpack(await (await request("")).blob());
+      const response = await request(assetKey ? "&cached=" + assetKey : "");
+      const { data, files: received } = await unpack(
+        await response.blob(),
+        response.headers.get("X-Layout") === "1" ? files : null,
+      );
       try {
         await refreshBuiltins(data.pieces);
-      } catch {
-        /* The published snapshot includes a working copy of every file. */
-      }
-      if (r === revision && ready) {
-        loaded = true;
-        showScene(data);
-      }
+      } catch {}
+      if (r !== revision || !ready) return;
+      rev = response.headers.get("X-Scene") || "";
+      assetKey = response.headers.get("X-Assets") || "";
+      files = received;
+      loaded = true;
+      dirty = false;
+      showScene(data, role === "master");
+      message.textContent = "Mapa sincronizado";
     } catch {
-      notify("Não foi possível abrir o cenário publicado.");
+      if (r !== revision) return;
+      notify("Não foi possível abrir o mapa. Tentando novamente…");
+      clearTimeout(timer);
+      timer = setTimeout(() => {
+        if (ready && revision === r) loadScene();
+      }, 4000);
+    } finally {
+      if (r === revision) loading = false;
+    }
+  }
+  function changed() {
+    if (role !== "master") return;
+    dirty = true;
+    message.textContent = "Sincronizando mapa…";
+    clearTimeout(timer);
+    timer = setTimeout(flush, 300);
+  }
+  async function flush() {
+    if (saving || !dirty || !ready || role !== "master" || loading) return;
+    clearTimeout(timer);
+    const next = pack(scene());
+    const patch =
+      assetKey &&
+      files.length === next.assets.length &&
+      files.every((f, i) => next.assets[i] === f);
+    const body = patch ? next.layout : new Blob([next.layout, ...next.assets]);
+    if (
+      next.assets.reduce((bytes, file) => bytes + file.size, next.layout.size) >
+        32 * 1024 * 1024 ||
+      next.layout.size > 4000004
+    ) {
+      message.textContent = "Mapa acima do limite. Reduza os arquivos.";
+      return notify(message.textContent);
+    }
+    saving = true;
+    dirty = false;
+    try {
+      const response = await request(
+        "&publish=1&base=" +
+          rev +
+          "&source=" +
+          source +
+          (patch ? "&layout=" + assetKey : ""),
+        body,
+      );
+      const saved = await response.json();
+      rev = saved.rev;
+      assetKey = saved.assets;
+      files = next.assets;
+      loaded = true;
+      retries = 0;
+      if (!dirty) message.textContent = "Mapa sincronizado";
+    } catch (e) {
+      if (e.status === 409) {
+        notify(
+          "Outra sessão atualizou o mapa. Carregando a versão da campanha.",
+        );
+        dirty = false;
+        await loadScene();
+      } else {
+        dirty = true;
+        retries++;
+        message.textContent = "Sem sincronização. Tentando novamente…";
+        if (retries === 1) notify(message.textContent);
+      }
+    } finally {
+      saving = false;
+      if (dirty && ready) {
+        clearTimeout(timer);
+        timer = setTimeout(
+          flush,
+          retries ? Math.min(15000, 1000 * retries) : 50,
+        );
+      }
     }
   }
   let pending = new Map();
-  async function sync({ poses, cards, hasScene }) {
-    published = hasScene;
+  async function sync({ poses, cards, hasScene, mapRevision = "" }) {
     const guard = ++epoch;
     roster = cards;
     available = cards.filter((c) => c.uid === user.uid);
@@ -259,7 +356,31 @@ export function connectTable(
     $("publishBox").hidden = role !== "master";
     $("partyOpen").hidden = false;
     status.textContent = poses.length + " em jogo";
-    if (hasScene && !loaded && role !== "master") loadScene();
+    if (!loaded && !loading) {
+      if (dirty && role === "master" && mapRevision === rev) {
+        loaded = true;
+        flush();
+      } else if (hasScene) loadScene();
+      else {
+        loaded = true;
+        message.textContent =
+          role === "master"
+            ? "Sincronização automática ativa"
+            : "Aguardando o mapa do mestre";
+        if (role === "master") {
+          const local = scene();
+          if (
+            local.pieces.length ||
+            local.lines.length ||
+            local.walls.length ||
+            local.hall ||
+            local.grid
+          )
+            changed();
+        } else
+          showScene({ pieces: [], lines: [], walls: [], grid: false }, false);
+      }
+    }
     pending = new Map();
     try {
       const players = await Promise.all(
@@ -313,6 +434,10 @@ export function connectTable(
         ws.send(JSON.stringify({ table: id, live: true }));
         return;
       }
+      if (msg.signal) return signal(msg.signal);
+      if (msg.markLimit)
+        return notify("Limite de desenhos atingido. Apague alguns traços.");
+      if (msg.mark || msg.eraseMark) return marks(msg, user.uid);
       if (msg.online) return presence.update(msg.online, user.uid);
       if (msg.cursor !== undefined) return presence.receive(msg);
       if (msg.role) {
@@ -348,6 +473,7 @@ export function connectTable(
           (roomNumber, occupant) => send({ roomNumber, occupant }),
           msg.refreshPortraits,
         );
+        marks({ all: msg.sync.marks || [] }, user.uid);
         activity(msg.sync.activities || {}, msg.sync.serverTime);
         interact?.(msg.sync.objects);
         atmosphere(msg.sync.level ?? 0);
@@ -360,7 +486,8 @@ export function connectTable(
         pending.set(msg.pose.card, msg.pose);
         move(msg.pose);
       }
-      if (msg.scene && role !== "master") loadScene();
+      if (msg.scene && msg.source !== source && (!msg.rev || msg.rev !== rev))
+        loadScene();
       if (msg.error) notify("Você só pode movimentar sua própria ficha.");
     };
     ws.onclose = (e) => {
@@ -370,6 +497,9 @@ export function connectTable(
       ready = false;
       epoch++;
       loaded = false;
+      loading = false;
+      revision++;
+      clearTimeout(timer);
       images.clear();
       status.textContent = "Desconectado";
       if (e.code === 1008) {
@@ -396,7 +526,14 @@ export function connectTable(
     ready = false;
     roleChanged(null);
     directory({ cards: [] });
-    published = false;
+    if (user?.uid !== u?.uid) {
+      dirty = false;
+      files = [];
+      rev = assetKey = "";
+    }
+    loaded = loading = false;
+    revision++;
+    clearTimeout(timer);
     user = u;
     epoch++;
     images.clear();
@@ -438,40 +575,20 @@ export function connectTable(
     send({ leave: true });
     $("team").close();
   };
-  $("publish").onclick = async () => {
+  $("publish").onclick = () => {
     $("team").close();
-    const data = pack(scene());
-    if (data.size > 32 * 1024 * 1024) return notify("O cenário excede 32 MB.");
-    $("publish").disabled = true;
-    try {
-      await request("&publish=1", data);
-      published = true;
-      notify("Cenário publicado para a campanha.");
-    } catch {
-      notify("Não foi possível publicar o cenário.");
-    } finally {
-      $("publish").disabled = false;
-    }
+    changed();
+    flush();
   };
+  window.addEventListener("pagehide", () => flush());
   const sendPose = (piece, final = true) => {
     if (!piece?.mine) return;
     if (!final && performance.now() - last < 95) return;
     last = performance.now();
     send({ ...fields(piece), final });
   };
-  // Patch the published snapshot, never the master's other unpublished edits.
-  sendPose.refresh = async (items) => {
-    if (!published || role !== "master") return false;
-    const saved = await unpack(await (await request("")).blob());
-    let changed = false;
-    for (const piece of saved.pieces)
-      for (const item of items) changed = applyAsset(piece, item) || changed;
-    if (!changed) return false;
-    const data = pack(saved);
-    if (data.size > 32 * 1024 * 1024) throw Error();
-    await request("&publish=1", data);
-    return true;
-  };
+  sendPose.changed = changed;
+  sendPose.annotate = send;
   sendPose.interact = (use, value) => send({ use, value });
   sendPose.activity = (activity, value) => send({ activity, value });
   sendPose.level = (level) => send({ level });

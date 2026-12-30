@@ -14,7 +14,7 @@ function access(sql, id, uid) {
 }
 function init(sql) {
   sql.exec(
-    "CREATE TABLE IF NOT EXISTS table_activities(camp TEXT,control TEXT,event TEXT NOT NULL,PRIMARY KEY(camp,control));CREATE TABLE IF NOT EXISTS table_dorms(camp TEXT,room INTEGER,card TEXT,PRIMARY KEY(camp,room),UNIQUE(camp,card));CREATE TABLE IF NOT EXISTS table_controls(camp TEXT,control TEXT,value INTEGER NOT NULL,PRIMARY KEY(camp,control));CREATE TABLE IF NOT EXISTS table_atmosphere(camp TEXT PRIMARY KEY,level INTEGER NOT NULL);CREATE TABLE IF NOT EXISTS table_players(camp TEXT,uid TEXT,pose TEXT,PRIMARY KEY(camp,uid));CREATE TABLE IF NOT EXISTS table_assets(camp TEXT,part INTEGER,data BLOB,PRIMARY KEY(camp,part))",
+    "CREATE TABLE IF NOT EXISTS table_marks(camp TEXT,id TEXT,uid TEXT,points TEXT,PRIMARY KEY(camp,id));CREATE TABLE IF NOT EXISTS table_versions(camp TEXT PRIMARY KEY,rev TEXT,assets TEXT);CREATE TABLE IF NOT EXISTS table_activities(camp TEXT,control TEXT,event TEXT NOT NULL,PRIMARY KEY(camp,control));CREATE TABLE IF NOT EXISTS table_dorms(camp TEXT,room INTEGER,card TEXT,PRIMARY KEY(camp,room),UNIQUE(camp,card));CREATE TABLE IF NOT EXISTS table_controls(camp TEXT,control TEXT,value INTEGER NOT NULL,PRIMARY KEY(camp,control));CREATE TABLE IF NOT EXISTS table_atmosphere(camp TEXT PRIMARY KEY,level INTEGER NOT NULL);CREATE TABLE IF NOT EXISTS table_players(camp TEXT,uid TEXT,pose TEXT,PRIMARY KEY(camp,uid));CREATE TABLE IF NOT EXISTS table_assets(camp TEXT,part INTEGER,data BLOB,PRIMARY KEY(camp,part))",
   );
 }
 function roster(sql, id) {
@@ -69,6 +69,13 @@ function snapshot(sql, table) {
         ?.level ?? 0,
     poses,
     cards,
+    marks: Array.from(
+      sql.exec("SELECT id,uid,points FROM table_marks WHERE camp=?", table),
+      (m) => ({ ...m, points: JSON.parse(m.points) }),
+    ),
+    mapRevision:
+      [...sql.exec("SELECT rev FROM table_versions WHERE camp=?", table)][0]
+        ?.rev || "",
     hasScene: !![
       ...sql.exec("SELECT 1 FROM table_assets WHERE camp=? LIMIT 1", table),
     ].length,
@@ -169,6 +176,60 @@ export function tableMessage(game, ws, state, packet) {
     return;
   }
   if (packet?.ping) return;
+  const coord = (n) => Number.isFinite(n) && Math.abs(n) < 1e9;
+  if (packet?.signal !== undefined) {
+    const { signal } = packet;
+    if (
+      !Array.isArray(signal) ||
+      signal.length !== 3 ||
+      !signal.every(coord) ||
+      Date.now() - (state.signalAt || 0) < 450
+    )
+      return;
+    ws.serializeAttachment({ ...state, signalAt: Date.now() });
+    return publish(game, table, { signal }, ws);
+  }
+  if (packet?.mark !== undefined) {
+    const points = packet.mark;
+    if (
+      !Array.isArray(points) ||
+      points.length < 2 ||
+      points.length > 256 ||
+      !points.every((p) => Array.isArray(p) && p.length === 2 && p.every(coord))
+    )
+      return;
+    if (
+      [...sql.exec("SELECT count(*) n FROM table_marks WHERE camp=?", table)][0]
+        .n >= 128
+    )
+      return send({ markLimit: true });
+    const id = crypto.randomUUID();
+    sql.exec(
+      "INSERT INTO table_marks VALUES(?,?,?,?)",
+      table,
+      id,
+      uid,
+      JSON.stringify(points),
+    );
+    return publish(game, table, { mark: { id, uid, points } });
+  }
+  if (packet?.eraseMark !== undefined) {
+    const id = packet.eraseMark;
+    if (id === "all" && role === "master")
+      sql.exec("DELETE FROM table_marks WHERE camp=?", table);
+    else if (valid(id)) {
+      const row = [
+        ...sql.exec(
+          "SELECT uid FROM table_marks WHERE camp=? AND id=?",
+          table,
+          id,
+        ),
+      ][0];
+      if (!row || (role !== "master" && row.uid !== uid)) return;
+      sql.exec("DELETE FROM table_marks WHERE camp=? AND id=?", table, id);
+    } else return;
+    return publish(game, table, { eraseMark: id });
+  }
   if (
     state.live &&
     typeof packet?.color === "string" &&
@@ -395,27 +456,68 @@ export async function tableFile(game, uid, req) {
       : null;
     return Response.json({ sprite: frame?.dataUrl || null });
   }
+  const version = () =>
+    [
+      ...sql.exec("SELECT rev,assets FROM table_versions WHERE camp=?", table),
+    ][0] || { rev: "", assets: "" };
   if (params.has("publish")) {
     if (role !== "master") return denied();
     const bytes = await req.arrayBuffer();
-    if (!bytes.byteLength || bytes.byteLength > 32 * 1024 * 1024)
+    if (bytes.byteLength < 4 || bytes.byteLength > 32 * 1024 * 1024)
       return new Response(null, { status: 413 });
     if (access(sql, table, uid) !== "master") return denied();
+    const current = version();
+    const patch = params.has("layout");
+    if (
+      (params.has("base") && params.get("base") !== current.rev) ||
+      (patch && (!current.assets || params.get("layout") !== current.assets))
+    )
+      return new Response(null, { status: 409 });
+    const start = new DataView(bytes).getUint32(0) + 4;
+    if (
+      start > bytes.byteLength ||
+      start > 4000004 ||
+      (patch && bytes.byteLength !== start)
+    )
+      return new Response(null, { status: 400 });
+    const rev = crypto.randomUUID(),
+      assets = patch ? current.assets : rev;
     game.ctx.storage.transactionSync(() => {
-      sql.exec("DELETE FROM table_assets WHERE camp=?", table);
-      for (let i = 0; i < bytes.byteLength; i += 1000000)
-        sql.exec(
-          "INSERT INTO table_assets VALUES(?,?,?)",
-          table,
-          i,
-          bytes.slice(i, i + 1000000),
-        );
+      if (!patch) sql.exec("DELETE FROM table_assets WHERE camp=?", table);
+      else sql.exec("DELETE FROM table_assets WHERE camp=? AND part<0", table);
+      // Negative part numbers keep the layout before the unchanged asset bytes.
+      function store(from, to, part) {
+        for (let i = from; i < to; i += 1000000)
+          sql.exec(
+            "INSERT INTO table_assets VALUES(?,?,?)",
+            table,
+            part++,
+            bytes.slice(i, Math.min(to, i + 1000000)),
+          );
+      }
+      store(0, start, -10);
+      if (!patch) store(start, bytes.byteLength, 0);
+      sql.exec(
+        "INSERT OR REPLACE INTO table_versions VALUES(?,?,?)",
+        table,
+        rev,
+        assets,
+      );
     });
-    publish(game, table, { scene: true });
-    return new Response("ok");
+    const source = params.get("source");
+    publish(game, table, {
+      scene: true,
+      rev,
+      source: valid(source) ? source : null,
+    });
+    return Response.json({ rev, assets });
   }
+  const { rev, assets } = version();
+  const layout = !!assets && assets === params.get("cached");
   const rows = sql.exec(
-    "SELECT data FROM table_assets WHERE camp=? ORDER BY part",
+    "SELECT data FROM table_assets WHERE camp=? " +
+      (layout ? "AND part<0 " : "") +
+      "ORDER BY part",
     table,
   );
   return new Response(
@@ -423,6 +525,13 @@ export async function tableFile(game, uid, req) {
       Array.from(rows, (r) => r.data),
       { type: "application/octet-stream" },
     ),
-    { headers: { "Cache-Control": "no-store" } },
+    {
+      headers: {
+        "Cache-Control": "no-store",
+        "X-Scene": rev,
+        "X-Assets": assets,
+        "X-Layout": layout ? "1" : "0",
+      },
+    },
   );
 }

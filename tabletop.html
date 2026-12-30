@@ -5,7 +5,7 @@
     <meta name="viewport" content="width=device-width,initial-scale=1" />
     <title>Mesa virtual • Shattered Reverie</title>
     <link rel="preload" href="assets/fonts/barlow/BarlowCondensed-ExtraBoldItalic.ttf" as="font" type="font/ttf" crossorigin />
-    <link rel="stylesheet" href="css/tabletop.css?v=shared2" />
+    <link rel="stylesheet" href="css/tabletop.css?v=sync3" />
   </head>
   <body>
     <header>
@@ -318,13 +318,13 @@
       </p>
       <button id="take" class="gold">Controlar personagem</button>
       <button id="leavePiece" hidden>Retirar da mesa</button>
+      <p id="sceneStatus" role="status">Conectando ao mapa…</p>
       <section id="publishBox" hidden>
         <h3>Cenário do mestre</h3>
         <p>
-          Publica uma cópia do mapa, objetos, desenhos e arquivos locais para os
-          membros da campanha. Até 32 MB.
+          O mapa, os objetos e os desenhos são sincronizados automaticamente com a campanha. Até 32 MB.
         </p>
-        <button id="publish">Publicar cenário</button>
+        <button id="publish">Sincronizar agora</button>
       </section>
     </dialog>
     <dialog id="guide">
@@ -384,6 +384,6 @@
       </footer>
     </dialog>
     <script src="js/sfx.js?v=cue1"></script>
-    <script type="module" src="js/tabletop.js?v=motion3"></script>
+    <script type="module" src="js/tabletop.js?v=sync3"></script>
   </body>
 </html>

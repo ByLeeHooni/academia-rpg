@@ -218,13 +218,25 @@ async function run() {
     await m.mouse.down();
     await m.mouse.move(820, 555);
     await m.mouse.up();
-    await m.click("#partyOpen");
-    await m.click("#publish");
+    await p.waitForFunction(
+      () => document.querySelectorAll("#pieces img").length === 3,
+    );
     await p.waitForSelector("body.shared", { state: "attached" });
     assert.equal(await p.locator("#pieces img").count(), 3);
     await p.click("#flat");
     await p.waitForSelector("#board");
     assert.ok(!(await p.locator('[data-tool="wall"]').isVisible()));
+    await p.click('[data-tool="ping"]');
+    await p.mouse.click(430, 380);
+    await m.waitForSelector(".ping");
+    await p.click('[data-tool="pen"]');
+    await p.mouse.move(410, 340);
+    await p.mouse.down();
+    await p.mouse.move(485, 390, { steps: 5 });
+    await p.mouse.up();
+    await m.waitForSelector("#ink .annotation", { state: "attached" });
+    await p.click('[data-tool="select"]');
+    console.log("Campaign pings and player strokes OK");
     const heroX = () => hero.evaluate((el) => parseFloat(el.style.left));
     await p.mouse.move(680, 424);
     await p.mouse.down();
@@ -249,6 +261,7 @@ async function run() {
     await p.reload();
     await p.waitForSelector("body.shared");
     await hero.waitFor({ state: "attached" });
+    await p.waitForSelector("#ink .annotation", { state: "attached" });
     assert.ok((await heroX()) < 0);
     await p.click("#partyOpen");
     await p.click("#take");
@@ -262,12 +275,45 @@ async function run() {
     await m.click("#assetAdd");
     await m.waitForSelector("#volume");
     await m.click("#flat");
-    await m.click("#partyOpen");
-    await m.click("#publish");
     const monitor = p.locator('#pieces img[alt="Monitor"]');
     await monitor.waitFor({ state: "attached" });
     const old = await monitor.getAttribute("src");
-    await m.click("#duplicate"); // private draft
+    const before = await monitor.evaluate((el) => el.style.left);
+    await m.locator('#pieces img[alt="Monitor"]').evaluate((el) => {
+      const r = el.getBoundingClientRect();
+      window.monitorPoint = [r.left + r.width / 2, r.top + r.height / 2];
+    });
+    const [mx, my] = await m.evaluate(() => window.monitorPoint);
+    await m.mouse.move(mx, my);
+    await m.mouse.down();
+    await m.mouse.move(mx + 90, my + 15, { steps: 4 });
+    await m.mouse.up();
+    await p.waitForFunction(
+      (x) =>
+        document.querySelector('#pieces img[alt="Monitor"]').style.left !== x,
+      before,
+    );
+    console.log("Campaign model position synchronized");
+    const layout = m.waitForResponse(
+      (r) => r.url().includes("&layout=") && r.status() === 200,
+    );
+    await m.click("#duplicate");
+    await layout;
+    await p.waitForFunction(
+      () =>
+        document.querySelectorAll('#pieces img[alt="Monitor"]').length === 2,
+    );
+    await m.click("#remove");
+    await p.waitForFunction(
+      () =>
+        document.querySelectorAll('#pieces img[alt="Monitor"]').length === 1,
+    );
+    await m.click("#undo");
+    await p.waitForFunction(
+      () =>
+        document.querySelectorAll('#pieces img[alt="Monitor"]').length === 2,
+    );
+    console.log("Duplication, removal and undo synchronized automatically");
     await m.click("#openLibrary");
     await m.fill("#assetSearch", "monitor");
     await m.click("#assetGrid button");
@@ -283,11 +329,18 @@ async function run() {
         document.querySelector('#pieces img[alt="Monitor"]')?.src !== src,
       old,
     );
-    assert.equal(await monitor.count(), 1);
+    assert.equal(await monitor.count(), 2);
     assert.equal(await m.locator('#pieces img[alt="Monitor"]').count(), 2);
     await m.click("#library [data-close]");
+    const master2 = await tab("master");
+    await master2.waitForFunction(
+      () =>
+        document.querySelectorAll('#pieces img[alt="Monitor"]').length === 2,
+    );
+    await master2.close();
+    console.log("Master loads current campaign from a clean browser");
     console.log(
-      "Master library updates linked models live without sharing draft changes",
+      "Master library updates linked models live on the campaign map",
     );
     for (const [uid, query] of [
       ["visitor", ""],
@@ -312,7 +365,6 @@ async function run() {
     await m.click("#assetGrid button");
     await m.click("#assetAdd");
     await m.waitForSelector("#director");
-    await m.click("#partyOpen");
     await p.emulateMedia({ reducedMotion: "reduce" });
     // Observe the real map shader clock, even when the player isn't moving.
     await p.evaluate(() => {
@@ -331,7 +383,7 @@ async function run() {
         return set.call(this, location, value);
       };
     });
-    await m.click("#publish");
+    // No manual publication needed.
     await p.waitForSelector("#volume");
     await p.waitForFunction(() => window.mapTicks.size >= 4);
     const capture = () =>

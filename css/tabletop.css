@@ -1315,3 +1315,4 @@ footer {
 #cursorColor {margin-left:auto!important;width:56px;height:32px;background:#242838;border:1px solid #56596b;border-radius:6px;padding:0 3px}
 #tablePrefs select {margin:0 0 0 auto;width:auto;max-width:52%;font-size:13px}
 #tablePrefs label:last-child {flex-wrap:wrap}
+.shared #lines {display:none}

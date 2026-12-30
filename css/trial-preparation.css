@@ -92,9 +92,7 @@
 .court-tabs{flex-direction:row;top:auto;bottom:1%;left:32%}
 .court-tabs button{writing-mode:horizontal-tb;clip-path:none;font-size:9px}
 }
-@media(prefers-reduced-motion:reduce){
-.trial-arena *, .trial-arena *:before,.trial-arena *:after,.trial-side{animation:none!important;transition:none!important}
-}
+
 
 .lobby .waiting-list{
   position:absolute;z-index:2;right:4vw;top:25%;width:min(36vw,540px);max-height:56%;

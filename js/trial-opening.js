@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from "react";
+import React, { useEffect, useMemo, useRef, useState } from "react";
 
 export const OPENING_MS = 9400;
 
@@ -8,10 +8,14 @@ export function useOpening(session, duel) {
     session?.phase === "debate" && !duel
       ? session.debateOpenedAt?.toMillis?.()
       : 0;
+  // A live transition must not be skipped because the player's wall clock is ahead.
+  const previousPhase=useRef();
+  useEffect(()=>{previousPhase.current=session?.phase},[session?.phase]);
   const [finished, finish] = useState(0);
   const opening = useMemo(() => {
     if (!start || start === finished) return null;
-    const age = Math.max(0, Date.now() - start);
+    const elapsed=Math.max(0,Date.now()-start);
+    const age=previousPhase.current==="preparacao" && elapsed>=OPENING_MS ? 0 : elapsed;
     if (age >= OPENING_MS) return null;
     return { start, age, origin: performance.now() - age };
   }, [start, finished]);

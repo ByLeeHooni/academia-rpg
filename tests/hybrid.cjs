@@ -384,6 +384,23 @@ async function main() {
     await p.reload();
     await p.waitForSelector(".pack-pick");
     assert((await p.locator(".pack-pick").innerText()).includes("Aventura"));
+    await second.emulateMedia({reducedMotion:"reduce"});
+    await second.addInitScript(()=>{
+      // Check the actual camera matrix submitted to WebGL, not just the HUD.
+      const proto=WebGL2RenderingContext.prototype,locations=new WeakSet();
+      const locate=proto.getUniformLocation,upload=proto.uniformMatrix4fv;
+      window.cameraViews=new Set();
+      proto.getUniformLocation=function(program,name){
+        const loc=locate.call(this,program,name);
+        if(loc&&name==="viewMatrix")locations.add(loc);
+        return loc;
+      };
+      proto.uniformMatrix4fv=function(loc,transpose,data){
+        if(window.captureViews&&locations.has(loc))
+          window.cameraViews.add(Array.from(data).map(v=>v.toFixed(3)).join(","));
+        return upload.apply(this,arguments);
+      }
+    });
     await second.goto(
       base + "tribunal.html?campaign=school&session=room&card=hero",
     );
@@ -503,6 +520,7 @@ async function main() {
     );
     assert.ok(await p.getByText("Abrir debate", { exact: true }).isEnabled());
     await p.keyboard.press("Escape");
+    await second.evaluate(()=>{window.captureViews=true;window.cameraViews.clear();window.realNow=Date.now;Date.now=()=>window.realNow()+60000});
     await start.click();
     const starts = await Promise.all(
       [p, second].map(async (page) => {
@@ -513,6 +531,9 @@ async function main() {
     );
     assert.ok(Number(starts[0]) > 0);
     assert.equal(starts[0], starts[1]);
+    await second.evaluate(()=>{Date.now=window.realNow});
+    await second.waitForFunction(()=>window.cameraViews.size>6,null,{timeout:9000});
+    await second.evaluate(()=>{window.captureViews=false});
     for (const page of [p, second]) {
       await page.locator(".debate-opening").waitFor({ state: "detached" });
       await page
@@ -582,7 +603,10 @@ async function main() {
     await p.locator(".test-list button").first().click();
     assert.equal(await line(p).count(),0);
     const happy=p.locator('.face-slot button[title="Feliz"]');
+    const silentReaction=second.locator('.hud-name[data-focus="test-seat-1"][data-expression="happy"]').waitFor({timeout:6500});
     await happy.click();
+    await silentReaction;
+    console.log("Silent puppet reaction reached player before voice");
     assert.ok(await happy.isDisabled());
     await p.locator('.face-slot button[title="Feliz"][aria-pressed=true]:enabled').waitFor();
     await p.locator(".hold-voice").hover();

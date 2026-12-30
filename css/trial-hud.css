@@ -133,4 +133,3 @@
 .versus article header{font-size:10px;padding-inline:3px}.duel-controls{top:13%}
 .preparation>header{font-size:15px}.preparation>p{margin-top:12vh}.stage-tools{left:1%}
 }
-@media(prefers-reduced-motion:reduce){.impact{animation:none}.versus article,.seam,.hud-dial{transition:none}}

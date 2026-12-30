@@ -67,7 +67,3 @@
   .hud-actions .hud-primary span{font-size:1.22em}
 }
 @media(max-width:540px){.hud-actions{font-size:clamp(7px,2.05vw,9px)}}
-@media(prefers-reduced-motion:reduce){
-  .hud-dial::before,.hud-actions button{transition:none}
-  .hud-primary span{animation:none}
-}

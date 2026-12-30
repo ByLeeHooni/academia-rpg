@@ -104,13 +104,16 @@ export function sampleMotion(pose,seat,seconds,take=0){
   return m;
 }
 
-export function reaction(track,id,pose,seat,now,enabled){
+export function reaction(track,id,pose,seat,now,enabled,cue){
+  const cut=cue && cue!==track.cue;
+  track.cue=cue;
   const sameActor=track.id===id && track.seat===seat;
-  if(!enabled || !id || !sameActor || !track.enabled){
+  if(!enabled || !id || ((!sameActor || !track.enabled) && !cut)){
     Object.assign(track,{enabled,id,pose,seat,start:null});
     return null;
   }
-  if(track.pose!==pose){
+  if(cut){Object.assign(track,{id,seat,enabled});}
+  if(cut||track.pose!==pose){
     track.pose=pose;
     track.start=now;
     track.takes??=new Map();

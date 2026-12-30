@@ -1,5 +1,5 @@
 import {labels as EXPRESSION_LABELS,playerSprite} from "./test-sprites.js";
-import {reaction} from "./trial-motion.js?v=still2";
+import {reaction} from "./trial-motion.js?v=motion4";
 import {spriteBounds,portraitCrop,standLayout} from "./trial-portrait.js?v=aligned1";
 import { CourtLights, marble, fabric, useMarbleReflection } from "./trial-lighting.js?v=royal1";
 import {speakerFor} from "./trial-voice.js?v=mix1";
@@ -15,9 +15,9 @@ import { Bloom, EffectComposer } from "@react-three/postprocessing";
 import { configured, db, doc, collection, query, where, getDoc, getDocs, setDoc, updateDoc, deleteDoc, onSnapshot, arrayUnion } from "./firebase/firebase.js?v=session2";
 import { watchAuth, isGM } from "./firebase/auth.js?v=session2";
 
-import { TrialHUD } from "./trial-hud.js?v=cue1";
+import { TrialHUD } from "./trial-hud.js?v=motion4";
 import { useCourt } from "./trial-live.js?v=cue1";
-import { useOpening, frameOpening, throneOffset, SEAT_RADIUS, OPENING_MS } from "./trial-opening.js?v=orbit1";
+import { useOpening, frameOpening, throneOffset, SEAT_RADIUS, OPENING_MS } from "./trial-opening.js?v=motion4";
 const h = React.createElement;
 const params = new URLSearchParams(location.search);
 const campaignId = params.get("campaign") || "";
@@ -344,7 +344,7 @@ function SpeakerCamera({ expressive, performer, voting, judgeActive, reduced, in
     // rebuilt every frame, so a reaction cannot accumulate camera drift.
     const move=reaction(reactions.current,performer?.id,cue,seatNumber(index,count),
       clock.elapsedTime,expressive && !reduced && !opening && !performer?.memorial &&
-      !judgeActive && !voting);
+      !judgeActive && !voting,performer?.cue);
     if(move){
       const gain=(1-throne.current)*(1-shot.progress);
       const tight=Math.max(0,move.push)*gain;
@@ -403,13 +403,6 @@ function useDisplay() {
     try { return JSON.parse(localStorage.getItem("dsrf.display")) || {}; }
     catch { return {}; }
   });
-  const [system,setSystem] = useState(()=>matchMedia("(prefers-reduced-motion: reduce)").matches);
-  useEffect(()=>{
-    const media=matchMedia("(prefers-reduced-motion: reduce)");
-    const sync=()=>setSystem(media.matches);
-    media.addEventListener("change",sync);
-    return ()=>media.removeEventListener("change",sync);
-  },[]);
   const [saved,setSaved]=useState(true);
   function change(patch){
     const next={...prefs,...patch};
@@ -417,7 +410,7 @@ function useDisplay() {
     try { localStorage.setItem("dsrf.display",JSON.stringify(next));setSaved(true); }
     catch { setSaved(false); }
   }
-  return {light:!!prefs.light,reduced:system||!!prefs.reduced,system,change,saved};
+  return {light:!!prefs.light,reduced:prefs.reduced===true,change,saved};
 }
 
 // Fall back to native canvas AA if the HDR framebuffer cannot use MSAA.
@@ -635,7 +628,8 @@ function App() {
     ? ["Morto","Executado"].includes(selectedCard.extra?.st) || !!people.find(p=>p.id===selectedCard.id)?.memorial
     : !isMaster || myCards.length>0;
   const court=useCourt({spectator,user,campaign,seats:people.slice(0,PLAYER_COUNT),session,campaignId,sessionId,selectedCard,isMaster,setError,busy,setBusy});
-  const opening=useOpening(session,court.duel);
+  const intro=useOpening(session,court.duel);
+  const opening=display.reduced?null:intro;
   useEffect(()=>{
     if(!opening)return;
     setPanel("");setWatchId("");setCloseUp(true);setAutoRotate(false);
@@ -704,7 +698,8 @@ function App() {
   }
   const changeExpression = expression => {
     if(!EXPRESSIONS.includes(expression) || expression===(dummy?.trialProfile.expression||myExpression) || !takePose())return;
-    if(dummy)return judgeUpdate({["testPose"+dummy.slot]:expression});
+    if(dummy)return judgeUpdate({["testPose"+dummy.slot]:expression,
+      testReaction:dummy.id,testReactionAt:serverTimestamp()});
     return persistPresence({expression});
   };
   function writeVoice(fields){
@@ -725,6 +720,21 @@ function App() {
   const testVoice=session?.phase==="debate" && !court.duel && testPulse>0 &&
     testPulse>=(session.debateOpenedAt?.toMillis?.()||0) && voiceNow-testPulse<24000 &&
     extras.find(p=>p.id===session.testSpeaker);
+  // A silent reaction is a short camera cue only. It never grants voice or a turn.
+  const [cutaway,setCutaway]=useState(null);
+  const reactionAt=session?.testReactionAt?.toMillis?.();
+  const seenCue=useRef();
+  useEffect(()=>{
+    if(!session)return;
+    const previous=seenCue.current;
+    seenCue.current=reactionAt||0;
+    setCutaway(null);
+    if(!reactionAt||!session.testReaction||previous===undefined||previous===reactionAt||
+       session.phase!=="debate"||court.duel||speech.active||testVoice)return;
+    setCutaway({id:session.testReaction,at:reactionAt});
+    const timer=setTimeout(()=>setCutaway(null),2100);
+    return ()=>clearTimeout(timer);
+  },[!!session,reactionAt,session?.testReaction,session?.phase,court.duel,speech.active,testVoice?.id]);
   const judgeSpeaking=!testVoice && session?.phase==="debate" && !court.duel &&
     (masterTalking || (pulse>=(session.debateOpenedAt?.toMillis?.()||0) && voiceNow-pulse<24000 && pulse>0));
   const judgeActive=!watched && judgeSpeaking;
@@ -798,7 +808,7 @@ function App() {
   const publishVoice = (speaking,heartbeat=false)=>{
     if(dummy){
       voiceQueue.current=voiceQueue.current.then(()=>judgeUpdate({
-        testSpeaker:speaking?dummy.id:null,testPulse:speaking?serverTimestamp():null
+        testReaction:null,testReactionAt:null,testSpeaker:speaking?dummy.id:null,testPulse:speaking?serverTimestamp():null
       }));
       return;
     }
@@ -882,13 +892,13 @@ function App() {
     }).find(i => i >= 0) ?? 0;
   const focusedDummy=!voting && !court.duel && (watched
     ? extras.find(p=>p===watched)
-    : session.phase==="debate" && (testVoice || (!speaker.active && !judgeActive && dummy)));
+    : session.phase==="debate" && (testVoice || (!speaker.active && !judgeActive && extras.find(p=>p.id===cutaway?.id))));
   const cameraSeat=voting?ring.indexOf(candidate):focusedDummy?focusedDummy.slot:Math.max(0,ring.indexOf(seats[focus]));
   return h("main", { className: "tribunal-app", "data-still":display.reduced },
     h("div", { className: "trial-layout" },
       h("section", { className: "trial-arena" },
         h(SceneErrorBoundary, null,
-          h(Arena, { expressive:session.phase==="debate", voting, judgeArt, judgeActive, display, opening, duel:duelView, people: (court.duel&&!duelView?[]:ring).map(p => { if(extras.includes(p))return p; const ownerUid = p.ownerUid || p.id, trialProfile = presence[p.id]?.characterId === p.id ? presence[p.id] : {}; return { ...p, ownerUid, name: trialProfile.name || p.name || p.player || "Estudante", trialProfile: {...trialProfile,speaking:speaker.active===p.id}, spritePack: spritePack[p.id] || {} }; }), wireframe, autoRotate, resetSignal, focusIndex: court.duel?0:(judgeActive||ring.length && (voting||opening||closeUp)) ? cameraSeat : -1 })),
+          h(Arena, { expressive:session.phase==="debate", voting, judgeArt, judgeActive, display, opening, duel:duelView, people: (court.duel&&!duelView?[]:ring).map(p => { if(extras.includes(p))return p.id===cutaway?.id?{...p,cue:cutaway.at}:p; const ownerUid = p.ownerUid || p.id, trialProfile = presence[p.id]?.characterId === p.id ? presence[p.id] : {}; return { ...p, ownerUid, name: trialProfile.name || p.name || p.player || "Estudante", trialProfile: {...trialProfile,speaking:speaker.active===p.id}, spritePack: spritePack[p.id] || {} }; }), wireframe, autoRotate, resetSignal, focusIndex: court.duel?0:(judgeActive||ring.length && (voting||opening||closeUp)) ? cameraSeat : -1 })),
         h(TrialHUD, { npcId:dummy?.id||activeNpc,ring,testsEnabled,extras,dummy,focusedDummy,poseLocked,controlNpc,candidate,setChoice,spectator, judgeActive, judgeArt, judgeFrames, judgeUpdate, packs, judgePose, display, publishVoice,interrupt:()=>requestTurn(true),
           line:{queued,toggle:queued?leaveLine:()=>requestTurn(),label:myTurn?"Encerrar fala":queued?"Sair da fila · "+(speech.waiting.indexOf(selectedCardId)+1)+"º":"Entrar na fila"},
           voiceTurn:speaker.turn,activeVoice:testVoice?.id||speaker.active,opening, saveArt: async file=>{

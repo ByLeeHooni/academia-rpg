@@ -1,7 +1,7 @@
 import {playerSprite} from "./test-sprites.js";
 import {useCourtAudio,VoicePanel,icon} from "./voice-audio.js?v=mix1";
 import { VoiceControls } from "./trial-voice.js?v=mix1";
-import {OpeningTitle} from "./trial-opening.js?v=orbit1";
+import {OpeningTitle} from "./trial-opening.js?v=motion4";
 import React, { useEffect, useState } from "react";
 
 const h = React.createElement;
@@ -33,7 +33,7 @@ function NpcPanel({close,session,testsEnabled,judgeUpdate,extras,seats,uid,portr
   async function toggleTests(){
     setSaving(true);
     try{
-      await judgeUpdate({testsEnabled:!testsEnabled,testSpeaker:null,testPulse:null});
+      await judgeUpdate({testsEnabled:!testsEnabled,testSpeaker:null,testPulse:null,testReaction:null,testReactionAt:null});
     }finally{setSaving(false)}
   }
   const ballot=["votacao","encerrado"].includes(session.phase);
@@ -132,9 +132,9 @@ function DisplayOptions({display}){
         h("small",null,"Full HD · MSAA até 4× · reflexos no piso")),
       h("button",{"aria-pressed":display.light,onClick:()=>display.change({light:true})},"Leve",
         h("small",null,"Resolução reduzida · sem brilho ou reflexos dinâmicos"))),
-    h("label",null,h("input",{type:"checkbox",checked:display.reduced,disabled:display.system,
+    h("label",null,h("input",{type:"checkbox",checked:display.reduced,
       onChange:e=>display.change({reduced:e.target.checked})}),"Reduzir movimento"),
-    h("p",null,display.system?"Ativado pelo sistema do dispositivo.":"Pula o giro de abertura e reduz o movimento da câmera."));
+    h("p",null,"Pula a abertura e reduz os movimentos da câmera e dos personagens só nesta tela."));
 }
 
 export function TrialHUD(props) {

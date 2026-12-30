@@ -34,6 +34,12 @@ assert.equal(reaction(track,"B","angry",9,121,true),null);
 assert.equal(reaction(track,"A","shock",0,122,true),null);
 assert.equal(reaction(track,"A","talking",0,123,false),null);
 assert.equal(reaction(track,"A","talking",0,124,true),null);
+// A shared cut may change the seat and the expression on the same frame.
+const remote={};
+reaction(remote,"A","idle",0,0,true);
+assert.deepEqual(reaction(remote,"B","happy",1,1,true,100),sampleMotion("happy",1,0));
+assert.equal(reaction(remote,"B","happy",1,5,true,100),null);
+assert.equal(reaction(remote,"C","shock",2,6,false,101),null);
 const takes=new Set();
 for(let i=0;i<3;i++){
   reaction(track,"A","idle",0,125+i,true);

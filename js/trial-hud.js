@@ -1,6 +1,6 @@
 import {playerSprite} from "./test-sprites.js";
-import {useCourtAudio,VoicePanel,icon} from "./voice-audio.js?v=mix1";
-import { VoiceControls } from "./trial-voice.js?v=mix1";
+import {useCourtAudio,VoicePanel,icon} from "./voice-audio.js?v=call2";
+import { VoiceControls } from "./trial-voice.js?v=call2";
 import {OpeningTitle} from "./trial-opening.js?v=motion4";
 import React, { useEffect, useState } from "react";
 
@@ -132,9 +132,16 @@ function DisplayOptions({display}){
         h("small",null,"Full HD · MSAA até 4× · reflexos no piso")),
       h("button",{"aria-pressed":display.light,onClick:()=>display.change({light:true})},"Leve",
         h("small",null,"Resolução reduzida · sem brilho ou reflexos dinâmicos"))),
-    h("label",null,h("input",{type:"checkbox",checked:display.reduced,
-      onChange:e=>display.change({reduced:e.target.checked})}),"Reduzir movimento"),
-    h("p",null,"Pula a abertura e reduz os movimentos da câmera e dos personagens só nesta tela."));
+    h("section",{className:"motion-preference"},
+      h("h3",{id:"motion-title"},"Reduzir movimento"),
+      h("div",{className:"motion-options",role:"group","aria-labelledby":"motion-title","aria-describedby":"motion-summary"},
+        ...[false,true].map(reduced=>h("button",{type:"button",key:String(reduced),
+          "aria-pressed":display.reduced===reduced,onClick:()=>display.change({reduced})},
+          reduced?"Ativado":"Desativado"))),
+      h("p",{id:"motion-summary",role:"status"},display.reduced
+        ?"A abertura será pulada e os movimentos da câmera e dos personagens serão reduzidos para você."
+        :"Você verá a abertura e todas as animações da câmera e dos personagens.")));
+
 }
 
 export function TrialHUD(props) {
@@ -184,7 +191,7 @@ export function TrialHUD(props) {
   },[panel,session?.phase,props.court.duel,props.opening,puppet?.id,isMaster]);
   if(props.opening && !props.display?.reduced)return h(OpeningTitle,{opening:props.opening,key:props.opening.start});
   return h(React.Fragment, null,
-    session?.phase==="debate" && !props.court.duel && (!props.spectator || puppet) && (selectedCard||isMaster) && h(VoiceControls,{audio,settings:()=>setPanel("voice"),key:puppet?.id||(props.npcId?"npc-":"host-")+(selectedCard?.id||"judge"),line:selectedCard&&!puppet?props.line:null,publish:props.publishVoice,locked:!!panel}),
+    session?.phase==="debate" && !props.court.duel && (!props.spectator || puppet) && (selectedCard||isMaster) && h(VoiceControls,{audio,settings:()=>setPanel("voice"),key:puppet?.id||(props.npcId?"npc-":"host-")+(selectedCard?.id||"judge"),line:selectedCard&&!puppet?props.line:null,publish:props.publishVoice,locked:!!panel,configuring:panel==="voice"||panel==="display"}),
     !props.court.duel && session?.phase!=="preparacao" && panel!=="vote" && !archive && h(React.Fragment,null,
     h("div", { className:"hud-name","data-focus":person?.id,"data-expression":profile?.expression,"data-judge":!!props.judgeActive,"data-pose":props.judgePose },
       h("a", { href:backUrl }, "‹ Campanha  /  " + phase),

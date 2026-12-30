@@ -422,6 +422,23 @@ async function main() {
     await second.locator(".trial-loading").waitFor({ state: "detached" });
     await second.locator(".display-button").click();
     const graphics=second.locator(".display-panel");
+    const motion=graphics.getByRole("group",{name:"Reduzir movimento"});
+    const enabled=motion.getByRole("button",{name:"Ativado",exact:true});
+    const disabled=motion.getByRole("button",{name:"Desativado",exact:true});
+    await enabled.click();
+    await second.waitForSelector('.tribunal-app[data-still="true"]');
+    await second.reload();
+    await second.locator(".display-button").click();
+    assert.equal(await enabled.getAttribute("aria-pressed"),"true");
+    await disabled.click();
+    await second.waitForSelector('.tribunal-app[data-still="false"]');
+    assert.equal(await second.evaluate(()=>JSON.parse(localStorage.getItem("dsrf.display")).reduced),false);
+    await second.reload();
+    await second.locator(".display-button").click();
+    assert.equal(await disabled.getAttribute("aria-pressed"),"true");
+    assert.equal(await second.locator(".tribunal-app").getAttribute("data-still"),"false");
+    await graphics.screenshot({path:"../outputs/tribunal-movimento.png"});
+    console.log("Player disabled reduced motion and retained full animation after reload");
     await second.evaluate(()=>{
       const play=window.DsrfSound.play;
       window.cues=[];
@@ -429,9 +446,6 @@ async function main() {
     });
     await graphics.getByText("Leve",{exact:false}).first().click();
     await second.waitForFunction(()=>document.querySelector(".trial-arena canvas")?.width===1280);
-    await graphics.getByRole("checkbox").check();
-    assert.ok(await second.evaluate(()=>JSON.parse(localStorage.getItem("dsrf.display")).reduced));
-    await graphics.getByRole("checkbox").uncheck();
     await graphics.getByText("Qualidade",{exact:false}).first().click();
     await second.waitForFunction(()=>document.querySelector(".trial-arena canvas")?.width===1920);
     await second.keyboard.press("Escape");

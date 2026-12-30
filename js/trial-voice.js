@@ -38,8 +38,8 @@ export function speakerFor(seats, presence, session, now) {
     requests:queue.map(q=>q.id)
   };
 }
-import {microphone,disposeMic} from "./voice-audio.js?v=mix1";
-export function VoiceControls({ publish, locked, line, audio, settings }) {
+import {microphone,disposeMic} from "./voice-audio.js?v=call2";
+export function VoiceControls({ publish, locked, configuring, line, audio, settings }) {
   const [mic, setMic] = useState("off"),
     [speaking, show] = useState(false),
     [notice, note] = useState("");
@@ -80,6 +80,7 @@ export function VoiceControls({ publish, locked, line, audio, settings }) {
   async function toggle(){
     note("");
     if(handle.current)return stop();
+    if(!audio.link)return settings();
     const job=handle.current={master:audio.isMaster,link:audio.link,stop};
     setMic("pending");
     try{
@@ -94,8 +95,9 @@ export function VoiceControls({ publish, locked, line, audio, settings }) {
     }
   }
   useEffect(()=>{
-    if(locked || handle.current && handle.current.link!==audio.link)stop();
-  },[locked,audio.link]);
+    if(locked)hold(false);
+    if(configuring || (handle.current && handle.current.link!==audio.link))stop();
+  },[locked,configuring,audio.link]);
   useEffect(() => {
     const down = (e) => {
       if (
@@ -137,7 +139,7 @@ export function VoiceControls({ publish, locked, line, audio, settings }) {
   }, []);
   const title =
     mic === "off"
-      ? audio.link?"Ligar microfone e transmitir à sala":"Detectar fala apenas neste dispositivo"
+      ? audio.link?"Ligar microfone e transmitir à sala":"Entrar no áudio da sala"
       : "Desligar microfone";
   return h(
     "div",
@@ -204,9 +206,9 @@ export function VoiceControls({ publish, locked, line, audio, settings }) {
         h("path", { d: "M5 10v2a7 7 0 0 0 14 0v-2M12 19v3M9 22h6" }),
         mic === "off" && h("path", { d: "M2 2l20 20" }),
       ),
-      mic === "pending" ? "Cancelar" : mic === "on" ? (audio.link?(audio.options.mode==="ptt"?"Por tecla":"Ao vivo"):"Detecção") : (audio.link?"Ligar mic":"Detectar"),
+      mic === "pending" ? "Cancelar" : mic === "on" ? (audio.link?(audio.options.mode==="ptt"?"Por tecla":"Ao vivo"):"Detecção") : (audio.link?"Ligar mic":"Entrar no áudio"),
     ),
-    h("button",{className:"voice-settings",onClick:settings,title:"Configurar voz","aria-label":"Configurar voz"},audio.link?"Áudio ✓":"Voz"),
+    h("button",{className:"voice-settings",onClick:settings,title:"Configurar voz","aria-label":"Configurar voz"},audio.link?(audio.status.startsWith("Reconectando")?"Reconectando…":"Áudio ✓"):"Voz"),
     line && h("button",{type:"button",className:"speech-line",onClick:line.toggle,"aria-pressed":line.queued},line.label),
     notice && h("small", { role: "status", onClick: () => note("") }, notice),
   );

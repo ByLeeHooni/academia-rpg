@@ -1,7 +1,7 @@
 import React,{useState,useEffect,useRef} from "react";
-import {joinVoice} from "./voice-room.js";
+import {joinVoice} from "./voice-room.js?v=call2";
 const h=React.createElement;
-const defaults={noise:true,echo:true,auto:false,filter:true,gain:100,gate:-40,mode:"auto",device:""};
+const defaults={noise:true,echo:true,auto:false,filter:true,gain:100,gate:-48,mode:"auto",device:""};
 const presets={
   Natural:[0,0,0,0],Narrador:[-3,-2,0,8],Mascote:[5,5,0,0],
   "Máquina":[-2,4,72,9],Sombra:[-6,-5,22,25],Fantasma:[3,-3,15,38],Rádio:[1,9,15,4]
@@ -27,9 +27,10 @@ export function useCourtAudio({uid,sessionId,campaignId,isMaster,session,npcId,s
     if(link){link.close();setLink(null);setStatus("");return}
     setStatus("Conectando…");
     try{
-      const room=joinVoice("campaigns/"+campaignId+"/tribunals/"+sessionId,(n,failed)=>{
+      const room=joinVoice("campaigns/"+campaignId+"/tribunals/"+sessionId,(n,failed,relay)=>{
+        if(n===-2){setStatus("Reconectando ao áudio…");return}
         if(n<0){setLink(null);setStatus("Conexão encerrada. Entre novamente.");return}
-        setStatus(n+" conectado"+(n===1?"":"s")+" além de você"+(failed?" · Falha de conexão com um participante":""));
+        setStatus(n+" conectado"+(n===1?"":"s")+" além de você"+(relay?" · "+relay+" via servidor":"")+(failed?" · Falha de conexão com um participante":""));
       });
       setLink(room);
     }catch{setStatus("Áudio online indisponível neste navegador.")}
@@ -60,15 +61,21 @@ export async function microphone(job,opt,fx,local,levels){
   const nodes=job.nodes=[source,high,gain,meter,tone,wet,delay,limiter,gate];
   source.connect(high).connect(gain).connect(meter);
   let dsp;
-  if(job.master){
+  if(job.master)try{
     if(!ctx.courtModule)ctx.courtModule=ctx.audioWorklet.addModule(new URL("./voice-dsp.js",import.meta.url));
     await ctx.courtModule;
     if(job.closed)return;
     dsp=new AudioWorkletNode(ctx,"court-voice",{outputChannelCount:[1]});nodes.push(dsp);
     meter.connect(dsp).connect(tone);
-  }else meter.connect(tone);
+  }catch{ctx.courtModule=null;dsp=null}
+  if(!dsp&&!job.closed)meter.connect(tone);
+  if(job.closed)return;
   tone.connect(limiter);tone.connect(delay).connect(wet).connect(limiter);
-  limiter.connect(gate);
+  // Keep the beginning of a word while the detector samples the mic.
+  if(opt.mode==="auto"){
+    const lead=ctx.createDelay(.1);lead.delayTime.value=.04;
+    nodes.push(lead);limiter.connect(lead).connect(gate);
+  }else limiter.connect(gate);
   if(local)gate.connect(ctx.destination);
   else if(job.link)gate.connect(job.link.output);
   job.adjust=(o,f)=>{
@@ -81,17 +88,17 @@ export async function microphone(job,opt,fx,local,levels){
   };
   job.adjust(opt,fx);
   const buffer=new Float32Array(meter.fftSize);
-  let last=-1000,active=false;
+  let last=-1000,active=false,passing=false;
   job.timer=setInterval(()=>{
     meter.getFloatTimeDomainData(buffer);
     let sum=0;
     for(const v of buffer)sum+=v*v;
     const db=10*Math.log10(sum/buffer.length+1e-10),now=performance.now();
     if(db>opt.gate-(active?4:0))last=now;
-    active=now-last<350;
+    active=now-last<620;
     levels(active,db);
     const pass=local?active:job.manual||(opt.mode==="auto" && active);
-    gate.gain.setTargetAtTime(pass ? (local ? .52 : 1) : 0,ctx.currentTime,pass ? .006 : .025);
+    if(passing!==!!pass){passing=!!pass;gate.gain.setTargetAtTime(pass ? (local ? .52 : 1) : 0,ctx.currentTime,pass ? .004 : .018)}
   },25);
 }
 export function disposeMic(job){
@@ -159,7 +166,7 @@ export function VoicePanel({audio:a,session,effects,canSpeak}){
         h("div",null,icon("room"),h("strong",null,"Áudio da sala"),
           h("button",{className:"join-audio",onClick:()=>{stop();a.connect()}},a.link?"Sair":"Entrar no áudio")),
         h("small",{role:"status"},a.status||(a.link?"Conectando…":"Você entra com o microfone desligado.")),
-        h("p",null,a.link?(canSpeak?"Ative o microfone na barra de fala para transmitir.":"Você está apenas ouvindo."):"Os participantes podem ver seu endereço de rede.")),
+        h("p",null,a.link?(canSpeak?"Ative o microfone na barra de fala para transmitir.":"Você está apenas ouvindo."):"Conexão direta entre participantes, com endereço de rede visível. Se falhar, o servidor da campanha retransmite a voz sem gravar.")),
       heading,
       !effects?h(React.Fragment,null,
         field("Microfone",choices([["","Padrão do sistema"],...devices.filter(d=>d.deviceId && d.deviceId!=="default").map((d,i)=>[d.deviceId,d.label||"Microfone "+(i+1)])],opt.device,v=>{stop();a.change({device:v})})),

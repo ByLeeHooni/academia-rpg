@@ -11,3 +11,9 @@
 .tribunal-app[data-still=true] :is(.lobby,.lobby *,.hud-actions,.hud-actions *,.hud-faces,.impact,.court-voice i),
 .tribunal-app[data-still=true] :is(.lobby *,.hud-actions *)::before,
 .tribunal-app[data-still=true] :is(.lobby *,.hud-actions *)::after{animation:none;transition:none}
+
+.motion-preference{padding-top:16px;border-top:1px solid #ffffff1f}
+.motion-options{display:grid;grid-template-columns:1fr 1fr;gap:4px;margin-top:12px;padding:4px;border-radius:7px;background:#09090c;border:1px solid #ffffff24}
+.tribunal-app .sound-settings .motion-options button{min-height:44px;padding:6px;border:0;border-radius:4px;color:#ddd6dd;background:transparent}
+.tribunal-app .sound-settings .motion-options button[aria-pressed=true]{background:var(--accent);color:#24160b}
+.motion-options button[aria-pressed=true]::before{content:"";width:6px;height:11px;border:solid currentColor;border-width:0 2px 2px 0;transform:translateY(-2px) rotate(45deg)}

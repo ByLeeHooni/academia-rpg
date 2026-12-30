@@ -56,6 +56,14 @@ async function run() {
             '"}};export function onAuthStateChanged(a,cb){cb(a.currentUser)}',
         }),
       );
+      // Use a known viewpoint overlooking both arcade screens.
+      if (uid === "master")
+        await p.route("**/assets/school/1F.json*", async (route) => {
+          const response = await route.fetch();
+          const floor = await response.json();
+          floor.spawn = [10.72, -3.18, Math.atan2(-23, 27)];
+          await route.fulfill({ response, json: floor });
+        });
       await p.goto(base + "tabletop.html?campaign=a");
       await p.waitForSelector("#partyOpen");
       return p;
@@ -70,7 +78,7 @@ async function run() {
     assert.notEqual(await color(m), await color(p));
     await p.click("#partyOpen");
     await p.locator("#cursorColor").fill("#38ed72");
-    await p.selectOption("#mapMotion", "on");
+    assert.equal(await p.inputValue("#mapMotion"), "on");
     await p.click("#team [data-close]");
     await m.waitForFunction(
       () =>
@@ -305,10 +313,7 @@ async function run() {
     await m.click("#assetAdd");
     await m.waitForSelector("#director");
     await m.click("#partyOpen");
-    await m.click("#publish");
-    await p.waitForSelector('#pieces img[alt*="residencial"]', {
-      state: "attached",
-    });
+    await p.emulateMedia({ reducedMotion: "reduce" });
     // Observe the real map shader clock, even when the player isn't moving.
     await p.evaluate(() => {
       const gl = WebGL2RenderingContext.prototype;
@@ -326,10 +331,21 @@ async function run() {
         return set.call(this, location, value);
       };
     });
-    await p.click("#space");
+    await m.click("#publish");
     await p.waitForSelector("#volume");
     await p.waitForFunction(() => window.mapTicks.size >= 4);
-    console.log("Player map shader advances with idle camera");
+    const capture = () =>
+      p.screenshot({ clip: { x: 320, y: 180, width: 720, height: 400 } });
+    await p.waitForTimeout(1200);
+    const first = await capture();
+    await p.waitForTimeout(650);
+    const second = await capture();
+    if (process.env.SHOT) {
+      require("fs").writeFileSync("../outputs/player-a.png", first);
+      require("fs").writeFileSync("../outputs/player-b.png", second);
+    }
+    assert.ok(!first.equals(second), "idle player sees changing screen pixels");
+    console.log("Player screen changes with idle camera");
     assert.equal(await p.isVisible("#director"), false);
     await m.click("#director");
     await m.click('#stages button[value="75"]');

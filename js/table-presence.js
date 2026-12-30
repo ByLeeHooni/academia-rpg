@@ -113,7 +113,7 @@ export function tablePresence(view, redraw, locate, project) {
       }
       setColor = choose;
       hideOthers.checked = !!preference.hidden;
-      motion.value = preference.motion || "auto";
+      motion.value = preference.motion || "on";
       redraw();
       if (/^#[0-9a-f]{6}$/i.test(preference.color)) choose(preference.color);
       send = fn;

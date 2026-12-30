@@ -1,5 +1,5 @@
 import { tableActions } from "./table-actions.js?v=shared2";
-import {tablePresence} from "./table-presence.js?v=shared2";
+import {tablePresence} from "./table-presence.js?v=motion3";
 import { createLibrary, applyAsset } from "./table-library.js?v=manual1";
 import { flatPick } from "./table-hit.js?v=world1";
 import {
@@ -1519,6 +1519,9 @@ if (id && !demo) {
             mode("select");
             render();
             historyButtons();
+            // The 2D floor plan is a static preview. Enter the actual shared
+            // building on arrival, without overriding later changes of view.
+            if (initial && floorOne() && dimension === "flat") $("space").click();
             notify("Cenário do mestre carregado.");
           }),
       });

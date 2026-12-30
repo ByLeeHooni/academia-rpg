@@ -1,6 +1,6 @@
 import {playerSprite} from "./test-sprites.js";
-import {useCourtAudio,VoicePanel,icon} from "./voice-audio.js?v=call3";
-import { VoiceControls } from "./trial-voice.js?v=call3";
+import {useCourtAudio,VoicePanel,icon} from "./voice-audio.js?v=floor1";
+import { VoiceControls } from "./trial-voice.js?v=floor1";
 import {OpeningTitle} from "./trial-opening.js?v=motion4";
 import React, { useEffect, useState } from "react";
 
@@ -74,7 +74,7 @@ function JudgePanel({poseLocked,packs,judgeArt,judgePose,judgeFrames,judgeUpdate
     h("div",{className:"judge-poses"},...Object.keys(labels).filter(k=>k==="idle"||judgeFrames[k]).map(k=>
       h("button",{key:k,disabled:poseLocked,"aria-pressed":judgePose===k,onClick:()=>judgeUpdate({judgeExpression:k})},
         h("img",{src:judgeFrames[k]||"assets/monokuma-seated.png",alt:""}),labels[k]))),
-    h("p",null,"Durante o debate, use o botão de fala ou o microfone para focar o trono."));
+    h("p",null,"Na sua vez, segure Espaço para falar e focar o trono."));
 }
 function Expressions({ poseLocked,selectedCard, expressions, labels, myExpression, changeExpression, sprites, favoritesOnly }) {
   const id=selectedCard?.id;
@@ -191,7 +191,7 @@ export function TrialHUD(props) {
   },[panel,session?.phase,props.court.duel,props.opening,puppet?.id,isMaster]);
   if(props.opening && !props.display?.reduced)return h(OpeningTitle,{opening:props.opening,key:props.opening.start});
   return h(React.Fragment, null,
-    session?.phase==="debate" && !props.court.duel && (!props.spectator || puppet) && (selectedCard||isMaster) && h(VoiceControls,{audio,settings:()=>setPanel("voice"),key:puppet?.id||(props.npcId?"npc-":"host-")+(selectedCard?.id||"judge"),line:selectedCard&&!puppet?props.line:null,publish:props.publishVoice,locked:!!panel,configuring:panel==="voice"||panel==="display"}),
+    session?.phase==="debate" && !props.court.duel && (!props.spectator || puppet) && (selectedCard||isMaster) && h(VoiceControls,{audio,allowed:props.canTransmit,settings:()=>setPanel("voice"),key:puppet?.id||(props.npcId?"npc-":"host-")+(selectedCard?.id||"judge"),line:selectedCard&&!puppet?props.line:null,publish:props.publishVoice,locked:!!panel}),
     !props.court.duel && session?.phase!=="preparacao" && panel!=="vote" && !archive && h(React.Fragment,null,
     h("div", { className:"hud-name","data-focus":person?.id,"data-expression":profile?.expression,"data-judge":!!props.judgeActive,"data-pose":props.judgePose },
       h("a", { href:backUrl }, "‹ Campanha  /  " + phase),

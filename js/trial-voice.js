@@ -8,7 +8,7 @@ export function speakerFor(seats, presence, session, now) {
   const msg = session.messages?.at(-1);
   if (msg?.createdAt > latest.at)
     latest = { at: msg.createdAt, id: msg.characterId || msg.uid };
-  const queue = [], live = [];
+  const queue = [];
   for (const {id} of seats) {
     const p = presence[id];
     if (p?.characterId !== id) continue;
@@ -21,16 +21,14 @@ export function speakerFor(seats, presence, session, now) {
     if (!at || at < manual) continue;
     const last = Math.max(at, millis(p.speechEndedAt));
     if (last > latest.at) latest = {id, at:last, started:at};
-    if (p.speaking && now - millis(p.voicePulse || p.speechAt) < 24000)
-      live.push({id, at});
+
   }
-  // Stable seat order resolves requests received in the same millisecond.
-  queue.sort((a,b)=>a.at-b.at);
-  live.sort((a,b)=>b.at-a.at);
+  // Stable character ID order resolves requests received in the same millisecond.
+  queue.sort((a,b)=>a.at-b.at || (a.id<b.id?-1:1));
+
   const cutoff = interrupt?.at || 0;
   const priority = queue.find(q=>q.id===interrupt?.id && q.at===cutoff);
-  const active = live.find(v=>v.at>=cutoff && (!queue.length || v.at<queue[0].at));
-  const owner = priority || active || queue[0];
+  const owner = priority || queue[0];
   const waiting = queue.filter(q=>q!==priority && q.id!==owner?.id).map(q=>q.id);
   return {
     id: owner?.id || (cutoff>(latest.started??latest.at)?interrupt.id:latest.id),
@@ -38,70 +36,55 @@ export function speakerFor(seats, presence, session, now) {
     requests:queue.map(q=>q.id)
   };
 }
-import {microphone,disposeMic} from "./voice-audio.js?v=call3";
-export function VoiceControls({ publish, locked, configuring, line, audio, settings }) {
-  const [mic, setMic] = useState("off"),
-    [speaking, show] = useState(false),
-    [notice, note] = useState("");
-  const send = useRef(publish),
-    manual = useRef(false),
-    detected = useRef(false),
-    active = useRef(false);
-  const handle = useRef(null),
-    pulse = useRef(null),
-    blocked = useRef(locked);
-  send.current = publish;
-  blocked.current = locked;
-  function sync() {
-    const value = manual.current || detected.current;
-    if (value === active.current) return;
-    active.current = value;
-    show(value);
-    send.current(value);
-    clearInterval(pulse.current);
-    if (value)
-      pulse.current = setInterval(() => send.current(true, true), 12000);
+import {microphone,disposeMic} from "./voice-audio.js?v=floor1";
+export function VoiceControls({ publish, locked, allowed, line, audio, settings }) {
+  const [mic,setMic]=useState("off"),[notice,note]=useState("");
+  const job=useRef(null), latest=useRef(), blocked=useRef(false),timer=useRef();
+  latest.current={allowed,audio,publish};
+  blocked.current=locked;
+  const speaking=mic==="on";
+  function message(text){
+    clearTimeout(timer.current);note(text);
+    timer.current=setTimeout(()=>note(""),3200);
   }
-  function hold(value) {
-    if(value && blocked.current)return;
-    manual.current = value;
-    const job=handle.current;
-    if(job){
-      job.manual=value;
-      job.updateGate?.();
-    }
-    sync();
-  }
-  function stop() {
-    const job=handle.current;
-    handle.current=null;
-    disposeMic(job);
-    manual.current=false;
-    detected.current=false;
-    sync();
+  function stop(){
+    const j=job.current;
+    if(!j)return;
+    job.current=null;
+    clearInterval(j.pulse);
+    j.manual=false;
+    disposeMic(j);
+    if(j.sent)latest.current.publish(false);
     setMic("off");
   }
-  async function toggle(){
+  async function hold(value){
+    if(!value)return stop();
+    if(job.current||blocked.current||document.hidden)return;
+    const {allowed,audio}=latest.current;
+    if(!allowed)return message("Aguarde sua vez na fila para falar.");
+    if(!audio.link)return message("Entre novamente pelo menu Voz.");
+    if(!audio.link.ready)return message("Aguarde a conexão com o áudio da sala.");
     note("");
-    if(handle.current)return stop();
-    if(!audio.link)return settings();
-    const job=handle.current={master:audio.isMaster,link:audio.link,stop};
+    const j=job.current={master:audio.isMaster,link:audio.link,stop,manual:false};
     setMic("pending");
     try{
-      await microphone(job,audio.options,audio.fx,false,active=>{
-        detected.current=audio.options.mode==="auto" && active;
-        sync();
-      });
-      if(job===handle.current)setMic("on");
+      await microphone(j,audio.options,audio.fx,false,()=>{});
+      if(job.current!==j)return;
+      if(!latest.current.allowed||!j.link.ready||blocked.current||document.hidden)return stop();
+      j.manual=true;
+      j.updateGate();
+      j.sent=true;
+      setMic("on");
+      latest.current.publish(true);
+      j.pulse=setInterval(()=>latest.current.publish(true,true),12000);
     }catch{
-      if(job!==handle.current)return;
-      stop();note("Confira o microfone e a permissão de áudio.");
+      if(job.current!==j)return;
+      stop();message("Confira o microfone e permita o acesso no navegador.");
     }
   }
-  useEffect(()=>{
-    if(locked)hold(false);
-    if(configuring || (handle.current && handle.current.link!==audio.link))stop();
-  },[locked,configuring,audio.link]);
+  React.useLayoutEffect(()=>{
+    if(!allowed||locked||!audio.link?.ready||job.current&&job.current.link!==audio.link)stop();
+  },[allowed,locked,audio.link,audio.status]);
   useEffect(() => {
     const down = (e) => {
       if (
@@ -138,15 +121,11 @@ export function VoiceControls({ publish, locked, configuring, line, audio, setti
       window.removeEventListener("keyup", up);
       window.removeEventListener("blur", release);
       document.removeEventListener("visibilitychange", hide);
-      manual.current = false;
+      clearTimeout(timer.current);
       stop();
-      clearInterval(pulse.current);
+
     };
   }, []);
-  const title =
-    mic === "off"
-      ? audio.link?"Ligar microfone e transmitir à sala":"Entrar no áudio da sala"
-      : "Desligar microfone";
   return h(
     "div",
     { className: "court-voice", "data-speaking": speaking },
@@ -157,7 +136,7 @@ export function VoiceControls({ publish, locked, configuring, line, audio, setti
         className: "hold-voice",
         "aria-pressed": speaking,
         "aria-keyshortcuts": "Space",
-        title: mic==="on"&&audio.link?"Segure para transmitir · Espaço":"Indicar fala sem transmitir · Espaço",
+        title:allowed?"Segure para transmitir · Espaço":"Aguarde sua vez",
         onPointerDown: (e) => {
           if (e.button !== 0) return;
           e.preventDefault();
@@ -183,41 +162,11 @@ export function VoiceControls({ publish, locked, configuring, line, audio, setti
         { "aria-hidden": true },
         ...[0, 1, 2, 3, 4].map((i) => h("i", { key: i })),
       ),
-      speaking ? (mic==="on"?"Falando":"Indicando fala") : mic==="on"&&audio.link?"Falar":"Indicar fala",
+      speaking?"Falando":mic==="pending"?"Preparando…":allowed?"Sua vez · Falar":"Aguardando",
       h("kbd", null, "Espaço"),
-    ),
-    h(
-      "button",
-      {
-        type: "button",
-        className: "mic-toggle",
-        title,
-        "aria-label": title,
-        "aria-pressed": mic === "on",
-        onClick: e=>{e.currentTarget.blur();toggle()},
-      },
-      h(
-        "svg",
-        {
-          width: 19,
-          height: 19,
-          viewBox: "0 0 24 24",
-          fill: "none",
-          stroke: "currentColor",
-          strokeWidth: 2,
-          strokeLinecap: "round",
-          "aria-hidden": true,
-        },
-        h("rect", { x: 9, y: 2, width: 6, height: 13, rx: 3 }),
-        h("path", { d: "M5 10v2a7 7 0 0 0 14 0v-2M12 19v3M9 22h6" }),
-        mic === "off" && h("path", { d: "M2 2l20 20" }),
-      ),
-      mic === "pending" ? "Cancelar" : mic === "on" ? (audio.link?(audio.options.mode==="ptt"?"Por tecla":"Ao vivo"):"Detecção") : (audio.link?"Ligar mic":"Entrar no áudio"),
     ),
     h("button",{className:"voice-settings",onClick:settings,title:"Configurar voz","aria-label":"Configurar voz"},audio.link?(audio.status.startsWith("Reconectando")?"Reconectando…":"Áudio ✓"):"Voz"),
     line && h("button",{type:"button",className:"speech-line",onClick:e=>{e.currentTarget.blur();line.toggle()},"aria-pressed":line.queued},line.label),
-    speaking && mic==="off" && !notice && h("small",{role:"status"},
-      audio.link?"Microfone desligado. Clique em Ligar mic para transmitir.":"Sem transmissão. Entre no áudio e ligue o microfone."),
     notice && h("small", { role: "status", onClick: () => note("") }, notice),
   );
 }

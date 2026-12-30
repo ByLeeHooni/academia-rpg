@@ -23,6 +23,17 @@ const base = "http://127.0.0.1:18787/";
       campaignId: "test",
       ownerUid: "master",
     });
+    const trial = "campaigns/test/tribunals/x";
+    await seed("pub/hero", { camp: "test", ownerUid: "player" });
+    await seed("pub/host", { camp: "test", ownerUid: "master" });
+    const enqueue = async (id, uid, at) =>
+      seed(trial + "/presence/" + id, {
+        characterId: id,
+        uid,
+        queueAt: { $ms: at },
+        queuePulse: { $ms: Date.now() },
+      });
+    await enqueue("hero", "player", Date.now());
     browser = await chromium.launch({
       channel: "msedge",
       headless: true,
@@ -51,12 +62,6 @@ const base = "http://127.0.0.1:18787/";
             sockets.push(this);
           }
         };
-        window.RTCPeerConnection = class extends RTCPeerConnection {
-          constructor(o) {
-            if (window.blocked) throw Error("blocked");
-            super({ ...o, iceServers: [] });
-          }
-        };
         const { joinVoice } = await import("/js/voice-room.js");
         window.room = joinVoice(
           "campaigns/test/tribunals/x",
@@ -64,6 +69,7 @@ const base = "http://127.0.0.1:18787/";
             window.stats = { count, failed, relay };
           },
         );
+        await room.prepare();
         const c = room.ctx;
         window.meter = c.createAnalyser();
         meter.fftSize = 4096;
@@ -88,22 +94,19 @@ const base = "http://127.0.0.1:18787/";
         };
       });
     }
-    const verify = async (relay) =>
-      Promise.all(
-        pages.map((p) =>
-          p.waitForFunction(
-            (r) =>
-              window.stats?.count === 1 &&
-              !stats.failed &&
-              stats.relay === r &&
-              heard(),
-            relay,
-            { timeout: 14000 },
-          ),
-        ),
+    // Both send continuous input to exercise server enforcement independently of the UI.
+    const verify = async (speaker) => {
+      await pages[1 - speaker].waitForFunction(
+        () => window.stats?.count === 1 && heard(),
+        null,
+        { timeout: 6000 },
       );
-    await verify(0);
-    console.log("Direct bidirectional audio OK");
+      await pages[speaker].waitForTimeout(500);
+      if (await pages[speaker].evaluate(() => heard()))
+        throw Error("Heard unauthorized speaker");
+    };
+    await verify(1);
+    console.log("Only the queued player's voice reached the other participant");
     await pages[0].evaluate(
       () =>
         new Promise((resolve) => {
@@ -114,18 +117,21 @@ const base = "http://127.0.0.1:18787/";
           ws.send("renew master");
         }),
     );
-    await verify(0);
-    console.log("Live renewal OK");
-    await pages[1].evaluate(() => {
-      window.blocked = true;
-      sockets.at(-1).close();
-    });
-    await pages[1].waitForFunction(() => sockets.length > 1);
     await verify(1);
-    console.log("Reconnect and bidirectional relay OK");
-    await pages[1].evaluate(() => input.stop());
-    await pages[0].waitForFunction(() => !heard(), null, { timeout: 4000 });
-    await pages[1].waitForFunction(() => heard(), null, { timeout: 4000 });
+    await pages[1].evaluate(() => sockets.at(-1).close());
+    await pages[1].waitForFunction(() => sockets.length > 1 && room.ready);
+    await verify(1);
+    await enqueue("host", "master", Date.now());
+    await verify(1);
+    await seed(trial + "/presence/hero", {});
+    await verify(0);
+    await seed("pub/host", {
+      camp: "test",
+      ownerUid: "master",
+      memorial: true,
+    });
+    await pages[1].waitForFunction(() => !heard(), null, { timeout: 4000 });
+    console.log("Renewal, reconnect, handoff and memorial mute OK");
     await pages[0].evaluate(() => room.close());
     await pages[1].waitForFunction(() => stats.count === 0 && !heard(), null, {
       timeout: 4000,

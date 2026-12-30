@@ -1,4 +1,4 @@
-// Downsample the processed microphone for the fallback path only. Silent
+// Downsample the processed microphone for the speaker’s turn. Silent
 // frames are discarded here so the room carries no continuous idle traffic.
 class SpeechFrames extends AudioWorkletProcessor {
   constructor() {

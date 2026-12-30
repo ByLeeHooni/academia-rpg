@@ -266,6 +266,14 @@ async function main() {
   async function page(user) {
     const p = await browser.newPage({ viewport: { width: 1050, height: 780 } });
     await p.addInitScript(()=>performance.setResourceTimingBufferSize(5000));
+    await p.addInitScript(()=>{
+      window.received=0;
+      window.WebSocket=class extends WebSocket{
+        constructor(...args){super(...args);this.addEventListener("message",e=>{
+          if(typeof e.data==="string" && e.data.includes('"voice":'))window.received++;
+        })}
+      };
+    });
     p.setDefaultTimeout(12000);
     p.on("pageerror", (e) => errors.push(e.message));
     p.on("response", (r) => {
@@ -609,6 +617,19 @@ async function main() {
     await second.locator('.hud-name[data-pose="idle"]').waitFor();
     await p.keyboard.press("Escape");
     console.log("Portrait changes and synchronized throne expressions OK");
+    // Synthetic, silent input. The test never requests access to a real microphone.
+    for(const participant of [p,second])await participant.evaluate(() => {
+      navigator.mediaDevices.getUserMedia = async () => {
+        const ctx = new AudioContext(),
+          tone = ctx.createOscillator(),
+          dest = ctx.createMediaStreamDestination();
+        tone.connect(dest);
+        tone.start();
+        await ctx.resume();
+        window.testMic = ctx;
+        return dest.stream;
+      };
+    });
     const line = page => page.locator(".speech-line");
     assert.equal(await second.locator(".npc-switch").count(),0);
     await p.locator(".npc-switch").click();
@@ -625,8 +646,10 @@ async function main() {
     await p.locator('.face-slot button[title="Feliz"][aria-pressed=true]:enabled').waitFor();
     await p.locator(".hold-voice").hover();
     await p.mouse.down();
+    await p.locator('.court-voice[data-speaking=true]').waitFor();
     await second.locator('.hud-name[data-focus="test-seat-1"][data-expression="happy"]').waitFor();
     await p.mouse.up();
+    await p.evaluate(()=>window.testMic.close());
     await second.locator('.hud-name:not([data-focus="test-seat-1"])').waitFor();
     await p.locator(".npc-switch").click();
     const toggle=p.getByRole("switch",{name:"Bonecos de teste"});
@@ -686,20 +709,12 @@ async function main() {
     await line(second).click();
     await p.locator(".speech-line").filter({hasText:"Entrar na fila"}).waitFor();
     console.log("Shared queue, turn handoff and interruption without duel OK");
-    await line(second).blur();
-    const hold = p.locator(".hold-voice");
-    await hold.hover();
-    await p.mouse.down();
-    await focused(second, "target");
-    await second.locator('.hud-name[data-judge=true] strong').filter({hasText:"Monokuma"}).waitFor();
-    await second.keyboard.down("Space");
-    await focused(p, "hero");
-    await second.keyboard.up("Space");
-    await focused(p, "target");
-    await p.mouse.up();
-    await second.locator('.hud-name[data-judge=false]').waitFor();
-    await p.locator(".court-voice[data-speaking=false]").waitFor();
+    await second.keyboard.press("Space");
+    assert.equal(await second.evaluate(()=>!!window.testMic),false);
+    await line(p).click();
     await focused(second,"target");
+    await line(p).click();
+    await line(p).filter({hasText:"Entrar na fila"}).waitFor();
     assert.equal(await second.locator('.face-slot img[data-test-sprite=true]').count(),9);
     assert.equal(await second.locator('.face-slot img[data-test-sprite=false]').count(),2);
     const poseCount=await second.evaluate(()=>window.cues.filter(x=>["024","026"].includes(x)).length);
@@ -712,27 +727,8 @@ async function main() {
     await second.locator('.face-slot button[title="Falando"]').blur();
     assert.equal(await second.evaluate(()=>window.cues.filter(x=>["024","026"].includes(x)).length),poseCount);
     console.log("Talking expression keeps the speaker unchanged and background changes are silent");
-    // Synthetic, silent input. The test never requests access to a real microphone.
-    for(const participant of [p,second])await participant.evaluate(() => {
-      navigator.mediaDevices.getUserMedia = async () => {
-        const ctx = new AudioContext(),
-          tone = ctx.createOscillator(),
-          dest = ctx.createMediaStreamDestination();
-        tone.connect(dest);
-        tone.start();
-        await ctx.resume();
-        window.testMic = ctx;
-        return dest.stream;
-      };
-    });
     if(edge){
       for(const tab of [p,second]){
-        await tab.evaluate(()=>{
-          window.rtc=[];
-          window.RTCPeerConnection=class extends RTCPeerConnection{
-            constructor(options){super({...options,iceServers:[]});window.rtc.push(this)}
-          };
-        });
         await tab.locator(".voice-settings").click();
         const drawer=tab.locator(".sound-settings");
         if(tab===p){
@@ -764,78 +760,35 @@ async function main() {
           await tab.evaluate(()=>window.testMic.close());
           await tab.locator(".audio-tabs").getByText("Voz",{exact:true}).click();
         }
-        await tab.locator(".join-audio").click();
+        assert.equal(await tab.locator(".join-audio").textContent(),"Sair");
         await tab.locator(".voice-join small").filter({hasText:"conectado"}).waitFor();
         await tab.keyboard.press("Escape");
       }
-      await second.waitForFunction(()=>window.rtc.some(peer=>peer.connectionState==="connected"));
+
       console.log("Private monitor, host-only presets and room voice connection OK");
     }
-    await p.locator(".mic-toggle").click();
-    await p.locator(".court-voice[data-speaking=true]").waitFor();
-    if(edge)await second.waitForFunction(async()=>{
-      const stats=await window.rtc[0].getStats();
-      return [...stats.values()].some(s=>s.type==="inbound-rtp" && s.totalAudioEnergy>0);
-    });
-    await focused(second, "target");
-    await p.locator(".mic-toggle").click();
-    await p.evaluate(() => window.testMic.close());
-    await p.locator(".court-voice[data-speaking=false]").waitFor();
-    if(edge){
-      await p.locator(".voice-settings").click();
-      await p.locator(".audio-field select").nth(1).selectOption("ptt");
-      await p.keyboard.press("Escape");
-      await p.locator(".mic-toggle").click();
-      await p.locator('.mic-toggle[aria-pressed=true]').waitFor();
-      await p.waitForTimeout(400);
-      assert.equal(await p.locator(".court-voice").getAttribute("data-speaking"),"false");
-      await p.keyboard.down("Space");
-      await p.locator(".court-voice[data-speaking=true]").waitFor();
-      await p.keyboard.up("Space");
-      await p.locator(".court-voice[data-speaking=false]").waitFor();
-      await p.locator(".mic-toggle").click();
-      await p.evaluate(()=>window.testMic.close());
-      console.log("Push to talk with synthetic microphone OK");
-      await second.locator(".voice-settings").click();
-      await second.locator(".audio-field select").nth(1).selectOption("ptt");
-      await second.keyboard.press("Escape");
-      await second.locator(".mic-toggle").click();
-      await second.locator('.mic-toggle[aria-pressed=true]').waitFor();
-      await line(second).click();
-      await line(second).filter({hasText:"Encerrar fala"}).waitFor();
-      await line(p).click();
-      await line(p).filter({hasText:"Sair da fila"}).waitFor();
-      const incoming=async()=>p.evaluate(async()=>{
-        const stats=await window.rtc[0].getStats();
-        return [...stats.values()].find(s=>s.type==="inbound-rtp")?.totalAudioEnergy||0;
-      });
-      const before=await incoming();
-      await second.keyboard.down("Space");
-      await second.locator(".court-voice[data-speaking=true]").waitFor({timeout:3000});
-      await p.waitForFunction(async baseline=>{
-        const stats=await window.rtc[0].getStats();
-        return [...stats.values()].some(s=>s.type==="inbound-rtp" && s.totalAudioEnergy>baseline);
-      },before);
-      await line(second).filter({hasText:"Encerrar fala"}).waitFor();
-      await second.keyboard.up("Space");
-      await line(p).filter({hasText:"Encerrar fala"}).waitFor();
-      await focused(second,"target");
-      await p.waitForTimeout(500);
-      const after=await incoming();
-      await p.waitForTimeout(400);
-      assert.ok((await incoming())-after<0.00001);
-      await line(p).click();
-      await line(second).filter({hasText:"Entrar na fila"}).waitFor();
-      await second.locator(".mic-toggle").click();
-      await second.evaluate(()=>window.testMic.close());
-      console.log("Queued player Space transmits to peer, silences and passes turn OK");
-    }
+    for(const tab of [p,second])await tab.evaluate(()=>window.received=0);
+    await line(second).click();
+    await line(second).filter({hasText:"Encerrar fala"}).waitFor();
+    await line(p).click();
+    await line(p).filter({hasText:"Sair da fila"}).waitFor();
+    await p.keyboard.down("Space");
+    assert.equal(await p.evaluate(()=>window.testMic.state),"closed");
     await second.keyboard.down("Space");
-    await focused(p, "hero");
+    await second.locator(".court-voice[data-speaking=true]").waitFor();
+    await p.waitForFunction(()=>window.received>0);
     await second.keyboard.up("Space");
-    console.log(
-      "Voice detection, manual indication and overlapping speakers OK",
-    );
+    await line(p).filter({hasText:"Encerrar fala"}).waitFor();
+    assert.equal(await p.locator(".court-voice").getAttribute("data-speaking"),"false");
+    await p.keyboard.up("Space");
+    await p.keyboard.down("Space");
+    await p.locator(".court-voice[data-speaking=true]").waitFor();
+    await second.waitForFunction(()=>window.received>0);
+    await p.keyboard.up("Space");
+    await line(p).filter({hasText:"Entrar na fila"}).waitFor();
+    await p.evaluate(()=>window.testMic.close());
+    await second.evaluate(()=>window.testMic.close());
+    console.log("Auto-join, blocked out-of-turn key, bidirectional push-to-talk and handoff OK");
     await p.goto(base + "#agentes");
     await second.locator(".hud-name").waitFor();
     await second.locator(".court-tabs").getByText("Argumento").click();

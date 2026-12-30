@@ -82,54 +82,77 @@ export class Reverie extends DurableObject {
     return !!(c && trial && !trial.deleting && trial.phase==="debate" &&
       ((c.ownerUid===uid && read("gms/"+uid)) || (c.tribunalEnabled && c.members?.includes(uid))));
   }
-  voicePeers(ws,state,fn,targets) {
+  voicePeers(ws,state,fn) {
     for(const peer of this.ctx.getWebSockets()){
       if(peer===ws)continue;
       const other=peer.deserializeAttachment();
-      if(!other?.room || (targets && !targets.includes(other.peer)) || other.room!==state.room || other.uid===state.uid)continue;
+      if(!other?.room || !other.floor || other.room!==state.room || other.uid===state.uid)continue;
       try{
         if(other.expires<Date.now() || !this.voiceAccess(other.uid,other.room))peer.close(1008);
         else fn(peer,other);
       }catch{}
     }
   }
+  // Authorize speech from committed room state, never a client-supplied turn.
+  voiceFloor(room, now) {
+    if(this.floor?.room===room && now<this.floor.until)return this.floor.uid;
+    const read=path=>JSON.parse([...this.sql.exec("SELECT data FROM docs WHERE path=?",path)][0]?.data||"null");
+    const trial=read(room), camp=room.split("/")[1];
+    if(!trial || read(room+"/live/state")?.kind==="duel")return;
+    const start=Math.max(trial.debateOpenedAt?.$ms||0,trial.speakerSetAt?.$ms||0);
+    let until=now+2000,cut=0;
+    const queue=[],cards=new Map();
+    for(const row of this.sql.exec("SELECT path,data FROM docs WHERE parent='pub' AND json_extract(data,'$.camp')=? ORDER BY path LIMIT 16",camp)){
+      const card=JSON.parse(row.data);
+      if(!card.memorial)cards.set(row.path.slice(4),card.ownerUid);
+    }
+    for(const row of this.sql.exec("SELECT path,data FROM docs WHERE parent=? ORDER BY path",room+"/presence")){
+      const p=JSON.parse(row.data),id=p.characterId;
+      if(!cards.has(id)||row.path!==room+"/presence/"+id||cards.get(id)!==p.uid)continue;
+      const q=p.queueAt?.$ms,expires=(p.queuePulse?.$ms||0)+24000,i=p.interruptAt?.$ms||0;
+      if(i>=start)cut=Math.max(cut,i);
+      if(q && q>=start && expires>now){
+        queue.push({q,id,i});
+        until=Math.min(until,expires);
+      }
+    }
+    queue.sort((a,b)=>a.q-b.q);
+    const first=queue.find(x=>x.i===cut && x.q===cut)||queue[0];
+    const id=first?.id || trial.currentSpeakerId || trial.currentSpeakerUid;
+    // The host may voice the judge or a stand-in only on an empty floor.
+    const hostPulse=Math.max(trial.judgePulse?.$ms||0,trial.testsEnabled!==false&&trial.testSpeaker?trial.testPulse?.$ms||0:0);
+    const uid=cards.get(id) || (!id && hostPulse>=start && hostPulse>now-24000 && read("campaigns/"+camp)?.ownerUid);
+    if(!id)until=Math.min(until,hostPulse+24000);
+    this.floor={room,uid,until};
+    return uid;
+  }
   signal(ws,state,msg) {
     if(msg.length>16000)return ws.close(1009);
     let packet;
     try{packet=JSON.parse(msg)}catch{return ws.close(1008)}
     if(state.table || packet?.table)return tableMessage(this,ws,state,packet);
-    if(!state.room && typeof packet?.join==="string" && this.voiceAccess(state.uid,packet.join)){
+    if(!state.room && packet?.floor===true && typeof packet.join==="string" && this.voiceAccess(state.uid,packet.join)){
       state.room=packet.join;
       state.peer=crypto.randomUUID();
+      state.floor=true;
       ws.serializeAttachment(state);
       ws.send(JSON.stringify({joined:true}));
       this.voicePeers(ws,state,(peer,other)=>{
-        ws.send(JSON.stringify({waitFor:other.peer}));
-        peer.send(JSON.stringify({offerTo:state.peer}));
+        ws.send(JSON.stringify({peer:other.peer}));
+        peer.send(JSON.stringify({peer:state.peer}));
       });
       return;
     }
-    if(!state.room || !this.voiceAccess(state.uid,state.room))return ws.close(1008);
+    if(!state.floor || !state.room || !this.voiceAccess(state.uid,state.room))return ws.close(1008);
     if(packet?.ping)return;
-    // Relay only transient speech frames to authorised sockets in this room.
-    if(packet?.voice!==undefined){
-      if(!Array.isArray(packet.targets)||packet.targets.length>32||
-         typeof packet.voice!=="string"||!/^[a-zA-Z0-9+/]{3414}==$/.test(packet.voice))return;
-      const now=Date.now();
-      if(!state.windowAt||now-state.windowAt>=1000){state.windowAt=now;state.n=0}
-      if(++state.n>20)return;
-      ws.serializeAttachment(state);
-      const frame=JSON.stringify({from:state.peer,voice:packet.voice});
-      this.voicePeers(ws,state,peer=>peer.send(frame),packet.targets);
-      return;
-    }
-    this.voicePeers(ws,state,(peer,other)=>{
-      if(other.peer===packet?.to && packet.relay===true)peer.send(JSON.stringify({from:state.peer,relay:true}));
-      else if(other.peer===packet?.to && packet.description && ["answer","offer"].includes(packet.description.type))
-        peer.send(JSON.stringify({from:state.peer,description:packet.description}));
-      else if(other.peer===packet?.to && packet.candidate)
-        peer.send(JSON.stringify({from:state.peer,candidate:packet.candidate}));
-    });
+    if(typeof packet?.voice!=="string"||!/^[a-zA-Z0-9+/]{3414}==$/.test(packet.voice))return;
+    const now=Date.now();
+    if(!state.windowAt||now-state.windowAt>=1000){state.windowAt=now;state.n=0}
+    if(++state.n>20)return;
+    ws.serializeAttachment(state);
+    if(this.voiceFloor(state.room,now)!==state.uid)return;
+    const frame=JSON.stringify({from:state.peer,voice:packet.voice});
+    this.voicePeers(ws,state,peer=>peer.send(frame));
   }
   async webSocketMessage(ws, msg) {
     const state = ws.deserializeAttachment();
@@ -160,6 +183,7 @@ export class Reverie extends DurableObject {
     ws.close(1011);
   }
   broadcast(roots) {
+    this.floor=null;
     if(roots.some(r=>["cards","campaigns","cast","frames"].includes(r)))refreshTables(this,roots);
     for (const ws of this.ctx.getWebSockets()) {
       try {
@@ -176,6 +200,7 @@ export class Reverie extends DurableObject {
     }
   }
   put(path, data, version) {
+    this.floor=null;
     const body = JSON.stringify(data);
     if (encoder.encode(body).length > 1700000) throw new RangeError();
     this.sql.exec(

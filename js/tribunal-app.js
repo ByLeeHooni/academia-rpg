@@ -2,7 +2,7 @@ import {labels as EXPRESSION_LABELS,playerSprite} from "./test-sprites.js";
 import {reaction} from "./trial-motion.js?v=motion4";
 import {spriteBounds,portraitCrop,standLayout} from "./trial-portrait.js?v=aligned1";
 import { CourtLights, marble, fabric, useMarbleReflection } from "./trial-lighting.js?v=royal1";
-import {speakerFor} from "./trial-voice.js?v=call3";
+import {speakerFor} from "./trial-voice.js?v=floor1";
 import {serverTimestamp} from "./transport.js";
 import {toOptimizedSprite} from "./sprite-image.js?v=vertical1";
 import React, { useEffect, useMemo, useRef, useState } from "react";
@@ -15,7 +15,7 @@ import { Bloom, EffectComposer } from "@react-three/postprocessing";
 import { configured, db, doc, collection, query, where, getDoc, getDocs, setDoc, updateDoc, deleteDoc, onSnapshot, arrayUnion } from "./firebase/firebase.js?v=session2";
 import { watchAuth, isGM } from "./firebase/auth.js?v=session2";
 
-import { TrialHUD } from "./trial-hud.js?v=call3";
+import { TrialHUD } from "./trial-hud.js?v=floor1";
 import { useCourt } from "./trial-live.js?v=cue1";
 import { useOpening, frameOpening, throneOffset, SEAT_RADIUS, OPENING_MS } from "./trial-opening.js?v=motion4";
 const h = React.createElement;
@@ -900,6 +900,9 @@ function App() {
         h(SceneErrorBoundary, null,
           h(Arena, { expressive:session.phase==="debate", voting, judgeArt, judgeActive, display, opening, duel:duelView, people: (court.duel&&!duelView?[]:ring).map(p => { if(extras.includes(p))return p.id===cutaway?.id?{...p,cue:cutaway.at}:p; const ownerUid = p.ownerUid || p.id, trialProfile = presence[p.id]?.characterId === p.id ? presence[p.id] : {}; return { ...p, ownerUid, name: trialProfile.name || p.name || p.player || "Estudante", trialProfile: {...trialProfile,speaking:speaker.active===p.id}, spritePack: spritePack[p.id] || {} }; }), wireframe, autoRotate, resetSignal, focusIndex: court.duel?0:(judgeActive||ring.length && (voting||opening||closeUp)) ? cameraSeat : -1 })),
         h(TrialHUD, { npcId:dummy?.id||activeNpc,ring,testsEnabled,extras,dummy,focusedDummy,poseLocked,controlNpc,candidate,setChoice,spectator, judgeActive, judgeArt, judgeFrames, judgeUpdate, packs, judgePose, display, publishVoice,interrupt:()=>requestTurn(true),
+          canTransmit:dummy || !selectedCard
+            ? isMaster && !speech.active && !turn
+            : myTurn || (!speech.active && turn===selectedCardId),
           line:{queued,toggle:queued?leaveLine:()=>requestTurn(),label:myTurn?"Encerrar fala":queued?"Sair da fila · "+(speech.waiting.indexOf(selectedCardId)+1)+"º":"Entrar na fila"},
           voiceTurn:speaker.turn,activeVoice:testVoice?.id||speaker.active,opening, saveArt: async file=>{
             if(!isMaster)return;

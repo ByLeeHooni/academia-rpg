@@ -1,7 +1,7 @@
 import React,{useState,useEffect,useRef} from "react";
-import {joinVoice} from "./voice-room.js?v=call2";
+import {joinVoice} from "./voice-room.js?v=floor1";
 const h=React.createElement;
-const defaults={noise:true,echo:true,auto:false,filter:true,gain:100,gate:-48,mode:"auto",device:""};
+const defaults={noise:true,echo:true,auto:false,filter:true,gain:100,gate:-48,device:""};
 const presets={
   Natural:[0,0,0,0],Narrador:[-3,-2,0,8],Mascote:[5,5,0,0],
   "Máquina":[-2,4,72,9],Sombra:[-6,-5,22,25],Fantasma:[3,-3,15,38],Rádio:[1,9,15,4]
@@ -15,7 +15,7 @@ export function useCourtAudio({uid,sessionId,campaignId,isMaster,session,npcId,s
   const [saved,save]=useState(()=>read(id)),[message,warn]=useState("");
   const [link,setLink]=useState(null),[status,setStatus]=useState("");
   const current=(!isMaster?"normal":npcId||"judge");
-  const options={...defaults,...saved.mic};
+  const options={...defaults,...saved.mic,mode:"ptt"};
   const voices=isMaster?saved.voices||{}:{};
   const cast=isMaster?[["judge","Monokuma"],...seats.filter(p=>p.ownerUid===uid&&!p.memorial).map(p=>[p.id,p.name]),...(dummy?[[dummy.id,dummy.name]]:[])]:[];
   function change(mic,key,patch){
@@ -23,18 +23,21 @@ export function useCourtAudio({uid,sessionId,campaignId,isMaster,session,npcId,s
     save(next);
     try{localStorage.setItem(id,JSON.stringify(next))}catch{warn("Ajustes temporários neste navegador.")}
   }
-  function connect(){
-    if(link){link.close();setLink(null);setStatus("");return}
+  function connect(rejoin=false){
+    if(link){link.close();setLink(null);setStatus("");if(!rejoin)return}
     setStatus("Conectando…");
     try{
-      const room=joinVoice("campaigns/"+campaignId+"/tribunals/"+sessionId,(n,failed,relay)=>{
+      const room=joinVoice("campaigns/"+campaignId+"/tribunals/"+sessionId,(n)=>{
         if(n===-2){setStatus("Reconectando ao áudio…");return}
         if(n<0){setLink(null);setStatus("Conexão encerrada. Entre novamente.");return}
-        setStatus(n+" conectado"+(n===1?"":"s")+" além de você"+(relay?" · "+relay+" via servidor":"")+(failed?" · Falha de conexão com um participante":""));
+        setStatus(n+" conectado"+(n===1?"":"s")+" além de você");
       });
       setLink(room);
     }catch{setStatus("Áudio online indisponível neste navegador.")}
   }
+  useEffect(()=>{
+    if(session.phase==="debate")connect(true);
+  },[session.phase,campaignId,sessionId,uid]);
   useEffect(()=>()=>link?.close(),[link]);
   useEffect(()=>{if(session.phase!=="debate" && link){link.close();setLink(null);setStatus("")}},[session.phase,link]);
   return {uid,options,change,voices,current,cast,fx:voices[current]||neutral,link,status,connect,message,isMaster};
@@ -43,6 +46,8 @@ export function useCourtAudio({uid,sessionId,campaignId,isMaster,session,npcId,s
 export async function microphone(job,opt,fx,local,levels){
   const ctx=job.ctx=job.link?.ctx||new AudioContext();
   await ctx.resume();
+  if(job.closed)return;
+  if(!local)await job.link.prepare();
   if(job.closed)return;
   const stream=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:opt.echo,noiseSuppression:opt.noise,
     autoGainControl:opt.auto,channelCount:1,...(opt.device?{deviceId:{exact:opt.device}}:{})}});
@@ -71,11 +76,7 @@ export async function microphone(job,opt,fx,local,levels){
   if(!dsp&&!job.closed)meter.connect(tone);
   if(job.closed)return;
   tone.connect(limiter);tone.connect(delay).connect(wet).connect(limiter);
-  // Keep the beginning of a word while the detector samples the mic.
-  if(opt.mode==="auto"){
-    const lead=ctx.createDelay(.1);lead.delayTime.value=.04;
-    nodes.push(lead);limiter.connect(lead).connect(gate);
-  }else limiter.connect(gate);
+  limiter.connect(gate);
   if(local)gate.connect(ctx.destination);
   else if(job.link)gate.connect(job.link.output);
   job.adjust=(o,f)=>{
@@ -91,7 +92,7 @@ export async function microphone(job,opt,fx,local,levels){
   let last=-1000,active=false,passing=false;
   // Open push-to-talk on the input event, even during a slow render frame.
   job.updateGate=()=>{
-    const pass=!!(local?active:job.manual||(opt.mode==="auto" && active));
+    const pass=!!(local?active:job.manual);
     if(passing===pass)return;
     passing=pass;
     gate.gain.setTargetAtTime(pass?(local ? .52:1):0,ctx.currentTime,pass ? .004:.018);
@@ -173,12 +174,11 @@ export function VoicePanel({audio:a,session,effects,canSpeak}){
         h("div",null,icon("room"),h("strong",null,"Áudio da sala"),
           h("button",{className:"join-audio",onClick:()=>{stop();a.connect()}},a.link?"Sair":"Entrar no áudio")),
         h("small",{role:"status"},a.status||(a.link?"Conectando…":"Você entra com o microfone desligado.")),
-        h("p",null,a.link?(canSpeak?"Ative o microfone na barra de fala para transmitir.":"Você está apenas ouvindo."):"Conexão direta entre participantes, com endereço de rede visível. Se falhar, o servidor da campanha retransmite a voz sem gravar.")),
+        h("p",null,a.link?(canSpeak?"Na sua vez, segure Espaço para falar. Solte para passar a vez.":"Você está apenas ouvindo."):"O servidor da campanha retransmite apenas a voz de quem tem a vez.")),
       heading,
       !effects?h(React.Fragment,null,
         field("Microfone",choices([["","Padrão do sistema"],...devices.filter(d=>d.deviceId && d.deviceId!=="default").map((d,i)=>[d.deviceId,d.label||"Microfone "+(i+1)])],opt.device,v=>{stop();a.change({device:v})})),
-        field("Modo de fala",choices([["auto","Ativação por voz"],["ptt","Pressione para falar · Espaço"]],opt.mode,mode=>a.change({mode}))),
-        slider("Ganho","gain",0,250,"%"),slider("Limiar de ruído","gate",-65,-12," dB"),
+        slider("Ganho","gain",0,250,"%"),slider("Limiar do teste de voz","gate",-65,-12," dB"),
         h("h3",null,"Tratamento de áudio"),
         h("div",{className:"mix-switches"},check("Reduzir ruído","noise"),check("Cancelar eco","echo"),check("Filtro de graves","filter"),check("Ganho auto.","auto"))
       ):a.isMaster && h("section",{className:"voice-fx"},

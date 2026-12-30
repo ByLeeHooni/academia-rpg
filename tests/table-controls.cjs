@@ -90,7 +90,18 @@ const start = require("./edge.cjs");
       assert.deepEqual(await a.next(), packet);
       assert.deepEqual(await b.next(), packet);
     }
-    for (const use of ["bell", "bell15", "lamp00","wash0","wash5","tv0","tv26","tap12","tap0","shower7"]) {
+    for (const use of [
+      "bell",
+      "bell15",
+      "lamp00",
+      "wash0",
+      "wash5",
+      "tv0",
+      "tv26",
+      "tap12",
+      "tap0",
+      "shower7",
+    ]) {
       a.send({ use, value: true });
       assert.ok((await a.next()).error);
     }
@@ -103,14 +114,34 @@ const start = require("./edge.cjs");
       a.send(gate);
       for (const peer of [a, b]) assert.deepEqual(await peer.next(), gate);
     }
+    const events = {};
+    for (const [activity, value] of [
+      ["arcade2", 0.1],
+      ["radio03", 2],
+      ["pool", -0.4],
+    ]) {
+      b.send({ activity, value });
+      const msg = await a.next();
+      assert.deepEqual(await b.next(), msg);
+      assert.equal(msg.event.value, value);
+      if (activity === "arcade2") assert.equal(msg.event.score, 1);
+      events[activity] = msg.event;
+    }
+    b.send({ activity: "radio15", value: 2 });
+    assert.ok((await b.next()).error);
     const c = connect("player");
-    assert.deepEqual((await c.next()).sync.objects, {
+    const snap = (await c.next()).sync;
+    assert.deepEqual(snap.activities, events);
+    assert.deepEqual(snap.objects, {
       door25: false,
       door32: true,
       door35: true,
       door46: true,
       lamp14: true,
-      wash4:true, tv25:true, tap11:true, shower6:true,
+      wash4: true,
+      tv25: true,
+      tap11: true,
+      shower6: true,
       north: true,
       west: true,
       kitchen: true,

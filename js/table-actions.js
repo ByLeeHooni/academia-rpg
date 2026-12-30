@@ -48,6 +48,16 @@ export function tableActions(notify, broadcast, redraw) {
     else values = id ?? {};
     redraw();
   }
+  let events = {},
+    offset = 0;
+  function receive(key, value) {
+    if (typeof key === "string") events[key] = value;
+    else {
+      events = key;
+      offset = value ? value - Date.now() : 0;
+    }
+    redraw();
+  }
   function use(i) {
     const item = options[i];
     if (!item || document.querySelector("dialog[open]")) return false;
@@ -131,6 +141,11 @@ export function tableActions(notify, broadcast, redraw) {
     redraw();
   }
   return {
+    receive,
+    get events() {
+      return events;
+    },
+    time: () => Date.now() + offset,
     directory,
     get residents() {
       return residents;

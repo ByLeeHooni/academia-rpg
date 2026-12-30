@@ -1,5 +1,5 @@
-import { tableActions } from "./table-actions.js?v=life1";
-import {tablePresence} from "./table-presence.js?v=online1";
+import { tableActions } from "./table-actions.js?v=shared2";
+import {tablePresence} from "./table-presence.js?v=shared2";
 import { createLibrary, applyAsset } from "./table-library.js?v=manual1";
 import { flatPick } from "./table-hit.js?v=world1";
 import {
@@ -77,7 +77,7 @@ let state = empty(),
   engine;
 async function ensureVolume() {
   if (!volume) {
-    engine = await import("./table-volume.js?v=online1");
+    engine = await import("./table-volume.js?v=shared2");
     volume = engine.createVolume(
       view,
       url,
@@ -205,6 +205,7 @@ function syncGateButton() {
   $("stairGate").setAttribute("aria-pressed", String(open));
   $("stairGate").textContent = (open ? "Fechar" : "Abrir") + " grade do 2º andar";
 }
+if(id&&!demo)actions.play=(key,value)=>sendPose?.activity(key,value);
 actions.canControlGate = () => master;
 $("stairGate").onclick = () => {
   if (!master || !floorOne()) return;
@@ -1443,12 +1444,13 @@ if (id && !demo) {
     }
     fn();
   };
-  import("./table-room.js?v=online1")
+  import("./table-room.js?v=shared2")
     .then(({ connectTable }) => {
       sendPose = connectTable(id, {
-        presence:tablePresence(view,e=>board.hidden ? volume.pointerAt(e) : [...point(e),0],
+        presence:tablePresence(view,()=>volume?.invalidate(),e=>board.hidden ? volume.pointerAt(e) : [...point(e),0],
         ([x,y,z])=>board.hidden?volume.projectPointer([x,y,z]):[view.clientWidth/2+dx+(x-800)*w/1600,view.clientHeight/2+dy+(y-450)*h/900]),
         notify,
+        activity:actions.receive,
         interact: actions.update,
         directory: actions.directory,
         refreshBuiltins: (pieces) => library.sync(pieces, true),

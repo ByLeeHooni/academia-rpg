@@ -651,7 +651,9 @@ export function residence(invalidate, actions) {
     roofs = [],
     count = 0;
 
-  const reduced = matchMedia("(prefers-reduced-motion: reduce)");
+  const systemMotion = matchMedia("(prefers-reduced-motion: reduce)");
+  const choice=document.getElementById("mapMotion");
+  const reduced = {get matches(){return choice?.value==="off" || (choice?.value!=="on" && systemMotion.matches)}};
   return {
     reset(retainFloor = false) {
       if (!retainFloor) release();
@@ -786,7 +788,7 @@ export function residence(invalidate, actions) {
         invalidate();
         return false;
       }
-      return inside && !reduced.matches;
+      return !reduced.matches;
     },
   };
 }

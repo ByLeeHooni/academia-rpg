@@ -14,7 +14,7 @@ function access(sql, id, uid) {
 }
 function init(sql) {
   sql.exec(
-    "CREATE TABLE IF NOT EXISTS table_dorms(camp TEXT,room INTEGER,card TEXT,PRIMARY KEY(camp,room),UNIQUE(camp,card));CREATE TABLE IF NOT EXISTS table_controls(camp TEXT,control TEXT,value INTEGER NOT NULL,PRIMARY KEY(camp,control));CREATE TABLE IF NOT EXISTS table_atmosphere(camp TEXT PRIMARY KEY,level INTEGER NOT NULL);CREATE TABLE IF NOT EXISTS table_players(camp TEXT,uid TEXT,pose TEXT,PRIMARY KEY(camp,uid));CREATE TABLE IF NOT EXISTS table_assets(camp TEXT,part INTEGER,data BLOB,PRIMARY KEY(camp,part))",
+    "CREATE TABLE IF NOT EXISTS table_activities(camp TEXT,control TEXT,event TEXT NOT NULL,PRIMARY KEY(camp,control));CREATE TABLE IF NOT EXISTS table_dorms(camp TEXT,room INTEGER,card TEXT,PRIMARY KEY(camp,room),UNIQUE(camp,card));CREATE TABLE IF NOT EXISTS table_controls(camp TEXT,control TEXT,value INTEGER NOT NULL,PRIMARY KEY(camp,control));CREATE TABLE IF NOT EXISTS table_atmosphere(camp TEXT PRIMARY KEY,level INTEGER NOT NULL);CREATE TABLE IF NOT EXISTS table_players(camp TEXT,uid TEXT,pose TEXT,PRIMARY KEY(camp,uid));CREATE TABLE IF NOT EXISTS table_assets(camp TEXT,part INTEGER,data BLOB,PRIMARY KEY(camp,part))",
   );
 }
 function roster(sql, id) {
@@ -44,6 +44,16 @@ function snapshot(sql, table) {
         sql.exec("SELECT room,card FROM table_dorms WHERE camp=?", table),
         ({ room, card }) => [room, card],
       ).filter(([, id]) => cards.some((c) => c.id === id)),
+    ),
+    serverTime: Date.now(),
+    activities: Object.fromEntries(
+      Array.from(
+        sql.exec(
+          "SELECT control,event FROM table_activities WHERE camp=?",
+          table,
+        ),
+        (r) => [r.control, JSON.parse(r.event)],
+      ),
     ),
     objects: Object.fromEntries(
       Array.from(
@@ -95,6 +105,7 @@ function online(game, table, except) {
       peer,
       uid: m.uid,
       slot: m.slot,
+      color: m.color,
       master: c.ownerUid === m.uid,
     });
   }
@@ -103,7 +114,7 @@ function online(game, table, except) {
 export function tablePresence(game, table, except) {
   const peers = online(game, table, except);
   const users = new Map();
-  for (const { uid, master, slot } of peers) {
+  for (const { uid, master, slot, color } of peers) {
     if (users.has(uid)) continue;
     const profile = read(game.sql, "profiles/" + uid);
     const name = String(
@@ -111,7 +122,7 @@ export function tablePresence(game, table, except) {
     )
       .trim()
       .slice(0, 36);
-    users.set(uid, { uid, name, master, slot });
+    users.set(uid, { uid, name, master, slot, color });
   }
   const msg = JSON.stringify({ online: [...users.values()] });
   for (const { peer } of peers)
@@ -158,6 +169,21 @@ export function tableMessage(game, ws, state, packet) {
     return;
   }
   if (packet?.ping) return;
+  if (
+    state.live &&
+    typeof packet?.color === "string" &&
+    /^#[a-f0-9]{6}$/i.test(packet.color)
+  ) {
+    for (const { peer, uid: other } of online(game, table)) {
+      if (other === uid)
+        peer.serializeAttachment({
+          ...peer.deserializeAttachment(),
+          color: packet.color,
+        });
+    }
+    tablePresence(game, table);
+    return;
+  }
   if (packet?.cursor !== undefined) {
     const { cursor } = packet,
       now = Date.now();
@@ -209,6 +235,41 @@ export function tableMessage(game, ws, state, packet) {
         roomNumber,
       );
     return publish(game, table, { sync: snapshot(sql, table) });
+  }
+  if (packet?.activity !== undefined) {
+    const { activity, value } = packet;
+    const radio =
+      typeof activity === "string" && /^radio(0[1-9]|1[0-4])$/.test(activity);
+    const arcade = activity === "arcade1" || activity === "arcade2";
+    if (
+      !Number.isFinite(value) ||
+      !(radio
+        ? Number.isInteger(value) && value >= 0 && value <= 3
+        : arcade
+          ? Math.abs(value) <= 1
+          : activity === "pool" && (Math.abs(value) <= 1 || value === 2))
+    )
+      return send({ error: true });
+    const old = [
+      ...sql.exec(
+        "SELECT event FROM table_activities WHERE camp=? AND control=?",
+        table,
+        activity,
+      ),
+    ][0];
+    const prior = old && JSON.parse(old.event);
+    const at = Date.now();
+    if (prior && at - prior.at < (arcade ? 650 : 100)) return;
+    const event = { at, value };
+    if (arcade)
+      event.score = Math.abs(value) < 0.18 ? ((prior?.score || 0) % 5) + 1 : 0;
+    sql.exec(
+      "INSERT OR REPLACE INTO table_activities VALUES(?,?,?)",
+      table,
+      activity,
+      JSON.stringify(event),
+    );
+    return publish(game, table, { activity, event });
   }
   if (packet?.use !== undefined) {
     const { use, value } = packet;

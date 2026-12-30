@@ -21,6 +21,8 @@ const televisionRooms = [
 export function controlId(type, name) {
   const room = name.split("_")[0];
   const copy = Number(name.match(/(\d{3})$/)?.[1] || 0);
+  if (type === "Solid_nightstand") return "radio" + name.split("_")[1];
+  if (type === "Solid_arcade") return "arcade" + (copy + 1);
   if (type === "Solid_monitor") {
     const id =
       room === "Quarto"
@@ -50,14 +52,14 @@ export function fixtures(actions, lighting, invalidate, tick) {
   const devices = [],
     table = practiceTable(),
     steam = teaSteam(tick);
-  let previous;
+  let previous, poolStamp, poolElapsed;
   function reset() {
     for (const device of devices) device.water?.dispose();
     devices.length = curtains.length = panels.length = 0;
     table.reset();
     steam.reset();
     circuits.clear();
-    previous = undefined;
+    previous = poolStamp = undefined;
     actions?.show([]);
     if (actions) actions.closed.length = 0;
   }
@@ -181,6 +183,16 @@ export function fixtures(actions, lighting, invalidate, tick) {
     }
     for (const device of devices) {
       const { normal, origin, screen, type, game, id } = device;
+      const event = actions.events?.[id];
+      if (event && device.stamp !== event.at) {
+        device.stamp = event.at;
+        if (game)
+          game.apply(screen, event, now, actions.time() - event.at, reduced);
+        else if (type === "Solid_nightstand") {
+          device.station = event.value;
+          screen.y = Number(event.value !== 0);
+        }
+      }
       if (game) game.update(screen, now, dt, reduced);
       if (type === "Solid_nightstand") {
         const gap = device.station - screen.x;
@@ -221,7 +233,9 @@ export function fixtures(actions, lighting, invalidate, tick) {
       } else if (game) {
         const hint = reduced ? "Testar painel" : "Acertar o centro";
         aim(id, x, y, 35, hint + " · " + game.score + "/5", 46, () =>
-          game.play(screen, now, reduced),
+          actions.play
+            ? actions.play(id, reduced ? 0 : screen.x)
+            : game.play(screen, now, reduced),
         );
       } else if (type === "Solid_washer") {
         aim(id, x, y, 26, screen.y ? "Parar lavagem" : "Iniciar lavagem", 48);
@@ -233,17 +247,36 @@ export function fixtures(actions, lighting, invalidate, tick) {
           "106,3 MHz · Desligar",
         ][device.station];
         aim(id, x, y, 16, label, 43, () => {
+          if (actions.play) return actions.play(id, (device.station + 1) % 4);
           device.station = (device.station + 1) % 4;
           screen.y = Number(device.station !== 0);
         });
       }
     }
     if (table.ready) {
-      table.update(reduced ? 12 : dt);
+      const shot = actions.events?.pool;
+      if (shot) {
+        if (shot.at !== poolStamp) {
+          poolStamp = shot.at;
+          poolElapsed = 0;
+          table.rack();
+          if (shot.value !== 2) table.shoot(shot.value);
+        }
+        const elapsed = reduced
+          ? 12
+          : Math.min(
+              12,
+              Math.max(poolElapsed, (actions.time() - shot.at) / 1000),
+            );
+        table.update(elapsed - poolElapsed);
+        poolElapsed = elapsed;
+      } else table.update(reduced ? 12 : dt);
       if (table.active) invalidate();
       if (py > 430 && py < 578 && px < 1558)
         aim("pool", 1470, 505, 19, table.label, 82, () =>
-          table.shoot(forward.x),
+          actions.play
+            ? actions.play("pool", table.played ? 2 : forward.x)
+            : table.shoot(forward.x),
         );
     }
     for (const { id, bell, normal, origin } of panels) {

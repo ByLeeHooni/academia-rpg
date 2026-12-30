@@ -1,4 +1,4 @@
-// Close-up activities are local. Never send cosmetic inputs as room switches.
+// Use a fixed timestep so every client can reconstruct the same break.
 export function practiceTable() {
   const balls = [];
   let rolling = false,
@@ -100,6 +100,10 @@ export function practiceTable() {
   return {
     add,
     shoot,
+    rack,
+    get played() {
+      return played;
+    },
     update,
     reset() {
       if (balls.length) rack();
@@ -133,6 +137,13 @@ export function timingGame() {
       if (!reduced) phase += dt * (1.86 + 0.26 * score);
       screen.x = Math.sin(phase);
       screen.y = score;
+    },
+    apply(screen, event, now, age, reduced) {
+      score = event.score;
+      screen.y = score;
+      screen.x = event.value;
+      screen.w = score ? 1 : -1;
+      hitUntil = reduced ? 0 : now + Math.max(0, 650 - age);
     },
     play(screen, now, reduced) {
       if (now < hitUntil) return;

@@ -8,10 +8,36 @@ const palette = [
   "#ff775b",
   "#f8ed60",
 ];
-export function tablePresence(view, locate, project) {
+export function tablePresence(view, redraw, locate, project) {
   const count = document.getElementById("onlineCount"),
     list = document.getElementById("onlineList"),
     dot = document.getElementById("myColor");
+  const colorInput = document.getElementById("cursorColor"),
+    hideOthers = document.getElementById("hideOthers"),
+    motion = document.getElementById("mapMotion");
+  let key,
+    preference = {},
+    setColor;
+  function save() {
+    try {
+      localStorage.setItem(key, JSON.stringify(preference));
+    } catch {}
+  }
+  colorInput.onchange = () => {
+    preference.color = colorInput.value;
+    save();
+    setColor?.(preference.color);
+  };
+  hideOthers.onchange = () => {
+    preference.hidden = hideOthers.checked;
+    if (preference.hidden) for (const uid of pointers.keys()) clear(uid);
+    save();
+  };
+  motion.onchange = () => {
+    preference.motion = motion.value;
+    save();
+    redraw();
+  };
   const pointers = new Map();
   let send,
     people = new Map(),
@@ -78,10 +104,22 @@ export function tablePresence(view, locate, project) {
   window.addEventListener("blur", hide);
   document.addEventListener("pointerlockchange", hide);
   return {
-    start(fn) {
+    start(fn, choose, uid) {
+      key = "tablePrefs:" + uid;
+      try {
+        preference = JSON.parse(localStorage.getItem(key)) || {};
+      } catch {
+        preference = {};
+      }
+      setColor = choose;
+      hideOthers.checked = !!preference.hidden;
+      motion.value = preference.motion || "auto";
+      redraw();
+      if (/^#[0-9a-f]{6}$/i.test(preference.color)) choose(preference.color);
       send = fn;
     },
     stop() {
+      setColor = null;
       send = null;
       hide();
       for (const uid of pointers.keys()) clear(uid);
@@ -96,6 +134,7 @@ export function tablePresence(view, locate, project) {
       list.replaceChildren();
       for (const row of rows) {
         const color =
+          row.color ||
           palette[row.slot] ||
           "hsl(" + ((row.slot * 137.508) % 360) + " 85% 68%)";
         const name = row.name || "Jogador";
@@ -108,6 +147,7 @@ export function tablePresence(view, locate, project) {
         list.append(chip);
         if (row.uid === me) {
           dot.style.color = color;
+          colorInput.value = color.startsWith("#") ? color : "#ffbd55";
           const arrow =
             '<svg xmlns="http://www.w3.org/2000/svg" width="22" height="26"><path stroke="#151420" stroke-width="1.6" stroke-linejoin="round" fill="' +
             color +
@@ -118,14 +158,18 @@ export function tablePresence(view, locate, project) {
               encodeURIComponent(arrow) +
               '") 1 1, grab',
           );
-        } else people.set(row.uid, { color, name });
+        } else {
+          people.set(row.uid, { color, name });
+          const p = pointers.get(row.uid);
+          if (p) p.node.style.color = color;
+        }
       }
       for (const uid of pointers.keys()) if (!people.has(uid)) clear(uid);
       count.textContent = rows.length + " online";
     },
     receive({ uid, cursor }) {
       const user = people.get(uid);
-      if (!cursor || !user) return clear(uid);
+      if (hideOthers.checked || !cursor || !user) return clear(uid);
       let p = pointers.get(uid);
       if (!p) {
         const node = document.createElement("div");

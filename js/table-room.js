@@ -159,6 +159,7 @@ export function connectTable(
     atmosphere,
     interact,
     directory,
+    activity,
     spawn,
     presence,
   },
@@ -309,16 +310,28 @@ export function connectTable(
       if (ws !== socket) return;
       const msg = JSON.parse(e.data);
       if (msg === null) {
-        ws.send(JSON.stringify({ table: id, live:true }));
+        ws.send(JSON.stringify({ table: id, live: true }));
         return;
       }
-      if(msg.online)return presence.update(msg.online,user.uid);
-      if(msg.cursor!==undefined)return presence.receive(msg);
+      if (msg.online) return presence.update(msg.online, user.uid);
+      if (msg.cursor !== undefined) return presence.receive(msg);
       if (msg.role) {
         ready = true;
         attempt = 0;
         role = msg.role;
-        presence.start(cursor=>{if(ready && socket===ws && ws.readyState===1 && ws.bufferedAmount<8192)send({cursor})});
+        presence.start(
+          (cursor) => {
+            if (
+              ready &&
+              socket === ws &&
+              ws.readyState === 1 &&
+              ws.bufferedAmount < 8192
+            )
+              send({ cursor });
+          },
+          (color) => send({ color }),
+          user.uid,
+        );
         roleChanged(role);
       }
       if (msg.refreshArt) images.clear();
@@ -335,10 +348,12 @@ export function connectTable(
           (roomNumber, occupant) => send({ roomNumber, occupant }),
           msg.refreshPortraits,
         );
+        activity(msg.sync.activities || {}, msg.sync.serverTime);
         interact?.(msg.sync.objects);
         atmosphere(msg.sync.level ?? 0);
         sync(msg.sync);
       }
+      if (msg.activity) activity(msg.activity, msg.event);
       if (msg.use) interact?.(msg.use, msg.value);
       if (msg.level !== undefined) atmosphere(msg.level);
       if (msg.pose) {
@@ -458,6 +473,7 @@ export function connectTable(
     return true;
   };
   sendPose.interact = (use, value) => send({ use, value });
+  sendPose.activity = (activity, value) => send({ activity, value });
   sendPose.level = (level) => send({ level });
   return sendPose;
 }

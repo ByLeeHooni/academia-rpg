@@ -35,7 +35,7 @@ for (const [type, count] of [
 ]) {
   for (let i = 1; i <= count; i++) assert.ok(controls.has(type + i), type + i);
 }
-assert.equal(controls.size, 46);
+assert.equal(controls.size, 62);
 assert.ok(table.ready);
 const home = balls.map((b) => b.position.clone());
 for (const offset of [-1, 0, 0.8]) {

@@ -68,14 +68,34 @@ async function run() {
     const color = (page) =>
       page.locator("#myColor").evaluate((el) => el.style.color);
     assert.notEqual(await color(m), await color(p));
+    await p.click("#partyOpen");
+    await p.locator("#cursorColor").fill("#38ed72");
+    await p.selectOption("#mapMotion", "on");
+    await p.click("#team [data-close]");
+    await m.waitForFunction(
+      () =>
+        document.querySelector("#onlineList").lastChild.style.color ===
+          "rgb(56, 237, 114)" ||
+        [...document.querySelectorAll("#onlineList span")].some(
+          (el) => el.style.color === "rgb(56, 237, 114)",
+        ),
+    );
     await p.mouse.move(550, 370);
     await m.waitForSelector(".tablePointer");
     assert.equal(
       await m.locator(".tablePointer").evaluate((el) => el.style.color),
       await color(p),
     );
+    await m.click("#partyOpen");
+    await m.check("#hideOthers");
+    await m.click("#team [data-close]");
+    await p.mouse.move(490, 340);
     await m.mouse.move(470, 310);
     await p.waitForSelector(".tablePointer");
+    assert.equal(await m.locator(".tablePointer").count(), 0);
+    await m.click("#partyOpen");
+    await m.uncheck("#hideOthers");
+    await m.click("#team [data-close]");
     await p.mouse.move(20, 10);
     await m.waitForSelector(".tablePointer", { state: "detached" });
     console.log("Live pointers in both directions OK");
@@ -166,6 +186,11 @@ async function run() {
     assert.notEqual(angle, "0");
     await p.reload();
     await p.click('[data-card="hero"]');
+    await p.waitForFunction(
+      () =>
+        document.querySelector("#cursorColor").value === "#38ed72" &&
+        document.querySelector("#mapMotion").value === "on",
+    );
     await p.click("#space");
     await p.waitForSelector("#orbit");
     assert.equal(await p.locator("#pitch").inputValue(), angle);
@@ -284,8 +309,27 @@ async function run() {
     await p.waitForSelector('#pieces img[alt*="residencial"]', {
       state: "attached",
     });
+    // Observe the real map shader clock, even when the player isn't moving.
+    await p.evaluate(() => {
+      const gl = WebGL2RenderingContext.prototype;
+      const locate = gl.getUniformLocation,
+        set = gl.uniform1f;
+      const clocks = new WeakSet();
+      window.mapTicks = new Set();
+      gl.getUniformLocation = function (program, name) {
+        const location = locate.call(this, program, name);
+        if (location && name === "tick") clocks.add(location);
+        return location;
+      };
+      gl.uniform1f = function (location, value) {
+        if (clocks.has(location)) window.mapTicks.add(value);
+        return set.call(this, location, value);
+      };
+    });
     await p.click("#space");
     await p.waitForSelector("#volume");
+    await p.waitForFunction(() => window.mapTicks.size >= 4);
+    console.log("Player map shader advances with idle camera");
     assert.equal(await p.isVisible("#director"), false);
     await m.click("#director");
     await m.click('#stages button[value="75"]');

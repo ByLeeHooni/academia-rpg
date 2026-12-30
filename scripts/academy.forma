@@ -1,0 +1,2 @@
+units("mm")
+escudo = box(440,440,44) | bevel(vertical, 26, segs=5) | cut(cyl(135,80,segs=48)) | cut(cyl(16,80,segs=16), at=[(-168,-168,0),(168,-168,0),(-168,168,0),(168,168,0)])

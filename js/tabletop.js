@@ -77,7 +77,7 @@ let state = empty(),
   engine;
 async function ensureVolume() {
   if (!volume) {
-    engine = await import("./table-volume.js?v=shared2");
+    engine = await import("./table-volume.js?v=academy1");
     volume = engine.createVolume(
       view,
       url,
@@ -202,16 +202,23 @@ const actions = tableActions(
   },
 );
 function syncGateButton() {
-  const open = !!actions.values.door32;
+  const open = actions.values.door32 ?? true;
   $("stairGate").setAttribute("aria-pressed", String(open));
   $("stairGate").textContent =
     (open ? "Fechar" : "Abrir") + " grade do 2º andar";
 }
 if (id && !demo) actions.play = (key, value) => sendPose?.activity(key, value);
 actions.canControlGate = () => master;
+actions.followStairs = (x, y) => {
+  const actor = players.find((p) => p.card && p.mine);
+  if (!actor) return;
+  Object.assign(actor, { x, y });
+  place($("pieces").children[pieces().indexOf(actor)], actor);
+  sendPose?.(actor);
+};
 $("stairGate").onclick = () => {
   if (!master || !floorOne()) return;
-  const open = !actions.values.door32;
+  const open = !(actions.values.door32 ?? true);
   if (!id) actions.update("door32", open);
   else if (sendPose?.interact) sendPose.interact("door32", open);
   else notify("Aguardando conexão com a mesa.");
@@ -309,6 +316,8 @@ const galleries = new Map([
   ["oeste", ["Corredor oeste", 220, 665, 0]],
 ]);
 spots.push(...galleries.values());
+spots.push(["Escada · Patamar do 1º",1200,688,0],
+ ...[["Saguão",941,620,1.57],["Ginásio",624,596,-1.26],["Depósito esportivo",231,852,3.14],["Sala 2-A",1225,527,0],["Sala 2-B",1570,527,0],["Professores",790,265,1.9],["Piscina",1654,992,-1.57],["Vestiário M",1506,699,3.14],["Vestiário F",1689,699,3.14],["Grade do 3º",724,977,-1.57]].map(([n,x,y,a])=>["2º · "+n,x+1900,y,a]));
 spots.forEach(([name], i) => $("jump").add(new Option(name, i)));
 $("jump").onchange = () => {
   const p = floorOne();
@@ -1419,12 +1428,13 @@ if (residenceDemo) {
   $("back").href = "./tabletop";
   $("back").title = "Voltar à mesa";
   $("demo").hidden = true;
-  document.querySelector(".brand small").textContent = "Prévia do 1º andar";
+  document.querySelector(".brand small").textContent = "Prévia da escola";
   try {
     camera(); // Establish board dimensions before converting the viewport centre.
     const floor = await library.previewFloor();
     const query = new URLSearchParams(location.search);
     const room = new Map([
+      ["academia", "2º · Saguão"],["ginasio","2º · Ginásio"],["sala2a","2º · Sala 2-A"],["sala2b","2º · Sala 2-B"],["piscina","2º · Piscina"],["professores","2º · Professores"],
       ["refeitorio", "Refeitório"],
       ["cozinha", "Cozinha"],
       ["despensa", "Despensa"],

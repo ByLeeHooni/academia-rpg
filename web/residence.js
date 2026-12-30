@@ -1,3 +1,4 @@
+import { academy } from "./academy.js";
 import { fixtureType, detailHeader, detailVertex, detailSurface } from "./residence-devices.js";
 import { stairRise } from "./stair-height.js";
 import { plates } from "./residence-plates.js";
@@ -524,7 +525,8 @@ function buildOcclusion(lines) {
   texture.flipY = false;
   return texture;
 }
-export function residence(invalidate, actions) {
+export function residence(invalidate, actions, warp, notify) {
+  const upper=academy(actions,invalidate,warp,notify);
   const dining = new T.Vector4(0, 0, 0, 0);
   const directory = plates(actions, invalidate);
   let floorFile, floorRoot;
@@ -657,6 +659,7 @@ export function residence(invalidate, actions) {
   return {
     reset(retainFloor = false) {
       if (!retainFloor) release();
+      upper.reset();
       directory.reset();
       controls.reset();
       animateDoors = undefined;
@@ -746,6 +749,7 @@ export function residence(invalidate, actions) {
       for (const mesh of devices) controls.register(mesh);
       directory.install(root);
       animateDoors = hingedDoors(root);
+      upper.install(floorRoot);
     },
     draw(camera, actors, level, time, baseY) {
       // Linked Blender meshes have their own transforms, but lighting,
@@ -776,14 +780,15 @@ export function residence(invalidate, actions) {
         reduced.matches,
         actions?.values,
       );
-      if (animateDoors)
-        controls.frame(
+      const choices = animateDoors && controls.frame(
           camera,
           uniforms.floorInverse.value,
           animateDoors.openings,
           time,
           reduced.matches,
         );
+      const upstairs = upper.frame(camera, uniforms.floorInverse.value, time, reduced.matches, level);
+      actions?.show(upstairs ?? (choices || []));
       if (moving) {
         invalidate();
         return false;

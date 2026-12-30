@@ -71,7 +71,13 @@ export function createVolume(view, url, notify, travel, actions) {
   const canvas = renderer.domElement;
   const outline = createOutline(renderer);
   const contacts = contactPass(renderer);
-  const building = residence(() => invalidate(), actions);
+  const building = residence(() => invalidate(), actions, (pt, a, spot) => {
+    eye.set(pt.x, 1.68, pt.z);
+    heading = a;
+    pitch = -0.045;
+    actions.followStairs?.(800 + spot.x * 100, 450 + spot.z * 900 / depth);
+    updateWalk();
+  }, notify);
   let atmosphere = 0,
     actors = [],
     lastTime = 0;

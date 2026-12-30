@@ -74,6 +74,8 @@ const start = require("./edge.cjs");
       ["door25", false],
       ["door35", true],
       ["door46", true],
+      ["door47", true],
+      ["door62", true],
       ["north", true],
       ["west", true],
       ["kitchen", true],
@@ -105,7 +107,7 @@ const start = require("./edge.cjs");
       a.send({ use, value: true });
       assert.ok((await a.next()).error);
     }
-    a.send({ use: "door47", value: true });
+    a.send({ use: "door63", value: true });
     assert.ok((await a.next()).error);
     for (const value of [true, false, true]) {
       const gate = { use: "door32", value };
@@ -137,6 +139,8 @@ const start = require("./edge.cjs");
       door32: true,
       door35: true,
       door46: true,
+      door47: true,
+      door62: true,
       lamp14: true,
       wash4: true,
       tv25: true,

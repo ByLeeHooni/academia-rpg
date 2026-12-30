@@ -46,7 +46,7 @@ export function hingedDoors(root) {
     previous = now;
     let moving = false;
     for (const [id, door] of openings) {
-      door.open = controls["door" + id] === true;
+      door.open = (controls["door" + id] ?? (id==="32")) === true;
       const target = door.open ? 1 : 0;
       if (reduced) door.progress = target;
       else if (door.open)

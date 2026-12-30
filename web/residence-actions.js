@@ -336,7 +336,7 @@ export function fixtures(actions, lighting, invalidate, tick) {
         73,
       );
     }
-    actions.show(options.sort((a, b) => a.rank - b.rank));
+    return options.sort((a, b) => a.rank - b.rank);
   }
   return { register, frame, reset };
 }

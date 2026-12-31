@@ -114,6 +114,7 @@ export function Preparation({
         h("kbd", null, "Enter"),
         ready ? "Cancelar" : "Confirmar presença",
       ),
+      court.inRoster && h("span",{className:"mic-info"},"Ao duelar, seu microfone abre após a apresentação. Você pode cancelar ou silenciar."),
       h("strong", null, "Jogadores", h("br"), "prontos"),
       h(
         "output",

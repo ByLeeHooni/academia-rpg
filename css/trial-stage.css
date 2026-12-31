@@ -130,8 +130,6 @@
 .clash-dock .clash-mic[data-talking=true]{box-shadow:0 0 16px #5fffb680}
 .clash-line{position:absolute;bottom:24%;left:50%;transform:translateX(-50%) rotate(-3deg);width:max-content;max-width:76%;text-align:center;background:#110a17d9;padding:.3em .8em;box-shadow:-7px 0 var(--gold);font:italic 1000 clamp(17px,2.1vw,44px)/1.12 Arial;overflow-wrap:anywhere;pointer-events:none;animation:cut-in .32s ease-out both}
 .clash-line small{display:block;text-transform:uppercase;color:var(--gold);font:900 .52em Arial;letter-spacing:.1em;margin-bottom:.22em}
-.clash-intro{position:absolute;left:0;right:0;top:38%;padding:.1em 0;font:italic 1000 8vw Arial;text-transform:uppercase;text-align:center;background:linear-gradient(100deg,#bc002f,#190c18 40% 60%,#006ed3);color:white;letter-spacing:-.04em;text-shadow:4px 5px #140411;border-block:4px solid #ffe081;pointer-events:none;animation:clash-in 1.15s both}
-@keyframes clash-in{0%{transform:translateX(-110%) rotate(-5deg)}18%,76%{transform:rotate(-5deg)}100%{transform:translateX(110%) rotate(-5deg)}}
 @keyframes rush{from{transform:scale(1.65)}to{opacity:0}}
 @keyframes score-hit{from{transform:scale(1.36);filter:brightness(2)}}
 @keyframes cut-in{from{clip-path:inset(0 100% 0 0)}to{clip-path:inset(0)}}
@@ -144,17 +142,45 @@
 @media(prefers-reduced-motion:reduce){.clash .clash-intro,.clash:after{display:none}.clash :is(.clash-line,b){animation:none}}
 
 .clash article>img{grid-row:1/-1}
-.clash .clash-claim{position:absolute;top:53%;left:50%;width:max-content;max-width:min(76%,860px);transform:translate(-50%,-50%) rotate(2deg);background:#130a18e8;border:0;border-block:2px solid #ffda65;box-shadow:0 5px 22px #13051082;white-space:normal;opacity:1;padding:.45em 1em;font:italic 1000 clamp(18px,2vw,44px)/1.1 Arial;text-transform:none;overflow-wrap:anywhere;touch-action:none;animation:cut-in .2s ease-out both}
-.clash-claim small,.clash-claim em{display:block;text-transform:uppercase;font:900 clamp(10px,.76vw,16px) Arial;letter-spacing:.08em;margin:.3em}
-.clash-claim small{color:#ffd881}
-.clash .clash-claim:enabled:hover small{color:#6f0b18}
-.clash .clash-claim.sliced{animation:shatter .55s ease-in both;pointer-events:none}
-.clash-claim.sliced:after{content:"";position:absolute;left:-20%;right:-20%;height:5px;top:50%;transform:rotate(-9deg);background:white;box-shadow:0 0 8px #f12,0 0 24px #f12;animation:cut-in .16s ease-out}
-@keyframes shatter{30%{filter:brightness(2);transform:translate(-50%,-50%) rotate(-2deg)}100%{opacity:0;transform:translate(-50%,-30%) scale(1.18)}}
-.clash-dock .clash-write{width:min(32vw,460px)}
-.clash-dock:has(.clash-write) .hud-faces{max-height:20vh}
-@media(max-width:740px){.clash-dock:has(.clash-write){flex-wrap:wrap;width:94%}.clash-dock .clash-write{order:3;width:100%}.clash-claim+ .clash-line{bottom:29%;font-size:13px}.clash .clash-claim{font-size:16px}.clash-dock form input{padding:5px}}
-@media(max-height:520px){.clash .clash-claim{font-size:14px;top:48%;width:74%}.clash .clash-line{bottom:22%;font-size:12px;max-height:14vh}.clash-dock:has(.clash-write){width:auto;flex-wrap:nowrap}.clash-dock .clash-write{width:34vw}}
-.tribunal-app[data-still=true] .clash .clash-claim{animation:none}
-.tribunal-app[data-still=true] .clash .sliced{display:none}
-@media(prefers-reduced-motion:reduce){.clash .clash-claim{animation:none}.clash .sliced{display:none}}
+@font-face{font-family:TrialCut;src:url(../assets/fonts/barlow/BarlowCondensed-ExtraBoldItalic.ttf) format("truetype");font-display:swap}
+.mic-info{position:absolute;bottom:100%;right:2%;max-width:95%;padding:5px 10px;background:#130911ed;color:#ffdf91;font:600 clamp(10px,1vw,15px)/1.25 Arial;text-transform:none;white-space:normal}
+.clash :is(.clash-title,.clash-sides strong,.seam i,.clash-sides b,.clash-line,.clash-dock button){font-family:TrialCut,sans-serif;font-weight:normal;font-style:normal}
+.clash .clash-sides strong{font-size:clamp(16px,1.8vw,36px)}
+.clash .clash-title{font-size:clamp(18px,1.6vw,30px)}
+.clash .seam i{font:normal 4vw/.95 TrialCut;letter-spacing:-.06em}
+.clash .clash-dock button{font-size:clamp(15px,1.1vw,22px)}
+.clash .clash-dock .hud-faces{max-height:22vh}
+.clash .clash-dock:empty{display:none}
+.clash-lines{position:absolute;left:12%;right:12%;bottom:20%;display:flex;flex-direction:column;align-items:center;gap:6px;pointer-events:none}
+.clash-lines .clash-line{position:relative;left:auto;bottom:auto;transform:skew(-5deg);font-size:clamp(16px,1.75vw,36px);max-width:100%;line-height:1.08;animation:callout 4.2s both}
+.clash-lines .clash-line small{font-size:max(.55em,10px)}
+@keyframes callout{0%{transform:translateX(-15%) skew(-18deg);opacity:0}5%,89%{opacity:1}100%{transform:translateX(6%);opacity:0}}
+.face-off{position:absolute;inset:0;z-index:5;overflow:hidden;isolation:isolate;background:#090710;animation:face-out 2.8s both}
+.face-band{--ink:#ee1648;--way:-1;position:absolute;inset:0 43% 0 0;clip-path:polygon(0 0,100% 0,76% 100%,0 100%);background:radial-gradient(ellipse at 46% 32%,var(--ink),#570821 54%,#180511 92%);animation:face-in .34s cubic-bezier(.13,.79,.28,1) both}
+.face-band:nth-child(2){--ink:#17dfff;--way:1;inset:0 0 0 43%;clip-path:polygon(25% 0,100% 0,100% 100%,1% 100%);background:radial-gradient(ellipse at 54% 32%,var(--ink),#004785 54%,#020b19 92%);animation-delay:.25s}
+.face-band:before,.face-band:after,.face-off:before,.face-off:after,.face-off>i{content:"";position:absolute;inset:0;pointer-events:none}
+.face-band:before{background:url(../assets/duel/slash.png) center/cover;mix-blend-mode:screen;opacity:.8}
+.face-band:nth-child(2):before{transform:scaleX(-1);filter:hue-rotate(192deg)}
+.face-band:after{background:url(../assets/duel/trail.png) center/100% 100%;mix-blend-mode:screen;opacity:.34;animation:streak .28s linear 3}
+.face-band:nth-child(2):after{filter:hue-rotate(165deg)}
+.face-cut{position:absolute;top:2%;left:43%;width:min(64vw,103vh);aspect-ratio:1;transform:translateX(-50%);filter:drop-shadow(6px 0 #080616) drop-shadow(-4px -2px white);animation:close-cut 2.8s both;transform-origin:center 28%}
+.face-band:nth-child(2) .face-cut{left:57%}
+.face-cut img{position:absolute;width:100%;height:100%;max-width:none;max-height:none}
+.face-band b{position:absolute;z-index:1;left:8%;bottom:18%;max-width:67%;overflow-wrap:anywhere;text-transform:uppercase;font:normal clamp(24px,4vw,96px)/1 TrialCut;color:white;text-shadow:3px 3px #000;background:#0a0610f5;padding:.15em .5em .24em;transform:rotate(-5deg);border-bottom:.1em solid var(--ink);animation:name-hit .22s .52s both}
+.face-band:nth-child(2) b{left:auto;right:8%;transform:rotate(4deg);animation-delay:.69s}
+.face-off:after{background:url(../assets/duel/burst.png) center/100% 100%;mix-blend-mode:screen;opacity:.64;animation:flare .65s .58s both}
+.face-off>i{background:url(../assets/duel/frame.png) center/100% 100%,url(../assets/duel/brush.png) center/100% 100%;mix-blend-mode:screen}
+.face-title{position:absolute;z-index:1;width:min(45vw,75vh);top:56%;left:50%;transform:translate(-50%,-50%) rotate(-8deg);filter:drop-shadow(3px 6px #110618);animation:letter-hit .5s .8s both}
+.clash[data-intro=true] .clash-dock{z-index:6;bottom:3%;border-color:#fff}
+.clash[data-intro=true] .clash-mic{background:#160c13;color:#ffdf75}
+@keyframes face-in{from{transform:translateX(calc(100% * var(--way)))}}
+@keyframes streak{from{transform:translateX(calc(40% * var(--way)))}to{transform:translateX(calc(-40% * var(--way)))}}
+@keyframes close-cut{from{transform:translateX(-50%) scale(1.38)}20%{transform:translateX(-50%) scale(1)}100%{transform:translateX(-50%) scale(1.14)}}
+@keyframes name-hit{from{clip-path:inset(0 100% 0 0)}to{clip-path:inset(0)}}
+@keyframes flare{from{transform:scale(.7);opacity:1}to{transform:scale(1.14);opacity:.4}}
+@keyframes letter-hit{from{opacity:0;transform:translate(-50%,-50%) scale(3) rotate(-15deg)}40%{opacity:1;transform:translate(-50%,-50%) scale(.9) rotate(-8deg)}}
+@keyframes face-out{0%,88%{clip-path:inset(0)}100%{clip-path:inset(50% 0)}}
+@media(orientation:portrait){.face-cut{width:92vw;top:17%}.face-title{width:74vw}.face-band b{bottom:23%}.clash .seam i{font-size:25px}.clash-lines{left:4%;right:4%}}
+@media(max-height:510px){.clash-lines .clash-line{font-size:13px;padding:.1em .4em}.clash-lines .clash-line small{display:inline;margin-right:6px}.clash-lines{bottom:23%}.face-band b{bottom:21%}}
+.tribunal-app[data-still=true] .clash :is(.face-off,.face-off *,.clash-line),.tribunal-app[data-still=true] .face-off:after,.tribunal-app[data-still=true] .face-band:after{animation:none}
+@media(prefers-reduced-motion:reduce){.clash :is(.face-off,.face-off *,.clash-line),.face-off:after,.face-band:after{animation:none}}

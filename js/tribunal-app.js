@@ -15,7 +15,7 @@ import { Bloom, EffectComposer } from "@react-three/postprocessing";
 import { configured, db, doc, collection, query, where, getDoc, getDocs, setDoc, updateDoc, deleteDoc, onSnapshot, arrayUnion } from "./firebase/firebase.js?v=session2";
 import { watchAuth, isGM } from "./firebase/auth.js?v=session2";
 
-import { TrialHUD } from "./trial-hud.js?v=clash1";
+import { TrialHUD } from "./trial-hud.js?v=face2";
 import { useCourt } from "./trial-live.js?v=clash1";
 import { useOpening, frameOpening, throneOffset, SEAT_RADIUS, OPENING_MS } from "./trial-opening.js?v=motion4";
 const h = React.createElement;
@@ -862,21 +862,18 @@ function App() {
   const [chatBusy,setChatBusy]=useState(false),[chatError,setChatError]=useState("");
   const send = async (event,comment=false) => {
     event?.preventDefault();
-    const body=comment==="cut"?"Contestou o argumento.":message.trim();
+    const body=message.trim();
     if(dummy || spectator || !body || session?.phase!=="debate" || chatLock.current)return;
     if(session.messages?.length>=300)return setChatError("O histórico desta sala atingiu 300 mensagens.");
     chatLock.current=true;
     setChatBusy(true);
     setChatError("");
     const post={uid:user.uid,text:body.slice(0,500),createdAt:Date.now(),channel:"chat"};
-    if(comment && court.duel){
-      post.duel=court.stage.at.toMillis();
-      if(comment==="claim" || comment==="cut")post.action=comment;
-    }
+    if(comment && court.duel)post.duel=court.stage.at.toMillis();
     if(selectedCard)post.characterId=selectedCard.id;
     try{
       await updateDoc(doc(db,"campaigns",campaignId,"tribunals",sessionId),{messages:arrayUnion(post)});
-      if(comment!=="cut")setMessage(current=>current===message?"":current);
+      setMessage(current=>current===message?"":current);
     }catch(err){
       setChatError("Falha no envio. Tente novamente.");
       setError(err.message || "Falha ao enviar mensagem.");

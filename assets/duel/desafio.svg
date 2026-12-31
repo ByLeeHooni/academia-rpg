@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 778 202">
+ <defs>
+  <linearGradient id="gold" x2="0" y2="1"><stop stop-color="#fff"/><stop offset=".45" stop-color="#fff9ca"/><stop offset=".46" stop-color="#ffda51"/><stop offset="1" stop-color="#ff8123"/></linearGradient>
+  <path id="type" fill-rule="evenodd" d="M28 36L98 24 123 49 119 131 83 163 22 170 32 96 10 98 33 84ZM63 60L59 132 83 122 88 55Z
+ M135 31L220 18 202 56 165 59 163 78 203 66 198 100 160 106 158 129 212 113 195 152 123 166Z
+ M231 29L315 17 301 51 252 56 251 69 308 83 297 140 207 168 219 127 264 117 264 106 215 92Z
+ M306 158L351 26 401 13 404 149 367 164 370 122 348 127 342 151Z M355 99L371 94 374 50Z
+ M419 33L516 18 497 56 453 59 450 82 494 70 481 107 447 109 435 165 406 174Z
+ M515 35L574 20 553 50 541 135 554 139 486 166 504 139 518 57 503 57Z
+ M580 48L616 20 670 29 678 104 643 150 579 163 565 124Z M612 62L600 125 631 115 645 59Z
+ M696 31L757 7 708 110 680 114Z M678 126L707 119 701 151 667 162Z"/>
+ </defs>
+ <g transform="translate(36 5) skewX(-11)" stroke-linejoin="bevel">
+  <use href="#type" stroke="#e21246" stroke-width="21" transform="translate(-4 11)"/>
+  <use href="#type" stroke="#100917" stroke-width="18"/>
+  <use href="#type" fill="url(#gold)"/>
+  <path fill="#170716" d="M11 146L283 101 155 130ZM382 73L702 42 489 70ZM221 71L340 58 285 68ZM554 134L754 96 608 129Z"/>
+ </g>
+</svg>

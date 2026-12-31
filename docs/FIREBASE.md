@@ -74,19 +74,13 @@ O que as regras garantem:
 - **Resumo público** de ficha contém nome do personagem, nome do jogador, foto e campanha. Ele não inclui atributos, inventário, notas ou outros campos da ficha.
 - **Escudo do Mestre e ameaças** ficam em documentos acessíveis só a contas Mestre.
 
-## Passo 6: virar Mestre (GM)
+## Passo 6 — Amigos e administração
 
-O papel de Mestre **não pode ser concedido pelo site**: é definido no Console, para ninguém se promover sozinho.
+No cabeçalho, abra **Amigos** e busque o @usuário completo. A aba **Pedidos** permite aceitar, recusar ou cancelar convites. Uma amizade não compartilha automaticamente fichas nem campanhas.
 
-1. Abra o site e **entre com sua conta Google**.
-2. **Clique no seu nome** no canto superior direito: o **UID** é copiado (também aparece no Console em *Authentication → Users*).
-3. No Console: **Firestore Database → Dados → Iniciar coleção**
-   - ID da coleção: `gms`
-   - ID do documento: **cole seu UID**
-   - Adicione um campo qualquer (ex.: `role` = `gm`) → **Salvar**.
-4. Recarregue o site: aparece o selo **MESTRE**. O Mestre vê as próprias fichas e só vê fichas de outras contas quando os criadores as compartilham.
+Quem tem ADM pode abrir **Amigos → Administração**, procurar uma conta e confirmar a concessão ou retirada de **Mestre** ou **ADM**. Os cargos são independentes. O menu de Mestre é atualizado ao recarregar a página. O servidor valida as permissões em cada operação e impede mudanças de cargo na própria conta e na conta dona.
 
-Para ter mais de um Mestre, repita criando um documento por UID.
+Na instalação existente, a migração vincula o perfil de @leehoon uma única vez pelo UID. Alterar o nome de usuário não transfere o cargo. Em instalações novas, o operador deve provisionar o documento protegido `admins/{uid}` com `{"owner":true}` diretamente no banco. O site não permite registrar uma conta como dona.
 
 ## Passo 7: publicar o site
 
@@ -123,7 +117,7 @@ shared/meta                     { lib }                       ← Biblioteca
 gm/data                         { threats, notes }             ← só o Mestre
 pend/{id}                       { uid, cid, fid, lv }          ← pedidos de amizade
 log/{id}       { uid, who, type, text, … }                   ← só o Mestre lê
-gms/{uid}      { … }                                         ← quem é Mestre (criado no Console)
+gms/{uid}      { … }                                         ← quem é Mestre
 ```
 
 > Os segredos ficam em um documento separado sob a ficha. O criador dessa ficha pode lê-los; uma pessoa autorizada a ver a ficha não recebe automaticamente acesso aos segredos.

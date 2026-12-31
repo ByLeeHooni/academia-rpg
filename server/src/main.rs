@@ -110,7 +110,7 @@ async fn live(ws: WebSocketUpgrade, State(s): State<App>) -> impl IntoResponse {
 }
 include!("documents.rs");
 // Load only access-control facts, plus complete rows requested for the operation.
-const FACTS: &str = "SELECT path,CASE WHEN parent='cards' THEN jsonb_build_object('ownerUid',data->'ownerUid','sharedWith',data->'sharedWith','character',jsonb_build_object('camp',data#>'{character,camp}','name',data#>'{character,name}','ultimate',data#>'{character,ultimate}','stamina',data#>'{character,stamina}')) WHEN parent='campaigns' THEN jsonb_build_object('ownerUid',data->'ownerUid','members',data->'members','tribunalEnabled',data->'tribunalEnabled') WHEN parent='spritePacks' THEN '{}'::jsonb WHEN parent LIKE 'campaigns/%/tribunals' THEN data-'messages' ELSE data END FROM documents WHERE parent IN ('campaigns','cards','gms','spritePacks','campaignInvites','campaignJoinClaims','handles') OR parent LIKE 'campaigns/%/tribunals' OR parent LIKE 'campaigns/%/live'";
+const FACTS: &str = "SELECT path,CASE WHEN parent='cards' THEN jsonb_build_object('ownerUid',data->'ownerUid','sharedWith',data->'sharedWith','character',jsonb_build_object('camp',data#>'{character,camp}','name',data#>'{character,name}','ultimate',data#>'{character,ultimate}','stamina',data#>'{character,stamina}')) WHEN parent='campaigns' THEN jsonb_build_object('ownerUid',data->'ownerUid','members',data->'members','tribunalEnabled',data->'tribunalEnabled') WHEN parent='spritePacks' THEN '{}'::jsonb WHEN parent LIKE 'campaigns/%/tribunals' THEN data-'messages' ELSE data END FROM documents WHERE parent IN ('campaigns','cards','admins','gms','spritePacks','campaignInvites','campaignJoinClaims','handles') OR parent LIKE 'campaigns/%/tribunals' OR parent LIKE 'campaigns/%/live'";
 async fn facts(tx: &deadpool_postgres::Transaction<'_>) -> Result<Docs> {
     Ok(tx
         .query(FACTS, &[])
@@ -138,7 +138,7 @@ async fn read(
         .map_err(internal)?;
     // Reads need the viewer's role, the parent campaign and (for votes)
     // the phase. Never load the entire library to authorize a single sprite.
-    let mut keys = vec![format!("gms/{uid}")];
+    let mut keys = vec![format!("gms/{uid}"), format!("admins/{uid}")];
     let parts = q.path.split('/').collect::<Vec<_>>();
     match parts.as_slice() {
         ["campaigns", camp, rest @ ..] => {

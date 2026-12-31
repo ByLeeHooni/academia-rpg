@@ -1,0 +1,187 @@
+.tools .social-launch {
+  border: 1px solid #484850;
+  border-radius: 5px;
+  font-weight: 700;
+  padding: 5px 9px;
+  color: #eee;
+  background: #19191f;
+}
+.social-launch b:not(:empty) {
+  display: inline-block;
+  background: #ff356f;
+  color: white;
+  border-radius: 20px;
+  padding: 1px 5px;
+  margin-left: 6px;
+}
+.acad-modal.social {
+  width: min(550px, 94vw);
+  max-height: 86dvh;
+  padding: 0 22px 20px;
+  background: #121216;
+  color: #fafafd;
+  border: 1px solid #44434b;
+  border-radius: 10px;
+  overflow: auto;
+}
+.social .social-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin: 0 -22px 16px;
+  padding: 21px 22px 18px;
+  background:
+    linear-gradient(115deg, #272630 55%, transparent 55%),
+    repeating-linear-gradient(115deg, #2e1524 0 6px, #3c1829 6px 12px);
+  border-bottom: 3px solid #f23974;
+}
+.social .social-head small,
+.social h3 {
+  font-size: 10px;
+  letter-spacing: 1.6px;
+  font-weight: 800;
+  text-transform: uppercase;
+  color: #ff80a6;
+}
+.social .social-head h2 {
+  font-size: 26px;
+  margin: 3px 0 0;
+  font-style: italic;
+  font-weight: 900;
+}
+.social .social-head button {
+  font-size: 22px;
+  padding: 2px 10px;
+}
+.social .social-tabs,
+.social form,
+.social-person,
+.social-ops,
+.social .social-profile {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.social .social-tabs {
+  border-bottom: 1px solid #37353f;
+  gap: 0;
+}
+.social .social-tabs button {
+  background: none;
+  border: 0;
+  border-bottom: 2px solid transparent;
+  border-radius: 0;
+  color: #b5b3be;
+  flex: 1;
+  padding: 10px 2px;
+}
+.social .social-tabs [aria-pressed="true"] {
+  color: white;
+  border-color: #ff457f;
+  background: #ffffff09;
+}
+.social form {
+  margin: 17px 0 8px;
+}
+.social form input {
+  flex: 1;
+  min-width: 0;
+  border: 1px solid #494751;
+  background: #0b0b0e;
+  color: white;
+  padding: 10px;
+  border-radius: 5px;
+}
+.social form input:focus {
+  outline: 1px solid #ff5284;
+}
+.social form button {
+  background: #ec366c;
+  color: white;
+  border-color: #ec366c;
+}
+.social [role="status"],
+.social p {
+  color: #c0bfca;
+  font-size: 13px;
+  line-height: 1.5;
+}
+.social h3 {
+  margin: 20px 0 5px;
+}
+.social-person {
+  justify-content: space-between;
+  flex-wrap: wrap;
+  border-bottom: 1px solid #34333a;
+  padding: 12px 0;
+  gap: 10px;
+}
+.social-result:not(:empty) {
+  border-left: 3px solid #ff4277;
+  background: #ff42770b;
+  padding: 0 10px;
+  margin-top: 12px;
+}
+.social button.social-profile {
+  background: transparent;
+  border: none;
+  padding: 0;
+  text-align: left;
+  min-width: 0;
+  max-width: 100%;
+  font-size: 14px;
+  overflow-wrap: anywhere;
+}
+.social-profile small {
+  display: block;
+  color: #aaa9b3;
+  font-weight: 400;
+  margin-top: 3px;
+}
+.social-face {
+  display: grid;
+  place-items: center;
+  flex: none;
+  background: #431e32;
+  color: #ffd0dd;
+  border: 1px solid #a33960;
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  overflow: hidden;
+}
+.social-face img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.social-ops {
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  margin-left: auto;
+  font-size: 13px;
+}
+.social-ops span {
+  width: 100%;
+  overflow-wrap: anywhere;
+}
+.social-ops b {
+  color: #ffda86;
+}
+.social .social-revoke {
+  color: #ff9bb4;
+}
+@media (max-width: 460px) {
+  .acad-modal.social {
+    padding-inline: 12px;
+  }
+  .social .social-head {
+    margin-inline: -12px;
+  }
+  .social .social-tabs button {
+    font-size: 11px;
+  }
+  .tools .social-launch {
+    padding: 4px;
+  }
+}

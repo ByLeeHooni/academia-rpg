@@ -186,7 +186,11 @@ impl Access<'_> {
     pub fn read(&self, path: &str, data: &V, list: bool) -> bool {
         let u = self.uid;
         match path.split('/').collect::<Vec<_>>().as_slice() {
-            ["gms" | "users" | "campaignJoinClaims", id] => *id == u,
+            ["friendships", pair] => {
+                pair.split_once('~').is_some_and(|(a,b)| a == u || b == u)
+            }
+            ["admins" | "gms", user] => *user == u || self.docs.contains_key(&format!("admins/{u}")),
+            ["users" | "campaignJoinClaims", id] => *id == u,
             ["users", id, "private", _] => *id == u || self.gm,
             ["profiles" | "handles" | "campaignInvites", _] => !list,
             ["pub" | "shared", _] => true,
@@ -237,6 +241,35 @@ impl Access<'_> {
             return false;
         }
         match path.split('/').collect::<Vec<_>>().as_slice() {
+            ["friendships", pair] => {
+                let Some((a,b)) = pair.split_once('~') else { return false };
+                if a >= b || b.contains('~') || (a != id && b != id) {
+                    return false;
+                }
+                let other = if a == id { b } else { a };
+                if del {
+                    !new
+                } else if new {
+                    d == &json!({"from":id, "to":other, "accepted":false})
+                        && self.docs.iter().any(|(key, val)| {
+                            key.starts_with("handles/") && val["uid"] == other
+                        })
+                } else {
+                    old["to"] == id && old["accepted"] == false
+                        && d == &json!({"from":other, "to":id, "accepted":true})
+                }
+            }
+            ["admins" | "gms", user] => {
+                *user != id
+                    && self.docs.contains_key(&format!("admins/{id}"))
+                    && get(self.docs, &format!("admins/{user}"))["owner"] != true
+                    && if del {
+                        !new
+                    } else {
+                        new && d == &json!({"by":id})
+                            && self.docs.iter().any(|(k,v)| k.starts_with("handles/") && v["uid"] == *user)
+                    }
+            }
             ["users", user] => *user == id,
             ["profiles", user] if *user == id && !del => {
                 let h = d["handle"].as_str().unwrap_or("");

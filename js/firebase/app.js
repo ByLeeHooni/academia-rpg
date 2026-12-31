@@ -1,3 +1,5 @@
+import {startSocial} from "./social.js?v=network1";
+let stopSocial;
 import "./packs.js?v=cut1";
 import {dialog,loginProfile,editProfile,showProfile} from "./profile.js?v=session2";
 /* Ponto de entrada: liga login → banco de dados → app (que está em js/*.js, scripts clássicos). */
@@ -57,6 +59,7 @@ addEventListener("hashchange", openCampaignInvite);
 
 if (!configured) { AC.status = "setup"; AC.render(); }
 else watchAuth(async user => {
+  stopSocial?.();stopSocial=null;
   if (!user) { stopSync(); AC.setUser(null); return; }
   AC.status = "loading"; AC.render();
   try {
@@ -68,6 +71,7 @@ else watchAuth(async user => {
     await ensureUser(user);
     await startSync(user, gm);
     AC.status = "in"; AC.setHeader(); AC.render();
+    stopSocial=startSocial(user.uid);
     const trial=new URLSearchParams(location.search).get("trial");
     if(trial){
       const destination=new URL("./tribunal.html",location.href);

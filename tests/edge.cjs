@@ -19,7 +19,7 @@ module.exports = async function start() {
           `
     export class Local extends Reverie {
       async identify(token){return ["master","player","visitor"].includes(token)?token:null}
-      async seed(row){this.put(row.path,row.data,1);this.sql.exec("UPDATE clock SET rev=1")}
+      async seed(row){if(row.bindOwner)return this.bindOwner();this.put(row.path,row.data,1);this.sql.exec("UPDATE clock SET rev=1")}
     }
     export default {async fetch(r,e){
       let path=new URL(r.url).pathname

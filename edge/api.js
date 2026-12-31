@@ -39,6 +39,18 @@ export class Reverie extends DurableObject {
       "CREATE TABLE IF NOT EXISTS docs(path TEXT PRIMARY KEY,parent TEXT NOT NULL,data TEXT NOT NULL,version INTEGER NOT NULL);CREATE INDEX IF NOT EXISTS parents ON docs(parent);CREATE TABLE IF NOT EXISTS clock(id INTEGER PRIMARY KEY,rev INTEGER NOT NULL);INSERT OR IGNORE INTO clock VALUES(1,0)",
     );
     this.tokens = new Map();
+    this.bindOwner();
+  }
+  bindOwner() {
+    // Snapshot the existing handle once. Never transfer ownership on a rename.
+    if (this.sql.exec("SELECT rev FROM clock").one().rev > 0 &&
+        !this.sql.exec("SELECT 1 FROM docs WHERE path='system/owner-v1'").toArray().length) {
+      const owner = this.sql.exec(`SELECT json_extract(h.data,'$.uid') uid FROM docs h
+        JOIN docs p ON p.path='profiles/'||json_extract(h.data,'$.uid')
+        WHERE h.path='handles/leehoon' AND json_extract(p.data,'$.handle')='leehoon'`).toArray()[0];
+      if (owner) this.put("admins/"+owner.uid,{owner:true},1);
+      this.put("system/owner-v1",{bound:!!owner},1);
+    }
   }
   async identify(token) {
     if (!token || token.length > 8192) return;
@@ -247,7 +259,7 @@ export class Reverie extends DurableObject {
       if (typeof path !== "string" || typeof list !== "boolean")
         return fail(400);
       const [base, id, sub, room] = path.split("/");
-      const keys = ["gms/" + uid];
+      const keys = ["gms/" + uid, "admins/" + uid];
       if (base === "campaigns")
         keys.push("campaigns/" + id, "campaigns/" + id + "/tribunals/" + room);
       if (base === "cards" && sub) keys.push("cards/" + id);
@@ -284,7 +296,7 @@ export class Reverie extends DurableObject {
     WHEN 'campaigns' THEN json_remove(data,'$.cover')
     WHEN 'spritePacks' THEN '{}'
     ELSE json_remove(data,'$.messages') END data FROM docs
-    WHERE parent IN ('campaigns','cards','gms','spritePacks','campaignInvites','campaignJoinClaims','handles')
+    WHERE parent IN ('campaigns','cards','admins','gms','spritePacks','campaignInvites','campaignJoinClaims','handles')
     OR parent GLOB 'campaigns/*/tribunals' OR parent GLOB 'campaigns/*/live'`),
         false,
       );
@@ -369,7 +381,10 @@ export class Reverie extends DurableObject {
     const path = new URL(req.url).pathname;
     if (this.sql.exec("SELECT rev FROM clock").one().rev === 0)
       return fail(503);
-    if (path === "/api/health") return new Response("ok");
+    if (path === "/api/health") {
+      const ready=this.sql.exec("SELECT 1 FROM docs WHERE parent='admins' AND json_extract(data,'$.owner')=1 LIMIT 1").toArray().length;
+      return new Response("ok",{headers:{"X-Admin-Ready":ready?"1":"0"}});
+    }
     if (
       path === "/api/live" &&
       req.headers.get("Upgrade")?.toLowerCase() === "websocket"

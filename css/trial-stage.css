@@ -228,21 +228,20 @@
 @media(max-width:760px){.clash .stage-tools{top:10px}.clash .duel-controls{top:10px}}
 
 /* Interromper */
-.interrupt-cut{position:absolute;inset:0;z-index:90;isolation:isolate;pointer-events:none;overflow:hidden;background:#08020b99;animation:cutFade 1.85s var(--lag) both}
-.interrupt-band{position:absolute;inset:50% -4% auto;height:min(47vw,79vh);transform:translateY(-50%) rotate(-5deg);background:linear-gradient(105deg,#230312,#bc001f 38%,#310009 64%,#080310);overflow:hidden;animation:cutOpen 1.85s var(--lag) both}
+.interrupt-cut{position:absolute;inset:0;z-index:90;isolation:isolate;pointer-events:none;overflow:hidden;background:#0c0207cc;animation:cutFade 2.55s var(--lag) both}
+.interrupt-band{position:absolute;inset:50% -5% auto;height:min(51vw,84vh);transform:translateY(-50%) rotate(-6deg);background:linear-gradient(105deg,#180208,#db0918 39%,#62000a 68%,#140209);overflow:hidden;animation:cutOpen 2.55s var(--lag) both}
 .interrupt-band:before,.interrupt-band:after,.interrupt-cut:after{content:"";position:absolute;inset:0;mix-blend-mode:screen}
 .interrupt-band:before{inset:0 -30%;background:url(../assets/duel/slash.png) center/65% 100%;animation:cutSpeed .23s linear var(--lag) infinite}
 .interrupt-band:after{background:url(../assets/duel/frame.png) center/100% 100%,url(../assets/duel/trail.png) center/100% 100%}
-.interrupt-cut:after{background:url(../assets/duel/burst.png) center/100% 100%;animation:cutFlash 1.85s var(--lag) both}
-.interrupt-portrait{position:absolute;width:min(52vw,88vh);aspect-ratio:1;left:4%;top:4%;transform:rotate(5deg);filter:drop-shadow(6px 1px #13030f) drop-shadow(7px 0 #ffce50);animation:cutDash 1.85s var(--lag) both}
+.interrupt-cut:after{background:url(../assets/duel/burst.png) center/100% 100%;animation:cutFlash 2.55s var(--lag) both;mask-image:linear-gradient(to right,transparent 50%,black)}
+.interrupt-portrait{position:absolute;z-index:1;width:min(61vw,101vh);aspect-ratio:1;left:1%;top:0;transform:rotate(6deg);filter:drop-shadow(5px 0 #100008) drop-shadow(4px 0 white);animation:cutDash 2.55s var(--lag) both}
 .interrupt-portrait img{position:absolute;width:100%;max-width:none}
-.interrupt-letters{position:absolute;width:min(54%,109vh);top:50%;right:7%;z-index:2;transform:translateY(-50%);animation:cutStrike 1.85s var(--lag) both}
-.interrupt-band strong{position:absolute;bottom:12%;left:10%;z-index:2;background:#100911;color:white;border-left:.28em solid #ffba10;padding:.08em .6em;font:italic 900 min(3.2vw,5vh) TrialCut,sans-serif;text-transform:uppercase;transform:skewX(-12deg);max-width:34%;text-overflow:ellipsis;overflow:hidden;white-space:nowrap}
-@keyframes cutFade{0%,100%{opacity:0}4%,91%{opacity:1}}
-@keyframes cutOpen{0%,100%{clip-path:inset(50% 0)}10%,89%{clip-path:inset(0)}}
-@keyframes cutDash{0%{translate:-110% 0}13%{translate:4% 0}18%{translate:0}90%,100%{translate:4% 0}}
+.interrupt-letters{position:absolute;width:min(49%,104vh);top:54%;right:7%;z-index:2;transform:translateY(-50%);animation:cutStrike 2.55s var(--lag) both}
+@keyframes cutFade{0%,100%{opacity:0}4%,94%{opacity:1}}
+@keyframes cutOpen{0%,100%{clip-path:inset(50% 0)}8%,92%{clip-path:inset(0)}}
+@keyframes cutDash{0%{translate:-110% 0}10%{translate:4% 0}14%{translate:0}90%,100%{translate:3% 0}}
 @keyframes cutSpeed{to{translate:5% 0}}
-@keyframes cutStrike{0%,11%{translate:125% 0}19%{translate:-4% 0;scale:1.14}23%{translate:1% 0;scale:.98}26%,89%{translate:0;scale:1}100%{translate:-25% 0}}
-@keyframes cutFlash{0%,14%,100%{opacity:0}19%{opacity:.95}35%,90%{opacity:.27}}
+@keyframes cutStrike{0%,23%{translate:125% 0}30%{translate:-3% 0;scale:1.08}34%,93%{translate:0;scale:1}100%{translate:-25% 0}}
+@keyframes cutFlash{0%,25%,100%{opacity:0}30%{opacity:.95}44%,90%{opacity:.25}}
 [data-still="true"] .interrupt-cut *,[data-still="true"] .interrupt-cut ::before,[data-still="true"] .interrupt-cut:after{animation:none}
 [data-still="true"] .interrupt-cut:after{opacity:.18}

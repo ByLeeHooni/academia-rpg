@@ -1,31 +1,37 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 580 258">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 650 345">
   <defs>
-    <linearGradient id="gold" x2="0" y2="1">
-      <stop stop-color="#fffceb"/><stop offset=".42" stop-color="#ffe665"/><stop offset=".44" stop-color="#ffbd17"/><stop offset="1" stop-color="#ff6512"/>
-    </linearGradient>
-    <path id="I" d="M0 2L25 0 21 98 -1 103Z"/>
-    <path id="S" d="M62 0L58 22 23 24 23 38 59 45 62 90 52 99 -3 102 0 79 38 78 38 64 1 55 0 12 11 2Z"/>
-    <path id="O" fill-rule="evenodd" d="M0 14L11 2 62 0 70 9 67 90 55 100 6 102 -1 95ZM24 24L22 80 44 78 46 22Z"/>
-    <path id="E" d="M0 2L64 0 59 22 24 24 24 41 55 38 50 57 23 59 22 80 64 76 57 99 -1 102Z"/>
-    <path id="T" d="M-4 2L70 0 65 22 44 24 40 99 15 104 19 25 -6 26Z"/>
-    <path id="A" fill-rule="evenodd" d="M-5 102L15 2 54 0 70 99 44 102 42 82 23 83 19 99ZM25 63L40 62 34 22Z"/>
-    <path id="R" fill-rule="evenodd" d="M0 2L60 0 69 9 65 56 51 63 76 105 43 98 25 63 23 100 -2 102ZM25 22L24 45 43 42 45 21Z"/>
-    <path id="D" fill-rule="evenodd" d="M0 2L49 0 71 19 68 80 49 98 -1 102ZM25 23L23 79 38 77 45 70 46 30 39 22Z"/>
-    <g id="type" stroke-linejoin="bevel">
-      <g transform="translate(143 40) scale(.8 .74)" fill="white">
-        <use href="#I"/><use href="#S" x="30"/><use href="#S" x="98"/><use href="#O" x="167"/>
-        <use href="#E" x="264"/><use href="#S" x="331"/><use href="#T" x="403"/><use href="#A" x="469"/>
-        <path d="M489 -5L508 -31 544 -29 508 -6Z"/>
+    <path id="s" d="M77 4Q48 6 28 25L42 26Q102 25 59 70Q33 95 0 99L19 89 4 94Q54 64 56 47Q54 42 14 46C-16 36 17 -4 69 -7L56 -2Z"/>
+    <path id="e" d="M-9 10L83 -6 63 2 81 0 24 19 18 40 62 32 50 37 63 37 15 56 8 81 71 65 48 76 60 75 -4 103 -14 94 3 24 -8 24Z"/>
+    <path id="a" fill-rule="evenodd" d="M-16 107L2 65 -9 61 10 54 43 -4 58 -10 61 40 78 38 62 48 66 106 59 87 59 102 45 57 23 63 0 94 6 81ZM32 47L44 44 43 23Z"/>
+    <path id="r" fill-rule="evenodd" d="M-10 109L4 20 -2 20 -7 9C89 -32 102 20 35 51L90 101 64 86 77 100 14 60 0 103 1 86ZM18 40Q78 0 22 16Z"/>
+    <path id="o" fill-rule="evenodd" d="M32 2C115 -32 69 103 9 101C-22 97 3 24 44 7ZM53 10C12 42 0 108 39 70Q65 39 53 10Z"/>
+    <path id="d" fill-rule="evenodd" d="M-8 99L5 15 -9 11Q27 -14 65 5Q106 37 1 105ZM12 75Q85 17 25 14Z"/>
+    <g id="ink" fill="#fffdf5">
+      <g transform="translate(158 58) skewX(-12) scale(.79 .9)">
+        <path d="M13 0L39 -8 6 95 9 77 -1 103Z"/>
+        <use href="#s" x="33" transform="rotate(-4 60 40)"/>
+        <use href="#s" x="108" y="-5"/>
+        <use href="#o" x="191"/>
+        <use href="#e" x="317" y="-6"/>
+        <use href="#s" x="384" y="-4"/>
+        <path d="M459 -1L574 -18 552 -10 566 -9 517 3 482 98 485 75 476 92 494 8 458 15Z"/>
+        <use href="#a" x="534" y="-8"/>
+        <path d="M572 -24L603 -50 626 -50 582 -21Z"/>
       </g>
-      <g transform="translate(55 121) scale(1.09 1.13)" fill="url(#gold)">
-        <use href="#E"/><use href="#R" x="66"/><use href="#R" x="141"/><use href="#A" x="222"/><use href="#D" x="297"/><use href="#O" x="373"/>
-        <path d="M451 1L493 -12 470 68 450 71ZM448 80L472 76 467 102 444 104Z"/>
+      <g transform="translate(64 178) skewX(-10) scale(1.12 1.36)">
+        <use href="#e" transform="rotate(-5 30 50)"/>
+        <use href="#r" x="68" y="-3"/>
+        <use href="#r" x="146" transform="rotate(4 180 40)"/>
+        <use href="#a" x="230" y="-5"/>
+        <use href="#d" x="306" transform="rotate(-5 340 50)"/>
+        <use href="#o" x="387" y="-7"/>
+        <path d="M463 69L485 -21 517 -30 478 57 483 36 469 71ZM456 83L478 73 471 99 448 104Z"/>
       </g>
     </g>
   </defs>
-  <g transform="translate(29 0) skewX(-13)">
-    <use href="#type" y="9" stroke="#e00a23" stroke-width="17"/>
-    <use href="#type" stroke="#120811" stroke-width="14"/>
-    <use href="#type"/>
-  </g>
+  <path fill="#11060a" d="M5 162L186 136 93 138 139 119 112 50 489 19 357 36 650 15 608 120 650 100 583 295 317 310 495 312 1 338 41 269 12 284 68 187Z"/>
+  <use href="#ink" stroke="#d90019" stroke-width="12" stroke-linejoin="round" y="6"/>
+  <use href="#ink" stroke="#0b0306" stroke-width="9" stroke-linejoin="round"/>
+  <use href="#ink"/>
+  <path fill="#fff" d="M7 330L244 308 96 326ZM173 327L610 283 369 313ZM115 146L179 66 125 140ZM478 168L646 144 567 162Z"/>
 </svg>

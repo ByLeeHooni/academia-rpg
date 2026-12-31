@@ -6,7 +6,7 @@ import React, { useEffect, useState } from "react";
 
 const h = React.createElement;
 
-import {Stage,Wheel,Archive,VoteScreen,Chat} from "./trial-scenes.js?v=drum3";
+import {Stage,Wheel,Archive,VoteScreen,Chat} from "./trial-scenes.js?v=dialangle1";
 import {MasterMenu,SettingsButton,sections} from "./trial-preparation.js?v=untimed3";
 function Affirmations({court,seats,portrait,session}){
   const [now,tick]=useState(Date.now);

@@ -1,4 +1,3 @@
-import {Drum} from "./trial-drum.js?v=drum3";
 import {Preparation,sections} from "./trial-preparation.js?v=untimed3";
 import React, { useEffect, useState, useRef } from "react";
 const h = React.createElement;
@@ -128,7 +127,7 @@ export function Stage({panel,duelView,court,session,seats,portrait,isMaster,uid,
     actor&&h("small",null,actor.name+"  ›  "+(target?.name||"")));
 }
 
-export function Wheel({display,interrupt,court,setPanel,person,busy,seats,uid,activeVoice,voiceTurn,selectedCard}){
+export function Wheel({interrupt,court,setPanel,person,busy,seats,uid,activeVoice,voiceTurn,selectedCard}){
   const [index,pick]=useState(0);
   const speaker=seats.find(p=>p.id===activeVoice && !p.memorial);
   const depleted=!(selectedCard?.character?.stamina?.value>=1);
@@ -146,7 +145,10 @@ export function Wheel({display,interrupt,court,setPanel,person,busy,seats,uid,ac
       if(!e.deltaY || e.timeStamp-lastScroll.current<130)return;
       lastScroll.current=e.timeStamp;shift(Math.sign(e.deltaY));
     }},
-    h(Drum,{index,still:display?.reduced}),
+    h("div",{className:"hud-dial",style:{"--turn":index*60+"deg"},"aria-hidden":true},
+      h("div",{className:"dial-frame"},
+        h("i",{className:"dial-rotor"}), h("i",{className:"dial-glass"}),
+        h("b"), h("i",{className:"dial-hub"}), h("i",{className:"dial-orbit"}), h("i",{className:"dial-lock",key:index}))),
     ...[-1,0,1].map(d=>{
       const [name,act,cost]=items[(index%items.length+d+items.length)%items.length];
       const affirm=name==="Afirmar";

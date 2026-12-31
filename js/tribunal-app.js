@@ -2,7 +2,7 @@ import {labels as EXPRESSION_LABELS,playerSprite} from "./test-sprites.js";
 import {reaction} from "./trial-motion.js?v=motion4";
 import {spriteBounds,portraitCrop,standLayout} from "./trial-portrait.js?v=aligned1";
 import { CourtLights, marble, fabric, useMarbleReflection } from "./trial-lighting.js?v=royal1";
-import {speakerFor} from "./trial-voice.js?v=floor1";
+import {speakerFor} from "./trial-voice.js?v=chat1";
 import {serverTimestamp} from "./transport.js";
 import {toOptimizedSprite} from "./sprite-image.js?v=vertical1";
 import React, { useEffect, useMemo, useRef, useState } from "react";
@@ -15,7 +15,7 @@ import { Bloom, EffectComposer } from "@react-three/postprocessing";
 import { configured, db, doc, collection, query, where, getDoc, getDocs, setDoc, updateDoc, deleteDoc, onSnapshot, arrayUnion } from "./firebase/firebase.js?v=session2";
 import { watchAuth, isGM } from "./firebase/auth.js?v=session2";
 
-import { TrialHUD } from "./trial-hud.js?v=log1";
+import { TrialHUD } from "./trial-hud.js?v=chat1";
 import { useCourt } from "./trial-live.js?v=cue1";
 import { useOpening, frameOpening, throneOffset, SEAT_RADIUS, OPENING_MS } from "./trial-opening.js?v=motion4";
 const h = React.createElement;
@@ -858,12 +858,27 @@ function App() {
     catch (err) { setError(err.message || "Não foi possível remover o sprite."); }
   };
   useEffect(() => { if (panel === "activity") bottom.current?.scrollIntoView({ block: "end" }); }, [session?.messages?.length, panel]);
-  const send = async (event,proposal) => {
-    event?.preventDefault(); const body = proposal || message.trim();
-    if (dummy || spectator || !body || !session || session.phase !== "debate" || busy) return;
-    setBusy(true); setError("");
-    try { const post = { uid: user.uid, text: body.slice(0, 500), createdAt: Date.now() }; if (selectedCard) post.characterId = selectedCard.id; await updateDoc(doc(db, "campaigns", campaignId, "tribunals", sessionId), { messages: arrayUnion(post) }); if(!proposal)setMessage(""); }
-    catch (err) { setError(err.message || "Falha ao enviar argumento."); } finally { setBusy(false); }
+  const chatLock=useRef(false);
+  const [chatBusy,setChatBusy]=useState(false),[chatError,setChatError]=useState("");
+  const send = async event => {
+    event?.preventDefault();
+    const body=message.trim();
+    if(dummy || spectator || !body || session?.phase!=="debate" || chatLock.current)return;
+    if(session.messages?.length>=300)return setChatError("O histórico desta sala atingiu 300 mensagens.");
+    chatLock.current=true;
+    setChatBusy(true);
+    setChatError("");
+    const post={uid:user.uid,text:body.slice(0,500),createdAt:Date.now(),channel:"chat"};
+    if(selectedCard)post.characterId=selectedCard.id;
+    try{
+      await updateDoc(doc(db,"campaigns",campaignId,"tribunals",sessionId),{messages:arrayUnion(post)});
+      setMessage(current=>current===message?"":current);
+    }catch(err){
+      setChatError("Falha no envio. Tente novamente.");
+      setError(err.message || "Falha ao enviar mensagem.");
+    }finally{
+      setTimeout(()=>{chatLock.current=false;setChatBusy(false)},Math.max(0,1000-(Date.now()-post.createdAt)));
+    }
   };
   const setPhase = court.phase;
   const setCurrentSpeaker = async uid => {
@@ -894,7 +909,7 @@ function App() {
   const pair = court.duel ? [court.stage.actor,court.stage.target].map(id=>ring.findIndex(p=>p.id===id && seats.includes(p))) : [];
   const leftVotes=court.duel?court.count("left"):0, rightVotes=court.duel?court.count("right"):0;
   const duelView = pair.length && pair.every(i=>i>=0) ? {indices:pair,split:.5+.25*(leftVotes-rightVotes)/Math.max(1,leftVotes+rightVotes)} : null;
-  const latest = session?.messages?.at(-1);
+  const latest = session?.messages?.findLast(m=>m.channel!=="chat");
   const last = latest && Date.now()-latest.createdAt<15000 && latest.createdAt>=(court.stage?.start?.toMillis()||0) ? latest : null;
   const turn = session?.currentSpeakerId ?? session?.currentSpeakerUid;
   const hasSprite = p => !!(spritePack[p.id]?.idle || spritePack[p.id]?.[presence[p.id]?.expression]);
@@ -923,7 +938,7 @@ function App() {
             if(!isMaster)return;
             const preparationArt=file?await toOptimizedSprite(file,1920,1080):"";
             await updateDoc(doc(db,"campaigns",campaignId,"tribunals",sessionId),{preparationArt});
-          }, duelView, court, uid:user.uid, counts, myVote:savedVote, castVote, busy, send, message, setMessage,
+          }, duelView, court, uid:user.uid, counts, myVote:savedVote, castVote, busy, chatBusy, chatError, send, message, setMessage,
           portrait:p=>playerSprite(spritePack[p.id],p.memorial?"dead":presence[p.id]?.expression), seats, focus, presence, session, phase: phaseName(session?.phase), backUrl, selectedCard, myExpression,
           expressions: EXPRESSIONS, labels: EXPRESSION_LABELS, changeExpression, panel, setPanel, isMaster, error, notices, seen, setSeen, clearNotices:()=>setNotices([]),
           watchId, setWatchId, closeUp, setCloseUp, autoRotate, setAutoRotate, wireframe, setWireframe,

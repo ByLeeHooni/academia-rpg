@@ -86,18 +86,67 @@ export function VoteScreen({seats,candidate:person,setChoice,counts,myVote,castV
         h("button",{disabled:busy||voted,onClick:()=>castVote(person.id)},voted?"✓ Voto registrado":myVote?"Alterar voto":"Confirmar voto"))));
 }
 
-export function Chat({spectator,seats,session,send,message,setMessage,busy,close}){
-  const end=useRef(null);
-  useEffect(()=>{ end.current?.scrollIntoView({block:"nearest"}); },[session.messages.length]);
-  return h("div",{className:"court-chat"},
-    h("button",{onClick:close,"aria-label":"Fechar conversa"},"×"),
-    h("div",null,...session.messages.slice(-60).map((m,i)=>h("p",{key:i},
-      h("b",null,(seats.find(p=>m.characterId?p.id===m.characterId:p.ownerUid===m.uid)?.name||"Participante")+" › "),m.text)),
-      h("span",{ref:end})),
-    !spectator && h("form",{onSubmit:send},h("input",{autoFocus:true,value:message,onChange:e=>setMessage(e.target.value),maxLength:500,placeholder:"Escreva um argumento…"}),h("button",{disabled:busy||!message.trim()},"Enviar")));
+export function Chat({spectator,dummy,seats,session,send,message,setMessage,chatBusy,chatError,close,uid,selectedCard}){
+  const rows=session.messages||[];
+  const stream=useRef(null),follow=useRef(true),input=useRef(null);
+  const [pending,setPending]=useState(0);
+  const previous=useRef(rows.length);
+  const writable=!spectator && !dummy && session.phase==="debate";
+  const jump=()=>{
+    const el=stream.current;
+    el.scrollTop=el.scrollHeight;
+    follow.current=true;
+    setPending(0);
+  };
+  React.useLayoutEffect(()=>{
+    if(follow.current || rows.at(-1)?.uid===uid)jump();
+    else {const delta=Math.max(0,rows.length-previous.current);setPending(n=>n+delta)}
+    previous.current=rows.length;
+  },[rows.length]);
+  const submit=e=>{
+    e.preventDefault();
+    if(writable && !chatBusy && message.trim())send(e);
+    input.current?.focus();
+  };
+  return h("aside",{className:"court-chat","aria-label":"Chat do tribunal",onWheel:e=>e.stopPropagation()},
+    h("header",null,h("div",null,h("small",null,session.title||"Debate"),h("h2",null,"Chat do tribunal")),
+      h("button",{onClick:close,"aria-label":"Fechar chat",title:"Fechar · Esc"},"×")),
+    h("div",{className:"chat-stream",role:"log","aria-label":"Mensagens",ref:stream,tabIndex:0,onScroll:e=>{
+      const el=e.currentTarget;
+      follow.current=el.scrollHeight-el.scrollTop-el.clientHeight<32;
+      if(follow.current)setPending(0);
+    }},
+      !rows.length && h("div",{className:"chat-empty"},"Ainda não há mensagens nesta sala."),
+      ...rows.map((m,i)=>{
+        const actor=seats.find(p=>m.characterId?p.id===m.characterId:p.ownerUid===m.uid);
+        const host=m.uid===session.ownerUid;
+        const name=actor?.name||actor?.player||(host?"Mestre":"Participante");
+        const mine=m.uid===uid;
+        const date=new Date(m.createdAt);
+        const prev=rows[i-1];
+        const grouped=prev && prev.uid===m.uid && prev.characterId===m.characterId && Math.abs(m.createdAt-prev.createdAt)<60000;
+        return h("article",{key:i,"data-mine":mine,"data-group":!!grouped},
+          !grouped && h(React.Fragment,null,
+            h("div",{className:"chat-avatar"},actor?.avatar?h("img",{src:actor.avatar,alt:"",loading:"lazy"}):name[0]),
+            h("div",{className:"chat-author"},h("strong",null,name),
+              host && actor && h("small",null,"Mestre"),
+              mine && h("small",null,"Você"),
+              h("time",{title:date.toLocaleString("pt-BR")},date.toLocaleTimeString("pt-BR",{hour:"2-digit",minute:"2-digit"})))),
+          h("p",null,m.text));
+      })),
+    pending>0 && h("button",{className:"chat-jump",onClick:jump},"↓ Ver novas mensagens ("+pending+")"),
+    writable?h("form",{onSubmit:submit},
+      h("label",{htmlFor:"chat-text"},"Enviar como ",h("strong",null,selectedCard?.character?.name||"Mestre")),
+      h("div",null,h("textarea",{id:"chat-text",ref:input,autoFocus:true,rows:2,value:message,maxLength:500,
+        placeholder:"Escreva para a sala…",onChange:e=>setMessage(e.target.value),
+        onKeyDown:e=>{if(e.key==="Enter" && !e.shiftKey && !e.nativeEvent.isComposing)submit(e)}}),
+      h("button",{disabled:chatBusy||!message.trim(),"aria-label":"Enviar mensagem",title:"Enviar · Enter"},
+        h("svg",{width:22,height:22,viewBox:"0 0 24 24",fill:"currentColor","aria-hidden":true},h("path",{d:"M2 2 23 12 2 22 5 13 16 12 5 11Z"})))),
+      h("footer",null,h("span",{role:"status"},chatError || (chatBusy?"Aguarde 1 s":"Enter envia · Shift + Enter quebra a linha")),message.length+"/500")):
+      h("div",{className:"chat-readonly"},dummy?"Volte à sua ficha para escrever.":"Somente leitura"));
 }
 
-export function Stage({panel,duelView,court,session,seats,portrait,isMaster,uid,busy,setPanel,selectedCard,faces,backUrl}){
+export function Stage({unread,panel,duelView,court,session,seats,portrait,isMaster,uid,busy,setPanel,selectedCard,faces,backUrl}){
   const {stage,duel,count,choice,participate}=court;
   const actor=seats.find(p=>p.id===stage?.actor), target=seats.find(p=>p.id===stage?.target);
   const [all,showAll]=useState(false);
@@ -105,7 +154,7 @@ export function Stage({panel,duelView,court,session,seats,portrait,isMaster,uid,
   useEffect(()=>{if(!stage)return;const timer=setInterval(()=>tick(Date.now()),250);return ()=>clearInterval(timer)},[stage]);
   const at=stage?.at?.toMillis()||stage?.start?.toMillis();
   const recent=at && Math.abs(now-at)<2100;
-  const controls=h("div",{className:"stage-tools"},h("button",{onClick:()=>setPanel("chat")},"Chat"),h("a",{href:backUrl},"‹ Campanha"));
+  const controls=h("div",{className:"stage-tools"},h("button",{onClick:()=>setPanel("chat")},unread?"Chat · "+unread:"Chat"),h("a",{href:backUrl},"‹ Campanha"));
   if(session?.phase==="preparacao")return h(Preparation,{isMaster,uid,court,session,seats,selectedCard,busy,backUrl,setPanel,panel});
   if(duel){
     const left=count("left"),right=count("right");

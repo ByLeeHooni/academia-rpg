@@ -1,12 +1,12 @@
 import {playerSprite} from "./test-sprites.js";
 import {useCourtAudio,VoicePanel,icon} from "./voice-audio.js?v=floor1";
-import { VoiceControls } from "./trial-voice.js?v=floor1";
+import { VoiceControls } from "./trial-voice.js?v=chat1";
 import {OpeningTitle} from "./trial-opening.js?v=motion4";
 import React, { useEffect, useState } from "react";
 
 const h = React.createElement;
 
-import {Stage,Wheel,Archive,VoteScreen,Chat} from "./trial-scenes.js?v=dialangle1";
+import {Stage,Wheel,Archive,VoteScreen,Chat} from "./trial-scenes.js?v=chat1";
 import {MasterMenu,SettingsButton,sections} from "./trial-preparation.js?v=untimed3";
 function Affirmations({court,seats,portrait,session}){
   const [now,tick]=useState(Date.now);
@@ -181,6 +181,12 @@ export function TrialHUD(props) {
   const { seats, focus, presence, session, phase, backUrl, selectedCard, panel, setPanel, isMaster,
     watchId, setWatchId, closeUp, setCloseUp, autoRotate, setAutoRotate, wireframe, setWireframe, reset } = props;
   const audio=useCourtAudio(props);
+  const messages=session?.messages||[];
+  const [read,setRead]=useState(messages.length);
+  const unread=messages.slice(read).filter(m=>m.uid!==props.uid).length;
+  useEffect(()=>{
+    if(panel==="chat" || read>messages.length)setRead(messages.length);
+  },[panel,messages.length,read]);
   const person = props.focusedDummy || seats[focus], profile = props.focusedDummy?.trialProfile || presence[person?.id];
   const stat = selectedCard?.character?.stamina;
   const extra=selectedCard?.extra||{};
@@ -216,7 +222,7 @@ export function TrialHUD(props) {
         e.preventDefault();setPanel(panel?"":"settings");return;
       }
       if(props.opening || panel || e.target.matches("input,textarea,select,button") || e.ctrlKey || e.altKey || e.metaKey)return;
-      if(!puppet && e.key==="Enter" && session?.phase==="debate"){e.preventDefault();setPanel("chat")}
+      if(e.key==="Enter" && session?.phase==="debate"){e.preventDefault();setPanel("chat")}
       if(e.key.toLowerCase()==="e" && !props.court.duel)setPanel("clues");
     };
     window.addEventListener("keydown",key);
@@ -235,14 +241,19 @@ export function TrialHUD(props) {
     h("div", { className:"hud-status" },
       stat?.max > 0 && h(React.Fragment, null, h("b", null, (stat.name || "Concentração") + "  " + stat.value + "/" + stat.max),
         h("meter", { min:0, max:stat.max, value:stat.value, "aria-label":stat.name || "Concentração" })),
-      h("div",{className:"court-tools"},isMaster && h("button",{className:"npc-switch",title:"Controle de NPCs",onClick:()=>setPanel("npcs")},puppet?.name || (props.npcId?"NPC · "+selectedCard?.character.name:"NPCs")),!panel && h(NoticeLog,props),graphics,document.fullscreenEnabled && h("button",{title:fullscreen?"Sair de tela cheia":"Tela cheia",onClick:toggleScreen,"aria-label":"Tela cheia","aria-pressed":fullscreen},fullscreen?"↙":"⛶"))),
+      h("div",{className:"court-tools"},isMaster && h("button",{className:"npc-switch",title:"Controle de NPCs",onClick:()=>setPanel("npcs")},puppet?.name || (props.npcId?"NPC · "+selectedCard?.character.name:"NPCs")),
+      !panel && session?.phase==="debate" && h("button",{className:"chat-open",onClick:()=>setPanel("chat"),title:"Chat do tribunal · Enter","aria-label":"Chat do tribunal"+(unread?", "+unread+" novas mensagens":"")},
+        h("svg",{viewBox:"0 0 24 24",width:18,height:18,fill:"none",stroke:"currentColor",strokeWidth:2,"aria-hidden":true},
+          h("path",{d:"M3 4h18v13H10l-5 4v-4H3z M7 9h10 M7 13h6"})),
+        unread>0 && h("span",null,unread>99?"99+":unread)),
+      !panel && h(NoticeLog,props),graphics,document.fullscreenEnabled && h("button",{title:fullscreen?"Sair de tela cheia":"Tela cheia",onClick:toggleScreen,"aria-label":"Tela cheia","aria-pressed":fullscreen},fullscreen?"↙":"⛶"))),
     h("div",{className:"court-tabs"},...Object.entries(sections).map(([id,label])=>h("button",{key:id,"data-section":id,onClick:()=>setPanel(id)},h("span",null,label)))),
     props.spectator ? h("button",{className:"watch-trial",onClick:()=>setPanel(session.phase==="debate"?"chat":"vote")},
       "Espectador · "+(session.phase==="debate"?"Ver conversa":session.phase==="encerrado"?"Resultado":"Ver votação")) :
       session?.phase==="debate" && !puppet && !props.focusedDummy && h(Wheel,{...props,person,key:session.phase}),
     faces),
     session?.phase==="debate" && h(Affirmations,props),
-    session && h(Stage,{...props,faces}),
+    session && h(Stage,{...props,faces,unread}),
     session?.phase==="preparacao" && !panel && graphics,
     ["display","voice"].includes(panel) && h(DisplayPanel,{display:props.display,close,voice:panel==="voice",audio,session,canSpeak:!props.spectator||puppet}),
     !panel && !props.spectator && ["votacao","encerrado"].includes(session?.phase) &&

@@ -5,7 +5,7 @@ export function speakerFor(seats, presence, session, now) {
   const turn = session.currentSpeakerId ?? session.currentSpeakerUid;
   const manual = Math.max(millis(session.debateOpenedAt), millis(session.speakerSetAt));
   let latest = { at: manual, id: turn }, interrupt = null;
-  const msg = session.messages?.at(-1);
+  const msg = session.messages?.findLast(m=>m.channel!=="chat");
   if (msg?.createdAt > latest.at)
     latest = { at: msg.createdAt, id: msg.characterId || msg.uid };
   const queue = [];

@@ -213,6 +213,7 @@ function Reactions({messages,at,seats,pair,opening}){
   const [visible,show]=useState([]);
   const cursor=useRef(messages.length);
   const lanes=useRef([0,0,0,0]);
+  const sequence=useRef(0);
   const timers=useRef(new Set());
   useEffect(()=>()=>timers.current.forEach(clearTimeout),[]);
   useEffect(()=>{
@@ -224,12 +225,18 @@ function Reactions({messages,at,seats,pair,opening}){
       if(m.duel!==at || pair.some(p=>p?.ownerUid===m.uid))continue;
       const author=seats.find(p=>p.id===m.characterId && p.ownerUid===m.uid);
       if(!author || author.memorial)continue;
-      const lane=lanes.current.indexOf(Math.min(...lanes.current));
+      // Stagger the paths vertically and reserve each until its text has cleared.
+      const n=sequence.current++;
+      const preferred=[2,0,3,1][n%4];
+      const lane=lanes.current[preferred]<=now?preferred:lanes.current.indexOf(Math.min(...lanes.current));
       const delay=Math.max(0,lanes.current[lane]-now);
       const text=Array.from(m.text.trim().replace(/\s+/g," ")).slice(0,120).join("");
       const duration=4600+text.length*(innerWidth<650?95:46);
       lanes.current[lane]=now+delay+duration;
-      const entry={text,key:m.uid+"-"+m.createdAt,lane,delay,duration};
+      // Long sentences scroll in reading order, with a shallower tilt.
+      const long=text.length>(innerWidth<650?30:56);
+      const path=long?0:[0,1,2,3,1,2,3,0][n%8];
+      const entry={text,key:m.uid+"-"+m.createdAt,lane,delay,duration,path,long};
       show(list=>[...list,entry]);
       const timer=setTimeout(()=>{
         timers.current.delete(timer);
@@ -239,7 +246,7 @@ function Reactions({messages,at,seats,pair,opening}){
     }
   },[messages.length,at,opening]);
   return h("div",{className:"clash-lines",role:"status"},...visible.map(m=>
-    h("div",{className:"clash-line",key:m.key,style:{"--lane":m.lane,"--fly":m.duration+"ms","--wait":m.delay+"ms"}},
+    h("div",{className:"clash-line",key:m.key,"data-path":m.path,"data-long":m.long,style:{"--lane":m.lane,"--fly":m.duration+"ms","--wait":m.delay+"ms"}},
       h("span",null,m.text))));
 }
 

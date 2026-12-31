@@ -15,7 +15,7 @@ import { Bloom, EffectComposer } from "@react-three/postprocessing";
 import { configured, db, doc, collection, query, where, getDoc, getDocs, setDoc, updateDoc, deleteDoc, onSnapshot, arrayUnion } from "./firebase/firebase.js?v=session2";
 import { watchAuth, isGM } from "./firebase/auth.js?v=session2";
 
-import { TrialHUD } from "./trial-hud.js?v=face2";
+import { TrialHUD } from "./trial-hud.js?v=flow1";
 import { useCourt } from "./trial-live.js?v=clash1";
 import { useOpening, frameOpening, throneOffset, SEAT_RADIUS, OPENING_MS } from "./trial-opening.js?v=motion4";
 const h = React.createElement;
@@ -860,7 +860,7 @@ function App() {
   useEffect(() => { if (panel === "activity") bottom.current?.scrollIntoView({ block: "end" }); }, [session?.messages?.length, panel]);
   const chatLock=useRef(false);
   const [chatBusy,setChatBusy]=useState(false),[chatError,setChatError]=useState("");
-  const send = async (event,comment=false) => {
+  const send = async event => {
     event?.preventDefault();
     const body=message.trim();
     if(dummy || spectator || !body || session?.phase!=="debate" || chatLock.current)return;
@@ -869,7 +869,7 @@ function App() {
     setChatBusy(true);
     setChatError("");
     const post={uid:user.uid,text:body.slice(0,500),createdAt:Date.now(),channel:"chat"};
-    if(comment && court.duel)post.duel=court.stage.at.toMillis();
+    if(court.duel && selectedCard && ![court.stage.actor,court.stage.target].includes(selectedCard.id))post.duel=court.stage.at.toMillis();
     if(selectedCard)post.characterId=selectedCard.id;
     try{
       await updateDoc(doc(db,"campaigns",campaignId,"tribunals",sessionId),{messages:arrayUnion(post)});
@@ -978,8 +978,8 @@ function App() {
             h("button", { disabled: busy, className: session?.phase === "votacao" ? "selected" : "", onClick: () => setPhase("votacao") }, "Abrir votação"),
             h("button", { disabled: busy, className: session?.phase === "encerrado" ? "selected" : "", onClick: () => setPhase("encerrado") }, "Encerrar"),
           ),h("div",{className:"control-links"},...[["npcs","NPCs"],["judge","Monokuma"],["camera","Câmera"]].map(([id,name])=>h("button",{key:id,onClick:()=>setPanel(id)},name)))),
-        h("section", { className: "trial-activity" }, h("div", { className: "trial-section-head" }, h("h2", null, session?.phase === "votacao" ? "Votação" : session?.phase === "encerrado" ? "Resultado" : "Debate"), h("span", null, String(session?.messages?.length || 0) + " mensagens")),
-          h("div", { className: "trial-messages" }, ...(session?.messages || []).slice(-80).map((item, i) => {
+        h("section", { className: "trial-activity" }, h("div", { className: "trial-section-head" }, h("h2", null, session?.phase === "votacao" ? "Votação" : session?.phase === "encerrado" ? "Resultado" : "Debate"), h("span", null, String(session?.messages?.filter(m=>!m.duel).length || 0) + " mensagens")),
+          h("div", { className: "trial-messages" }, ...(session?.messages || []).filter(m=>!m.duel).slice(-80).map((item, i) => {
             const person = people.find(p => item.characterId ? p.id === item.characterId : (p.ownerUid || p.id) === item.uid);
             return h("article", { className: "trial-message", key: item.createdAt + "-" + i, style: { "--message-accent": colorFor(item.uid) } },
               h("b", null, person?.name || person?.player || "Participante"),

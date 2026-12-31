@@ -6,7 +6,7 @@ import React, { useEffect, useState } from "react";
 
 const h = React.createElement;
 
-import {Stage,Wheel,Archive,VoteScreen,Chat} from "./trial-scenes.js?v=face2";
+import {Stage,Wheel,Archive,VoteScreen,Chat} from "./trial-scenes.js?v=flow1";
 import {MasterMenu,SettingsButton,sections} from "./trial-preparation.js?v=face2";
 function Affirmations({court,seats,portrait,session}){
   const [now,tick]=useState(Date.now);
@@ -181,7 +181,7 @@ export function TrialHUD(props) {
   const { seats, focus, presence, session, phase, backUrl, selectedCard, panel, setPanel, isMaster,
     watchId, setWatchId, closeUp, setCloseUp, autoRotate, setAutoRotate, wireframe, setWireframe, reset } = props;
   const audio=useCourtAudio(props);
-  const messages=session?.messages||[];
+  const messages=(session?.messages||[]).filter(m=>!m.duel);
   const [read,setRead]=useState(messages.length);
   const unread=messages.slice(read).filter(m=>m.uid!==props.uid).length;
   useEffect(()=>{
@@ -222,7 +222,7 @@ export function TrialHUD(props) {
         e.preventDefault();setPanel(panel?"":"settings");return;
       }
       if(props.opening || panel || e.target.matches("input,textarea,select,button") || e.ctrlKey || e.altKey || e.metaKey)return;
-      if(e.key==="Enter" && session?.phase==="debate"){e.preventDefault();setPanel("chat")}
+      if(e.key==="Enter" && session?.phase==="debate"){e.preventDefault();const field=props.court.duel && document.querySelector(".clash-dock input");if(field)field.focus();else setPanel("chat")}
       if(e.key.toLowerCase()==="e" && !props.court.duel)setPanel("clues");
     };
     window.addEventListener("keydown",key);

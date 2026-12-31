@@ -88,11 +88,12 @@ export function VoteScreen({seats,candidate:person,setChoice,counts,myVote,castV
         h("button",{disabled:busy||voted,onClick:()=>castVote(person.id)},voted?"✓ Voto registrado":myVote?"Alterar voto":"Confirmar voto"))));
 }
 
-export function Chat({spectator,dummy,seats,session,send,message,setMessage,chatBusy,chatError,close,uid,selectedCard}){
-  const rows=session.messages||[];
+export function Chat({court,spectator,dummy,seats,session,send,message,setMessage,chatBusy,chatError,close,uid,selectedCard}){
+  const rows=(session.messages||[]).filter(m=>!m.duel);
   const stream=useRef(null),follow=useRef(true),input=useRef(null);
   const [pending,setPending]=useState(0);
   const previous=useRef(rows.length);
+  const onScreen=court?.duel && ![court.stage.actor,court.stage.target].includes(selectedCard?.id);
   const writable=!spectator && !dummy && session.phase==="debate";
   const jump=()=>{
     const el=stream.current;
@@ -107,7 +108,7 @@ export function Chat({spectator,dummy,seats,session,send,message,setMessage,chat
   },[rows.length]);
   const submit=e=>{
     e.preventDefault();
-    if(writable && !chatBusy && message.trim())send(e);
+    if(writable && !chatBusy && (!onScreen || message.length<=120) && message.trim())send(e);
     input.current?.focus();
   };
   return h("aside",{className:"court-chat","aria-label":"Chat do tribunal",onWheel:e=>e.stopPropagation()},
@@ -138,13 +139,13 @@ export function Chat({spectator,dummy,seats,session,send,message,setMessage,chat
       })),
     pending>0 && h("button",{className:"chat-jump",onClick:jump},"↓ Ver novas mensagens ("+pending+")"),
     writable?h("form",{onSubmit:submit},
-      h("label",{htmlFor:"chat-text"},"Enviar como ",h("strong",null,selectedCard?.character?.name||"Mestre")),
-      h("div",null,h("textarea",{id:"chat-text",ref:input,autoFocus:true,rows:2,value:message,maxLength:500,
-        placeholder:"Escreva para a sala…",onChange:e=>setMessage(e.target.value),
+      h("label",{htmlFor:"chat-text"},onScreen?"Na tela do duelo · sem nome":h(React.Fragment,null,"Enviar como ",h("strong",null,selectedCard?.character?.name||"Mestre"))),
+      h("div",null,h("textarea",{id:"chat-text",ref:input,autoFocus:true,rows:2,value:message,maxLength:onScreen?120:500,
+        placeholder:onScreen?"Aparece na tela do duelo…":"Escreva para a sala…",onChange:e=>setMessage(e.target.value),
         onKeyDown:e=>{if(e.key==="Enter" && !e.shiftKey && !e.nativeEvent.isComposing)submit(e)}}),
-      h("button",{disabled:chatBusy||!message.trim(),"aria-label":"Enviar mensagem",title:"Enviar · Enter"},
+      h("button",{disabled:chatBusy||!message.trim()||(onScreen && message.length>120),"aria-label":"Enviar mensagem",title:"Enviar · Enter"},
         h("svg",{width:22,height:22,viewBox:"0 0 24 24",fill:"currentColor","aria-hidden":true},h("path",{d:"M2 2 23 12 2 22 5 13 16 12 5 11Z"})))),
-      h("footer",null,h("span",{role:"status"},chatError || (chatBusy?"Aguarde 1 s":"Enter envia · Shift + Enter quebra a linha")),message.length+"/500")):
+      h("footer",null,h("span",{role:"status"},chatError || (chatBusy?"Aguarde 1 s":"Enter envia · Shift + Enter quebra a linha")),message.length+(onScreen?"/120":"/500"))):
       h("div",{className:"chat-readonly"},dummy?"Volte à sua ficha para escrever.":"Somente leitura"));
 }
 
@@ -208,29 +209,38 @@ function FaceOff({pair,portrait}){
     h("i"),h("img",{className:"face-title",src:"assets/duel/desafio.svg",alt:"Desafio!"}));
 }
 
-function Reactions({messages,at,seats,pair}){
+function Reactions({messages,at,seats,pair,opening}){
   const [visible,show]=useState([]);
   const cursor=useRef(messages.length);
+  const lanes=useRef([0,0,0,0]);
   const timers=useRef(new Set());
   useEffect(()=>()=>timers.current.forEach(clearTimeout),[]);
   useEffect(()=>{
+    if(opening)return;
     const incoming=messages.slice(cursor.current);
     cursor.current=messages.length;
+    const now=performance.now();
     for(const m of incoming){
       if(m.duel!==at || pair.some(p=>p?.ownerUid===m.uid))continue;
       const author=seats.find(p=>p.id===m.characterId && p.ownerUid===m.uid);
       if(!author || author.memorial)continue;
-      const entry={name:author.name||author.player,text:m.text.slice(0,120),key:m.uid+m.createdAt};
-      show(list=>[...list.slice(-2),entry]);
+      const lane=lanes.current.indexOf(Math.min(...lanes.current));
+      const delay=Math.max(0,lanes.current[lane]-now);
+      const text=Array.from(m.text.trim().replace(/\s+/g," ")).slice(0,120).join("");
+      const duration=4600+text.length*(innerWidth<650?95:46);
+      lanes.current[lane]=now+delay+duration;
+      const entry={text,key:m.uid+"-"+m.createdAt,lane,delay,duration};
+      show(list=>[...list,entry]);
       const timer=setTimeout(()=>{
         timers.current.delete(timer);
         show(list=>list.filter(x=>x!==entry));
-      },4200);
+      },duration+delay+80);
       timers.current.add(timer);
     }
-  },[messages.length,at]);
+  },[messages.length,at,opening]);
   return h("div",{className:"clash-lines",role:"status"},...visible.map(m=>
-    h("div",{className:"clash-line",key:m.key},h("small",null,m.name),m.text)));
+    h("div",{className:"clash-line",key:m.key,style:{"--lane":m.lane,"--fly":m.duration+"ms","--wait":m.delay+"ms"}},
+      h("span",null,m.text))));
 }
 
 function DuelMic({audio,round,opening}){
@@ -310,32 +320,36 @@ function Clash({audio,court,session,seats,portrait,isMaster,uid,busy,setPanel,se
   return h("section",{"data-intro":opening,className:"court-screen versus clash"+(duelView?" live-split":""),style:{"--split":(50+15*(left-right)/Math.max(1,total))+"%"}},
     ...pair.map((p,i)=>h("article",{key:i,className:i?"blue":"red"},
       p&&!duelView&&h("img",{src:portrait(p),alt:p.name}))),
-    h("div",{className:"seam","aria-hidden":true},h("i",null,"VS")),
+    h("div",{className:"seam","aria-hidden":true}),
     h("div",{className:"stage-tools"},
       h("button",{onClick:()=>setPanel("chat")},unread?"Chat · "+unread:"Chat"),
       h("a",{href:backUrl},"‹ Campanha")),
-    h("div",{className:"clash-title"},"Duelo de voz"),
+    h("svg",{className:"clash-vs",viewBox:"0 0 156 105","aria-label":"Versus"},
+      h("path",{fill:"#120918",d:"M0 33 40 18 45 39 74 3 91 11 155 0 129 39 150 48 123 90 58 103 66 77 27 102Z"}),
+      h("path",{fill:"#ffdc54",fillRule:"evenodd",d:"M6 32 36 24 39 62 77 9 96 10 34 94Z M93 25 146 7 129 31 99 36 132 49 116 82 64 94 79 70 110 64 75 50Z"}),
+      h("path",{fill:"#fff9de",d:"M6 32 36 24 34 30 19 35 34 94Z M93 25 146 7 125 20 89 32Z M39 62 77 9 56 48Z"}),
+      h("path",{fill:"#100919",d:"M0 65 152 32 91 51Z"})),
     isMaster && h("div",{className:"duel-controls"},h("button",{disabled:busy,onClick:court.finish},"Finalizar")),
     h("div",{className:"clash-sides"},...pair.map((p,i)=>{
       const side=i?"right":"left";
       const names=entries.filter(e=>e.choice===side).map(e=>e.name);
       return h("button",{key:side,disabled:opening || !voter || busy || cool,onClick:()=>support(side),"aria-pressed":choice===side,
         title:names.join(", ")||"Sem apoios"},
-        h("b",{key:names.length},names.length),
+        h("b",{key:names.length},String(names.length).padStart(2,"0")),
         h("span",null,h("small",null,voter?(choice===side?"✓ Seu voto":"Votar em"):(i?"Defesa":"Desafio")),h("strong",null,p?.name||"Ausente")),
         h("em",null,names.join(" · ")));
     })),
-    h(Reactions,{messages:session.messages||[],at,seats,pair}),
+    h(Reactions,{messages:session.messages||[],at,seats,pair,opening}),
     h("div",{className:"clash-dock"},
       !valid?h("strong",null,"Duelo indisponível. Aguarde o Mestre encerrar."):
       self?h(React.Fragment,null,
         !court.spectator && h(DuelMic,{audio,round:at,opening}),
         !opening && selectedCard?.id===self.id && faces && h("button",{onClick:()=>showAll(!all),"aria-expanded":all},"Expressões"),
         all && selectedCard?.id===self.id && faces):
-      opening?null:voter?h("form",{onSubmit:e=>{e.preventDefault();if(!chatBusy)send(e,true)}},
-        h("input",{value:message,maxLength:120,placeholder:"Comente o duelo…","aria-label":"Comentário para a tela do duelo",onChange:e=>setMessage(e.target.value)}),
-        h("button",{disabled:chatBusy||!message.trim()||message.length>120},chatBusy?"1 s":"Enviar"),
-        h("small",{role:"status"},chatError || (message.length>120?"Reduza o rascunho para 120 caracteres.":"Visível para todos · "+message.length+"/120"))):
+      opening?null:voter?h("form",{onSubmit:e=>{e.preventDefault();if(!chatBusy)send(e)}},
+        h("input",{value:message,maxLength:120,placeholder:"Escreva na tela do duelo…","aria-label":"Comentário para a tela do duelo",onChange:e=>setMessage(e.target.value)}),
+        h("button",{disabled:chatBusy||!message.trim()||message.length>120},chatBusy?"1 s":"Enviar",h("svg",{viewBox:"0 0 24 24",width:21,height:21,fill:"currentColor","aria-hidden":true},h("path",{d:"M1 3 23 12 1 21 5 13 16 12 5 11Z"}))),
+        h("small",{role:"status"},chatError || (message.length>120?"Reduza o rascunho para 120 caracteres.":message.length+"/120"))):
       h("strong",null,"Assistindo ao duelo"),
       isMaster && !self && !opening && h("small",null,lead?lead.name+" lidera":total?"Empate":"Sem apoios")),
     opening && valid && h(FaceOff,{pair,portrait}));

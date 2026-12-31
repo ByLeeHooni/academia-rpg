@@ -3,7 +3,7 @@
 .trial-arena:after{background:linear-gradient(#090200b8,transparent 24%,transparent 72%,#09020091);box-shadow:inset 0 0 8vw #09000091}
 .trial-arena :is(button,a){border:0;color:white;background:transparent;text-decoration:none;text-transform:uppercase;font:900 clamp(11px,1vw,16px) Arial,sans-serif;letter-spacing:.04em;text-shadow:0 2px 5px #000;padding:7px}
 .trial-arena :is(button,a):hover,.trial-arena :is(button,a):focus-visible{color:var(--gold)}
-.hud-name,.hud-status,.hud-clue,.hud-actions,.hud-faces,.hud-alert{position:absolute;z-index:4;text-shadow:0 2px 6px #000;color:white}
+.hud-name,.hud-status,.hud-clue,.hud-actions,.hud-faces{position:absolute;z-index:4;text-shadow:0 2px 6px #000;color:white}
 .hud-name,.hud-status{top:4%;font:900 clamp(11px,1.1vw,20px) Arial,sans-serif;text-transform:uppercase}
 .hud-name{left:4%;max-width:47%}
 .hud-name a{padding-left:0;font-size:.73em;color:#ffe3a5}
@@ -39,7 +39,6 @@
 .tribunal-app .hud-close{position:absolute;right:12px;top:12px;font:24px Arial;background:#0005;border:1px solid #fff4;width:36px;height:36px;padding:0}
 .hud-options{display:grid;gap:10px}
 .hud-options button{background:#ffffff09;border:1px solid #fff3;padding:14px}
-.hud-alert{top:25%;left:50%;transform:translateX(-50%);background:#540719;padding:10px;font-size:13px}
 @media(max-width:650px),(max-height:510px){
 .hud-name,.hud-status{top:2%}.hud-name strong{font-size:17px}.hud-status{width:42%}.hud-status button{padding:6px 4px}
 
@@ -48,7 +47,6 @@
 }
 
 /* Tribunal · controles sobre a cena */
-.hud-alert{z-index:15}
 .hud-status meter{direction:rtl}
 
 .hud-faces{right:4%;grid-template-columns:repeat(3,clamp(42px,min(5.5vw,9.3vh),110px));gap:.6vw;scrollbar-width:thin;scrollbar-color:#e5b74d #ffffff30}
@@ -133,3 +131,24 @@
 .versus article header{font-size:10px;padding-inline:3px}.duel-controls{top:13%}
 .preparation>header{font-size:15px}.preparation>p{margin-top:12vh}.stage-tools{left:1%}
 }
+
+.trial-log{position:relative;display:flex;color:white;letter-spacing:normal;text-align:left;text-transform:none;text-shadow:none}
+.trial-log.log-lobby,.trial-log.log-duel{position:absolute;z-index:7;left:calc(4vw + 48px);bottom:18%}
+.trial-log.log-duel{left:2vw;bottom:auto;top:3%}
+.trial-arena .trial-log .log-toggle{position:relative;display:grid;place-items:center;margin:0;min-width:34px;min-height:34px;padding:6px;background:#100a10df;border-bottom:1px solid #fff6}
+.trial-log .log-toggle:is(:hover,[aria-expanded=true]){color:var(--gold);border-color:currentColor}
+.trial-log .log-toggle b{position:absolute;right:-4px;top:-6px;min-width:16px;padding:0 3px;font:900 11px/16px Arial;border-radius:9px;color:#1a0b10;background:#ffca58;text-shadow:none}
+.trial-log .log-reader{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+.trial-log section{position:absolute;right:0;top:calc(100% + 7px);width:min(320px,72vw);background:linear-gradient(125deg,#281018,#100d12 55%);border-top:3px solid #ee2347;box-shadow:0 8px 22px #0008;font:14px/1.4 Arial,sans-serif}
+.log-lobby section,.log-duel section{left:0;right:auto}
+.log-lobby section{bottom:calc(100% + 7px);top:auto}
+.trial-log header{display:flex;align-items:center;justify-content:space-between;padding:5px 8px 5px 16px;font:italic 900 15px Arial;text-transform:uppercase}
+.trial-log section button{margin:0;background:none;border:0;font-size:20px;padding:4px 8px}
+.trial-log section .log-clear{width:100%;padding:11px;font-size:11px;color:var(--gold);background:#ffffff08}
+.trial-log ol{max-height:min(38vh,320px);overflow:auto;overscroll-behavior:contain;list-style:none;margin:0;padding:0 16px;scrollbar-width:thin}
+.trial-log li{border-top:1px solid #fff2;padding:9px 0 12px}
+.trial-log time,.trial-log em{font:700 11px monospace;color:var(--gold)}
+.trial-log em{float:right}
+.trial-log p{margin:3px 0 0;overflow-wrap:anywhere}
+.trial-log section>p{padding:0 16px 15px;color:#d6c8cb}
+@media(max-width:600px){.court-tools .trial-log{position:static}.court-tools{position:relative}.court-tools .trial-log section{right:0}}

@@ -144,8 +144,41 @@ function DisplayOptions({display}){
 
 }
 
+function NoticeLog({notices,seen,setSeen,clearNotices,placement=""}){
+  const [open,setOpen]=useState(false);
+  const root=React.useRef(null), trigger=React.useRef(null);
+  const newest=notices[0]?.id||0;
+  const unread=notices.filter(row=>row.id>seen).length;
+  useEffect(()=>{if(open)setSeen(newest)},[open,newest,setSeen]);
+  useEffect(()=>{
+    if(!open)return;
+    const outside=e=>{if(!root.current?.contains(e.target))setOpen(false)};
+    const escape=e=>{if(e.key==="Escape"){setOpen(false);trigger.current?.focus()}};
+    document.addEventListener("pointerdown",outside);
+    document.addEventListener("focusin",outside);
+    document.addEventListener("keydown",escape);
+    return ()=>{
+      document.removeEventListener("pointerdown",outside);
+      document.removeEventListener("focusin",outside);
+      document.removeEventListener("keydown",escape);
+    };
+  },[open]);
+  return h("div",{ref:root,className:"trial-log "+placement},
+    h("button",{ref:trigger,className:"log-toggle",title:"Avisos do tribunal","aria-label":"Avisos do tribunal"+(unread?", "+unread+" pendentes":""),"aria-expanded":open,onClick:()=>setOpen(!open)},
+      h("svg",{viewBox:"0 0 24 24",width:18,height:18,fill:"none",stroke:"currentColor",strokeWidth:2,"aria-hidden":true},
+        h("path",{d:"M3 4h18v16H3z M6 9l3 3-3 3 M12 15h6"})),
+      !!unread && h("b",null,unread)),
+    h("span",{className:"log-reader",role:"status"},unread?notices[0].text+" ×"+notices[0].count:""),
+    open && h("section",{"aria-label":"Histórico de avisos"},
+      h("header",null,"Avisos do tribunal",h("button",{"aria-label":"Fechar avisos",onClick:()=>{setOpen(false);trigger.current.focus()}},"×")),
+      notices.length?h("ol",{tabIndex:0},notices.map(row=>h("li",{key:row.id},
+        h("time",null,new Date(row.time).toLocaleTimeString("pt-BR")),row.count>1 && h("em",null,"×"+row.count),
+        h("p",null,row.text)))):h("p",null,"Nenhum aviso nesta sessão."),
+      notices.length>0 && h("button",{className:"log-clear",onClick:()=>{clearNotices();trigger.current.focus()}},"Limpar histórico")));
+}
+
 export function TrialHUD(props) {
-  const { seats, focus, presence, session, phase, backUrl, selectedCard, panel, setPanel, isMaster, error,
+  const { seats, focus, presence, session, phase, backUrl, selectedCard, panel, setPanel, isMaster,
     watchId, setWatchId, closeUp, setCloseUp, autoRotate, setAutoRotate, wireframe, setWireframe, reset } = props;
   const audio=useCourtAudio(props);
   const person = props.focusedDummy || seats[focus], profile = props.focusedDummy?.trialProfile || presence[person?.id];
@@ -202,7 +235,7 @@ export function TrialHUD(props) {
     h("div", { className:"hud-status" },
       stat?.max > 0 && h(React.Fragment, null, h("b", null, (stat.name || "Concentração") + "  " + stat.value + "/" + stat.max),
         h("meter", { min:0, max:stat.max, value:stat.value, "aria-label":stat.name || "Concentração" })),
-      h("div",{className:"court-tools"},isMaster && h("button",{className:"npc-switch",title:"Controle de NPCs",onClick:()=>setPanel("npcs")},puppet?.name || (props.npcId?"NPC · "+selectedCard?.character.name:"NPCs")),graphics,document.fullscreenEnabled && h("button",{title:fullscreen?"Sair de tela cheia":"Tela cheia",onClick:toggleScreen,"aria-label":"Tela cheia","aria-pressed":fullscreen},fullscreen?"↙":"⛶"))),
+      h("div",{className:"court-tools"},isMaster && h("button",{className:"npc-switch",title:"Controle de NPCs",onClick:()=>setPanel("npcs")},puppet?.name || (props.npcId?"NPC · "+selectedCard?.character.name:"NPCs")),!panel && h(NoticeLog,props),graphics,document.fullscreenEnabled && h("button",{title:fullscreen?"Sair de tela cheia":"Tela cheia",onClick:toggleScreen,"aria-label":"Tela cheia","aria-pressed":fullscreen},fullscreen?"↙":"⛶"))),
     h("div",{className:"court-tabs"},...Object.entries(sections).map(([id,label])=>h("button",{key:id,"data-section":id,onClick:()=>setPanel(id)},h("span",null,label)))),
     props.spectator ? h("button",{className:"watch-trial",onClick:()=>setPanel(session.phase==="debate"?"chat":"vote")},
       "Espectador · "+(session.phase==="debate"?"Ver conversa":session.phase==="encerrado"?"Resultado":"Ver votação")) :
@@ -218,7 +251,7 @@ export function TrialHUD(props) {
     panel==="chat" && h(Chat,{...props,close}),
     archive && h(Archive,{key:panel,kind:panel,clues,close,person,portrait:props.portrait,session,setPanel,message:props.message,setMessage:props.setMessage}),
     panel==="vote" && h(VoteScreen,{...props,seats:props.ring,close}),
-    error && !["profile","master","activity","vote"].includes(panel) && h("div",{className:"hud-alert",role:"alert"},error),
+    !panel && (session?.phase==="preparacao" || props.court.duel) && h(NoticeLog,{...props,placement:props.court.duel?"log-duel":"log-lobby"}),
     panel && !archive && !["vote","chat"].includes(panel) && button("", () => setPanel(""), "hud-shade"),
     isMaster && panel==="settings" && h(MasterMenu,{session,court:props.court,saveArt:props.saveArt,close,setPanel}),
     isMaster && panel==="npcs" && h(NpcPanel,{...props,close}),

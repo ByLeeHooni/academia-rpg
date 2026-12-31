@@ -15,7 +15,7 @@ import { Bloom, EffectComposer } from "@react-three/postprocessing";
 import { configured, db, doc, collection, query, where, getDoc, getDocs, setDoc, updateDoc, deleteDoc, onSnapshot, arrayUnion } from "./firebase/firebase.js?v=session2";
 import { watchAuth, isGM } from "./firebase/auth.js?v=session2";
 
-import { TrialHUD } from "./trial-hud.js?v=dialangle1";
+import { TrialHUD } from "./trial-hud.js?v=log1";
 import { useCourt } from "./trial-live.js?v=cue1";
 import { useOpening, frameOpening, throneOffset, SEAT_RADIUS, OPENING_MS } from "./trial-opening.js?v=motion4";
 const h = React.createElement;
@@ -464,7 +464,22 @@ function App() {
   }, []);
   const [autoRotate, setAutoRotate] = useState(true), [wireframe, setWireframe] = useState(false), [resetSignal, setResetSignal] = useState(0);
   const [people, setPeople] = useState([]), [votes, setVotes] = useState([]), [myVote, setMyVote] = useState(null);
-  const [loading, setLoading] = useState(true), [error, setError] = useState(""), [message, setMessage] = useState(""), [busy, setBusy] = useState(false);
+  const [loading, setLoading] = useState(true), [error, setCurrentError] = useState(""), [message, setMessage] = useState(""), [busy, setBusy] = useState(false);
+  const [notices,setNotices]=useState([]);
+  const [seen,setSeen]=useState(0);
+  const serial=useRef(0);
+  const setError=React.useCallback(text=>{
+    setCurrentError(text);
+    if(!text)return;
+    const item={text,id:++serial.current,time:Date.now(),count:1};
+    setNotices(rows=>{
+      const last=rows[0];
+      if(last?.text===text && item.time-last.time<10000)
+        return [{...item,count:last.count+1},...rows.slice(1)];
+      return [item,...rows.slice(0,39)];
+    });
+  },[]);
+  useEffect(()=>{setNotices([])},[user?.uid,campaignId,sessionId]);
   const isMaster = !!user && !!campaign && campaign.ownerUid === user.uid && gm;
   const [npcId,setNpcId]=useState("");
   const [presence, setPresence] = useState({}), [spritePack, setSpritePack] = useState({}), [profileDraft, setProfileDraft] = useState({}), [myCards, setMyCards] = useState([]), [baseCardId, setSelectedCardId] = useState(""), [spriteBusy, setSpriteBusy] = useState(false), [spriteNote, setSpriteNote] = useState("");
@@ -910,7 +925,7 @@ function App() {
             await updateDoc(doc(db,"campaigns",campaignId,"tribunals",sessionId),{preparationArt});
           }, duelView, court, uid:user.uid, counts, myVote:savedVote, castVote, busy, send, message, setMessage,
           portrait:p=>playerSprite(spritePack[p.id],p.memorial?"dead":presence[p.id]?.expression), seats, focus, presence, session, phase: phaseName(session?.phase), backUrl, selectedCard, myExpression,
-          expressions: EXPRESSIONS, labels: EXPRESSION_LABELS, changeExpression, panel, setPanel, isMaster, error,
+          expressions: EXPRESSIONS, labels: EXPRESSION_LABELS, changeExpression, panel, setPanel, isMaster, error, notices, seen, setSeen, clearNotices:()=>setNotices([]),
           watchId, setWatchId, closeUp, setCloseUp, autoRotate, setAutoRotate, wireframe, setWireframe,
           reset: () => setResetSignal(n => n + 1), sprites: spritePack[selectedCardId], sessionId, campaignId }),
       ),

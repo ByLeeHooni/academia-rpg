@@ -15,7 +15,7 @@ import { Bloom, EffectComposer } from "@react-three/postprocessing";
 import { configured, db, doc, collection, query, where, getDoc, getDocs, setDoc, updateDoc, deleteDoc, onSnapshot, arrayUnion } from "./firebase/firebase.js?v=session2";
 import { watchAuth, isGM } from "./firebase/auth.js?v=session2";
 
-import { TrialHUD } from "./trial-hud.js?v=side1";
+import { TrialHUD } from "./trial-hud.js?v=cut1";
 import { useCourt } from "./trial-live.js?v=clash1";
 import { useOpening, frameOpening, throneOffset, SEAT_RADIUS, OPENING_MS } from "./trial-opening.js?v=motion4";
 const h = React.createElement;
@@ -603,9 +603,10 @@ function App() {
     const needed=new Set();
     for(const {id,memorial} of people){
       const pack=cast[id];
-      const poses=memorial && pack?["dead","idle"]:id===selectedCardId?EXPRESSIONS:["idle",presence[id]?.expression||"idle"];
-      for(const pose of poses){
-        if(!EXPRESSIONS.includes(pose) && !(pose==="dead" && memorial && pack))continue;
+      const poses=memorial && pack?["dead","idle"]:id===selectedCardId?[...EXPRESSIONS]:["idle",presence[id]?.expression||"idle"];
+      if(pack && !memorial)poses.push("interrupt","point");
+      for(const pose of new Set(poses)){
+        if(!EXPRESSIONS.includes(pose) && !(pose==="interrupt" && pack) && !(pose==="dead" && memorial && pack))continue;
         const key=JSON.stringify([id,pack,pose]);
         needed.add(key);
         if(active.has(key))continue;
@@ -943,6 +944,7 @@ function App() {
             const preparationArt=file?await toOptimizedSprite(file,1920,1080):"";
             await updateDoc(doc(db,"campaigns",campaignId,"tribunals",sessionId),{preparationArt});
           }, duelView, court, uid:user.uid, counts, myVote:savedVote, castVote, busy, chatBusy, chatError, send, message, setMessage,
+          interruptPortrait:id=>spritePack[id]?.interrupt||spritePack[id]?.point||spritePack[id]?.idle||playerSprite(null,"point"),
           portrait:p=>playerSprite(spritePack[p.id],p.memorial?"dead":presence[p.id]?.expression), seats, focus, presence, session, phase: phaseName(session?.phase), backUrl, selectedCard, myExpression,
           expressions: EXPRESSIONS, labels: EXPRESSION_LABELS, changeExpression, panel, setPanel, isMaster, error, notices, seen, setSeen, clearNotices:()=>setNotices([]),
           watchId, setWatchId, closeUp, setCloseUp, autoRotate, setAutoRotate, wireframe, setWireframe,

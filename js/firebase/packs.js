@@ -4,7 +4,7 @@ import {runTransaction} from "../transport.js";
 import {dialog} from "./profile.js?v=session2";
 import {toOptimizedSprite,SPRITE_WIDTH,SPRITE_HEIGHT} from "../sprite-image.js?v=vertical1";
 
-const poses={idle:"Parado",talking:"Falando",despair:"Desespero",happy:"Feliz",confused:"Confuso",angry:"Bravo",thinking:"Pensando",shock:"Surpreso",point:"Apontando",sad:"Triste",hurt:"Ferido",dead:"Morto"};
+const poses={idle:"Parado",talking:"Falando",despair:"Desespero",happy:"Feliz",confused:"Confuso",angry:"Bravo",thinking:"Pensando",shock:"Surpreso",point:"Apontando",sad:"Triste",hurt:"Ferido",interrupt:"Interromper",dead:"Morto"};
 const library=()=>collection(db,"spritePacks");
 const packs=new Map(), casts=new Map();
 let stop, editor, ready=false;
@@ -107,7 +107,7 @@ async function openPack(id){
       cell.querySelector("b").hidden=true;
       cell.querySelector("em").textContent=url?"Trocar":"Importar";
       img.dataset.testSprite=String(!url);
-      img.src=url||testSprite(key);
+      img.src=url||testSprite(key==="interrupt"?"point":key);
     }
     paint();
     remove.onclick=()=>{delete frames[key];changes.add(key);paint()};

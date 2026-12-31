@@ -339,6 +339,7 @@ impl Access<'_> {
                                     | "point"
                                     | "hurt"
                                     | "sad"
+                                    | "interrupt"
                                     | "dead"
                             )
                             && d["dataUrl"].is_string())

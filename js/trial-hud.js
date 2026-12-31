@@ -8,6 +8,36 @@ const h = React.createElement;
 
 import {Stage,Wheel,Archive,VoteScreen,Chat} from "./trial-scenes.js?v=side1";
 import {MasterMenu,SettingsButton,sections} from "./trial-preparation.js?v=face2";
+import {portraitCrop} from "./trial-portrait.js?v=aligned1";
+
+function InterruptCut({activeVoice,voiceTurn,presence,seats,interruptPortrait}){
+  const [cut,setCut]=useState(null);
+  const stamp=presence[activeVoice]?.interruptAt?.toMillis?.();
+  const seen=React.useRef(0);
+  useEffect(()=>{
+    if(!activeVoice || !stamp || stamp!==voiceTurn || stamp<=seen.current)return;
+    seen.current=stamp;
+    const age=Math.max(0,Date.now()-stamp);
+    if(age>=1850)return;
+    setCut({id:activeVoice,stamp,age});
+  },[activeVoice,voiceTurn,stamp]);
+  useEffect(()=>{
+    if(!cut)return;
+    const timer=setTimeout(()=>setCut(null),1850-cut.age);
+    return ()=>clearTimeout(timer);
+  },[cut]);
+  if(!cut)return null;
+  const name=seats.find(p=>p.id===cut.id)?.name||presence[cut.id]?.name||"";
+  return h("div",{className:"interrupt-cut",key:cut.stamp,role:"status",style:{"--lag":-cut.age+"ms"}},
+    h("div",{className:"interrupt-band"},
+      h("div",{className:"interrupt-portrait"},h("img",{alt:"",src:interruptPortrait(cut.id),onLoad:e=>{
+        const img=e.currentTarget,{x,y,w,h}=portraitCrop(img);
+        if(w>0&&h>0)Object.assign(img.style,{width:100/w+"%",height:100/h+"%",left:-100*x/w+"%",top:-100*y/h+"%"});
+      }})),
+      h("strong",null,name),
+      h("img",{className:"interrupt-letters",src:"assets/duel/errado.svg",alt:"Isso está errado!"})));
+}
+
 function Affirmations({court,seats,portrait,session}){
   const [now,tick]=useState(Date.now);
   const events=court.confirmations?.events||[];
@@ -253,6 +283,7 @@ export function TrialHUD(props) {
       session?.phase==="debate" && !puppet && !props.focusedDummy && h(Wheel,{...props,person,key:session.phase}),
     faces),
     session?.phase==="debate" && h(Affirmations,props),
+    session?.phase==="debate" && !props.court.duel && h(InterruptCut,props),
     session && h(Stage,{...props,faces,unread,audio}),
     session?.phase==="preparacao" && !panel && graphics,
     ["display","voice"].includes(panel) && h(DisplayPanel,{display:props.display,close,voice:panel==="voice",audio,session,canSpeak:!props.spectator||puppet}),

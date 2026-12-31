@@ -19,8 +19,25 @@ function confirmCardRemoval(c){
   dialog.showModal();
 }
 /* Ações (botões), eventos globais, versões e som. */
+function rollAttribute(ci, index, skillTest=false){
+  const card=S.chars[ci];
+  const skill=skillTest ? card?.skills?.[index] : null;
+  const attr=card?.attrs?.[skillTest ? skill?.a : index];
+  if(!attr)return toast("Atributo indisponível","Verifique o atributo vinculado à ficha.");
+  const value=Number(attr.v);
+  if(!Number.isSafeInteger(value) || value>50)
+    return toast("Atributo inválido","Use um valor inteiro de até 50 dados.");
+  const lower=value<=0;
+  const rolls=Array.from({length:lower ? 2 : value},()=>1+Math.floor(Math.random()*20));
+  const base=lower ? Math.min(...rolls) : Math.max(...rolls);
+  const bonus=skill ? tot(card,skill) : 0;
+  const result=base+bonus;
+  const title=skill ? skill.n : attr.f||attr.n;
+  toast(title,card.name,rolls,bonus,result,rolls.length+"D20",lower?"MENOR":base===20?"20 NATURAL":"");
+  lg(+ci,"dado",skill?"sk:"+skill.n:"at:"+attr.n,`rolou ${title}: ${result}`,`rolou ${title}`,result);
+}
 const ACT={
-rolla:e=>{const c=S.chars[e.ci],a=c.attrs[e.i],v=+a.v||0,r=Array.from({length:Math.max(v,2)},()=>Math.ceil(Math.random()*20)),t=v>0?Math.max(...r):Math.min(...r),nm=a.f||a.n;toast(nm,c.name,r,0,t,(v>0?v:2)+"D20",v<=0?"MENOR":t===20?"20 NATURAL":"");lg(+e.ci,"dado","at:"+a.n,`rolou ${nm}: ${t}`,`rolou ${nm}`,t)},
+rolla:e=>rollAttribute(e.ci,e.i),
 lf:e=>{lf=e.k;render()},
 hstep:e=>{const c=S.chars[e.ci],b=c.bonds[e.bi];b.hearts=Math.max(0,Math.min(HM,b.hearts+ +e.d));hchk(c,b);pendToasts();render()},
 pok:e=>{const q=S.pend.find(x=>x.id===e.pid);if(!q)return;S.pend=S.pend.filter(x=>x!==q);const c=card(q.cid),b=(c.bonds||[]).find(x=>x.id===q.fid),f=card(q.fid);if(b){b.lv=b.lv||{};b.lv[q.lv]="ok"}lg(S.chars.indexOf(c),"amizade","ok:"+q.lv,`liberou as habilidades de ${q.lv} ♥ (vínculo com ${f.name})`,"liberou habilidades de amizade",q.lv+" ♥");pendToasts();render()},
@@ -83,7 +100,7 @@ addc:()=>{S.combat.push({n:"Novo",c:50,m:50,ini:0});render()},next:()=>{S.turn++
 addcloud:()=>{const n=$("#cn").value.trim();if(n){S.home.push({t:$("#ct").value,n,d:$("#cd").value});render()}},
 take:e=>{const o=S.home[e.i],c=S.chars[cur()>=0?cur():0];if(o.t==="Poder")c.powers.push({name:o.n,desc:o.d});else if(o.t==="Item")c.inv.push({name:o.n,desc:o.d,qty:1});else if(o.t==="Perícia")c.skills.push({n:o.n,a:0,t:0,o:0});else c.cls=o.n;alert("Adicionado a "+c.name)},
 roll:e=>{const d=+e.d;if(!d||d<2)return;const r=Math.ceil(Math.random()*d),c=S.chars[cur()];toast("D"+d,c?.name,[r],0,r,"D"+d,r===d?"MÁXIMO":"");lg(cur(),"dado","d"+d,`rolou D${d}: ${r}`,`rolou D${d}`,r)},
-rollsk:e=>{const c=S.chars[e.ci],s=c.skills[e.i],v=+(c.attrs[s.a]||{}).v||0,r=Array.from({length:Math.max(v,2)},()=>Math.ceil(Math.random()*20)),b=v>0?Math.max(...r):Math.min(...r),t=tot(c,s);toast(s.n,c.name,r,t,b+t,(v>0?v:2)+"D20",v<=0?"MENOR":b===20?"20 NATURAL":"");lg(+e.ci,"dado","sk:"+s.n,`rolou ${s.n}: ${b+t}`,`rolou ${s.n}`,b+t)},
+rollsk:e=>rollAttribute(e.ci,e.i,true),
 av:e=>{const f=document.createElement("input");f.type="file";f.accept="image/*";f.onchange=()=>{const r=new FileReader();r.onload=()=>{const im=new Image();im.onload=()=>{const c=document.createElement("canvas"),k=Math.min(1,400/im.width);c.width=im.width*k;c.height=im.height*k;c.getContext("2d").drawImage(im,0,0,c.width,c.height);S.chars[e.ci].avatar=c.toDataURL("image/jpeg",.8);save();render()};im.src=r.result};r.readAsDataURL(f.files[0])};f.click()}};
 document.addEventListener("click",ev=>{const b=ev.target.closest("[data-a]");if(!b)return;if(b.dataset.a==="tabletop"){location.href="tabletop.html?campaign="+encodeURIComponent(b.dataset.campaign);return}const ci=b.dataset.ci;if(ci!==undefined&&S.chars[+ci]&&!can(S.chars[+ci])&&!["rolla","rollsk","rollatk","openshare"].includes(b.dataset.a))return;if(/^(fav|rollatk)$/.test(b.dataset.a))ev.preventDefault();ACT[b.dataset.a]?.(b.dataset);if(!["rt","ct","newtribunal","delcard","delcamp","invite","disableinvite","openshare","close"].includes(b.dataset.a))save()});
 document.addEventListener("input",ev=>{const t=ev.target,p=t.dataset.p;if(!p)return;const m=p.match(/^chars\.(\d+)\./),cm=p.match(/^camps\.(\d+)\./);if(m&&!can(S.chars[+m[1]]))return;if(cm&&S.camps[+cm[1]]?.ownerUid!==AC.uid)return;setP(p,t.type==="number"||t.dataset.num?+t.value:t.value);save()});

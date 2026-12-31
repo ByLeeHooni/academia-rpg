@@ -236,7 +236,7 @@ function Reactions({messages,at,seats,pair,opening}){
       // Long sentences scroll in reading order, with a shallower tilt.
       const long=text.length>(innerWidth<650?30:56);
       const path=long?0:[0,1,2,3,1,2,3,0][n%8];
-      const entry={text,key:m.uid+"-"+m.createdAt,lane,delay,duration,path,long};
+      const entry={text,side:m.side==="left"?"red":m.side==="right"?"blue":"neutral",key:m.uid+"-"+m.createdAt,lane,delay,duration,path,long};
       show(list=>[...list,entry]);
       const timer=setTimeout(()=>{
         timers.current.delete(timer);
@@ -246,7 +246,7 @@ function Reactions({messages,at,seats,pair,opening}){
     }
   },[messages.length,at,opening]);
   return h("div",{className:"clash-lines",role:"status"},...visible.map(m=>
-    h("div",{className:"clash-line",key:m.key,"data-path":m.path,"data-long":m.long,style:{"--lane":m.lane,"--fly":m.duration+"ms","--wait":m.delay+"ms"}},
+    h("div",{className:"clash-line",key:m.key,"data-side":m.side,"data-path":m.path,"data-long":m.long,style:{"--lane":m.lane,"--fly":m.duration+"ms","--wait":m.delay+"ms"}},
       h("span",null,m.text))));
 }
 

@@ -185,7 +185,9 @@
 .clash .clash-dock form button:disabled{opacity:.78}
 .clash-lines{position:absolute;inset:0;pointer-events:none;overflow:hidden;z-index:3}
 .clash-lines .clash-line{position:absolute;left:0;top:calc(32% + var(--lane) * 14%);width:max-content;white-space:nowrap;display:flex;align-items:center;gap:.3em;animation:duel-flow var(--fly) linear var(--wait) both;animation-direction:var(--travel,normal);font:700 clamp(20px,min(2.76vw,4.96vh),66px)/1.14 TrialCaption,sans-serif;color:#fff;letter-spacing:.028em;-webkit-text-stroke:.015em currentColor;text-shadow:0 1px 3px #100915aa,0 0 5px #10091588}
-.clash-line:nth-child(even){color:white}
+.clash-line[data-side=red]{color:#ff4563;--rim:#a31335;--depth:#4c061d}
+.clash-line[data-side=blue]{color:#42cfff;--rim:#127cbe;--depth:#062461}
+.clash-line[data-side] span{paint-order:stroke fill;-webkit-text-stroke:.075em #100915}
 
 
 .clash-line{--rise:4vh;--bank:-3deg;--yaw:19deg;--lens:max(850px,105vw)}
@@ -195,7 +197,7 @@
 .clash-line[data-long=true]{--rise:1vh;--bank:0deg;--yaw:2deg;--lens:6000px}
 .clash-lines .clash-line span{
   display:block;transform-origin:center;
-  text-shadow:0 .03em #dad0bc,0 .055em #948791,0 .085em #564957,0 .12em #1e1421,0 .15em .075em #08030a,0 .21em .3em #08030ae0,0 0 .12em #08030ad0;
+  text-shadow:0 .03em var(--rim,#dad0bc),0 .055em var(--depth,#948791),0 .085em #241628,0 .12em #1e1421,0 .15em .075em #08030a,0 .21em .3em #08030ae0,0 0 .12em #08030ad0;
   animation:duel-depth var(--fly) ease-in-out var(--wait) both;
 }
 @keyframes duel-flow{

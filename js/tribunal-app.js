@@ -15,7 +15,7 @@ import { Bloom, EffectComposer } from "@react-three/postprocessing";
 import { configured, db, doc, collection, query, where, getDoc, getDocs, setDoc, updateDoc, deleteDoc, onSnapshot, arrayUnion } from "./firebase/firebase.js?v=session2";
 import { watchAuth, isGM } from "./firebase/auth.js?v=session2";
 
-import { TrialHUD } from "./trial-hud.js?v=flight1";
+import { TrialHUD } from "./trial-hud.js?v=side1";
 import { useCourt } from "./trial-live.js?v=clash1";
 import { useOpening, frameOpening, throneOffset, SEAT_RADIUS, OPENING_MS } from "./trial-opening.js?v=motion4";
 const h = React.createElement;
@@ -869,7 +869,10 @@ function App() {
     setChatBusy(true);
     setChatError("");
     const post={uid:user.uid,text:body.slice(0,500),createdAt:Date.now(),channel:"chat"};
-    if(court.duel && selectedCard && ![court.stage.actor,court.stage.target].includes(selectedCard.id))post.duel=court.stage.at.toMillis();
+    if(court.duel && selectedCard && ![court.stage.actor,court.stage.target].includes(selectedCard.id)){
+      post.duel=court.stage.at.toMillis();
+      if(court.choice==="left" || court.choice==="right")post.side=court.choice;
+    }
     if(selectedCard)post.characterId=selectedCard.id;
     try{
       await updateDoc(doc(db,"campaigns",campaignId,"tribunals",sessionId),{messages:arrayUnion(post)});

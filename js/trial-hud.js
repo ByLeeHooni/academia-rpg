@@ -10,7 +10,7 @@ import {Stage,Wheel,Archive,VoteScreen,Chat} from "./trial-scenes.js?v=side1";
 import {MasterMenu,SettingsButton,sections} from "./trial-preparation.js?v=face2";
 import {portraitCrop} from "./trial-portrait.js?v=aligned1";
 
-function InterruptCut({activeVoice,voiceTurn,presence,interruptPortrait}){
+function InterruptCut({display,activeVoice,voiceTurn,presence,interruptPortrait}){
   const [cut,setCut]=useState(null);
   const stamp=presence[activeVoice]?.interruptAt?.toMillis?.();
   const seen=React.useRef(0);
@@ -18,22 +18,53 @@ function InterruptCut({activeVoice,voiceTurn,presence,interruptPortrait}){
     if(!activeVoice || !stamp || stamp!==voiceTurn || stamp<=seen.current)return;
     seen.current=stamp;
     const age=Math.max(0,Date.now()-stamp);
-    if(age>=2550)return;
+    if(age>=4600)return;
     setCut({id:activeVoice,stamp,age});
   },[activeVoice,voiceTurn,stamp]);
   useEffect(()=>{
     if(!cut)return;
-    const timer=setTimeout(()=>setCut(null),2550-cut.age);
+    const timer=setTimeout(()=>setCut(null),4600-cut.age);
     return ()=>clearTimeout(timer);
   },[cut]);
   if(!cut)return null;
   return h("div",{className:"interrupt-cut",key:cut.stamp,role:"status",style:{"--lag":-cut.age+"ms"}},
+    !display?.reduced && h("div",{className:"interrupt-impact","aria-hidden":true}),
     h("div",{className:"interrupt-band"},
       h("div",{className:"interrupt-portrait"},h("img",{alt:"",src:interruptPortrait(cut.id),onLoad:e=>{
         const img=e.currentTarget,{x,y,w,h}=portraitCrop(img);
         if(w>0&&h>0)Object.assign(img.style,{width:100/w+"%",height:100/h+"%",left:-100*x/w+"%",top:-100*y/h+"%"});
       }})),
-      h("img",{className:"interrupt-letters",src:"assets/duel/counter.svg",alt:"Counter! Interrupção"})));
+      h("img",{className:"interrupt-letters",src:"assets/duel/counter.svg?v=burst4",alt:"Counter! Interrupção"})),
+    !display?.reduced && h(Shatter));
+}
+
+// A shared, deterministic fracture pattern keeps every viewer on the same shot.
+function Shatter(){
+  const pieces=React.useMemo(()=>{
+    const result=[];
+    const vertex=(i,r)=>{
+      const a=(i+.3*Math.sin(i*2.513274))*Math.PI/10+r*.003;
+      const d=r*(1+.29*Math.cos(i*3.769911+r));
+      return [50+Math.cos(a)*d,50+Math.sin(a)*d];
+    };
+    for(let i=0;i<20;i++){
+      const j=(i+1)%20;
+      const a=vertex(i,17),b=vertex(j,17),c=vertex(i,43),d=vertex(j,43),e=vertex(i,108),f=vertex(j,108);
+      for(const tri of [[[50,50],a,b],[a,c,b],[b,c,d],[c,e,d],[d,e,f]]){
+        const n=result.length;
+        const x=tri.reduce((s,p)=>s+p[0],0)/3,y=tri.reduce((s,p)=>s+p[1],0)/3;
+        const speed=28/Math.hypot(x-50,y-50)+.22*(n%7);
+        result.push(h("polygon",{key:n,points:tri.join(" "),style:{
+          transformOrigin:x+"% "+y+"%","--dx":(x-50)*speed+"%","--dy":(y-50)*speed+"%",
+          "--spin":(n%2?1:-1)*(45+n%11*23)+"deg","--glint":n%5===0 ? .92 : .04+(n%4)*.045
+        }}));
+      }
+    }
+    return result;
+  },[]);
+  return h("div",{className:"interrupt-finale","aria-hidden":true},
+    h("img",{src:"assets/duel/break.svg",alt:""}),
+    h("svg",{viewBox:"0 0 100 100",preserveAspectRatio:"none"},pieces));
 }
 
 function Affirmations({court,seats,portrait,session}){

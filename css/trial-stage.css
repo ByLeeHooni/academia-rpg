@@ -228,21 +228,33 @@
 @media(max-width:760px){.clash .stage-tools{top:10px}.clash .duel-controls{top:10px}}
 
 /* Interromper */
-.interrupt-cut{position:absolute;inset:0;z-index:90;pointer-events:none;overflow:hidden;background:#16050632;animation:cutFade 2.55s var(--lag) both}
-.interrupt-band{position:absolute;inset:0;isolation:isolate;background:linear-gradient(155deg,#f67308 9%,#ff8a16 60%,#ffc331);clip-path:polygon(0 -31%,100% 43%,100% 116%,0 82%);animation:cutOpen 2.55s var(--lag) both}
+.interrupt-cut{position:absolute;inset:0;z-index:90;pointer-events:none;overflow:hidden;isolation:isolate;--shot:4.6s linear var(--lag) both}
+.interrupt-impact,.interrupt-band,.interrupt-finale,.interrupt-finale svg{position:absolute;inset:0;width:100%;height:100%}
+.interrupt-impact{background:radial-gradient(closest-side,#fff 0 8%,#ffe5b5 10%,#77baff44 20%,transparent 32%,#fff9 33%,transparent 34%);animation:hitSpark var(--shot)}
+.interrupt-impact:before{content:"";position:absolute;inset:0;background:repeating-conic-gradient(transparent 0deg 4deg,#fff 4.3deg 4.7deg,transparent 5deg 7deg,#ffce9744 8deg 9deg,transparent 9.4deg 13deg);mask-image:radial-gradient(closest-side,#000 22%,transparent 76%)}
+.interrupt-band{background:linear-gradient(132deg,#ff681c,#ff9228 38%,#ffe133 84%);isolation:isolate;overflow:hidden;animation:inkReveal var(--shot)}
 .interrupt-band:before,.interrupt-band:after{content:"";position:absolute;inset:0}
-.interrupt-band:before{inset:-20% -45%;background:url(../assets/duel/slash.png) center/60% 80%,repeating-linear-gradient(12deg,#ffad13 0 1%,#ff7410 1.2% 4%,#df380b 4.3% 4.7%,#ff8c0c 5% 8%);mix-blend-mode:multiply;animation:cutSpeed .25s linear var(--lag) infinite}
-.interrupt-band:after{background:url(../assets/duel/edges.svg) center/100% 100%;z-index:3}
-.interrupt-portrait{position:absolute;z-index:1;width:min(76vw,134vh);aspect-ratio:1;right:calc(18% - min(38vw,67vh));top:10%;transform:rotate(-18deg);filter:drop-shadow(-3px 1px #150808);animation:cutDash 2.55s var(--lag) both}
+.interrupt-band:before{inset:-24% -35%;background:url(../assets/duel/slash.png) center/60% 85%,repeating-linear-gradient(17deg,transparent 0 2%,#b8341340 2.2%,transparent 2.4% 3%);mix-blend-mode:multiply;opacity:.52;animation:inkRush .23s linear var(--lag) infinite}
+.interrupt-band:after{background:url(../assets/duel/edges.svg?v=burst4) center/100% 100%;z-index:-1}
+.interrupt-portrait{position:absolute;z-index:1;width:min(62vw,111vh);aspect-ratio:1;left:75%;top:8%;transform:translateX(-50%) rotate(-17deg);filter:drop-shadow(-3px 0 #0d0404) drop-shadow(-4px 1px #ffec70);animation:inkDash var(--shot)}
 .interrupt-portrait img{position:absolute;width:100%;max-width:none}
-.interrupt-letters{position:absolute;width:53%;height:84%;object-fit:fill;top:1%;left:0;z-index:2;animation:cutStrike 2.55s var(--lag) both}
-@keyframes cutFade{0%,100%{opacity:0}3%,95%{opacity:1}}
-@keyframes cutOpen{0%,100%{clip-path:polygon(0 25%,100% 78%,100% 78%,0 25%)}8%,92%{clip-path:polygon(0 -31%,100% 43%,100% 116%,0 82%)}}
-@keyframes cutDash{0%{translate:105% 0}11%{translate:-3% 0}15%{translate:0}94%,100%{translate:-2% 0}}
-@keyframes cutSpeed{from{translate:4% 2%}to{translate:-4% -2%}}
-@keyframes cutStrike{0%,14%{translate:-110% -20%}21%{translate:2% 0;scale:1.04}25%,93%{translate:0;scale:1}100%{translate:24% 8%}}
+.interrupt-letters{position:absolute;width:56%;height:94%;left:2%;top:2%;animation:inkWord var(--shot)}
+.interrupt-finale{animation:glassNight var(--shot)}
+.interrupt-finale svg{overflow:visible;perspective:800px;filter:drop-shadow(0 0 3px #47aaff);animation:glassFade var(--shot)}
+.interrupt-finale polygon{stroke:#edffff;stroke-width:.15;fill:#bef7ff;animation:glassSpin var(--shot)}
+.interrupt-finale img{position:absolute;inset:0;margin:auto;width:82%;height:90%;filter:drop-shadow(0 0 6px #0cf) drop-shadow(0 0 22px #245aff);animation:glassWord var(--shot)}
+@keyframes hitSpark{0%{opacity:0;transform:translate(-9%,10%) scale(.12)}4%{opacity:1;transform:translate(-9%,10%) scale(.95)}14%,100%{opacity:0;transform:translate(-9%,10%) scale(2)}}
+@keyframes inkReveal{0%,13%{clip-path:polygon(0 20%,100% 69%,100% 69%,0 20%)}17%,52%{clip-path:polygon(0 -70%,100% 0,100% 155%,0 100%)}56%,100%{clip-path:polygon(0 34%,100% 76%,100% 76%,0 34%)}}
+@keyframes inkDash{0%,13%{translate:110% 0}19%{translate:-2% 0}21%{translate:1% 0}55%,100%{translate:4% 1%;scale:1.08}}
+@keyframes inkWord{0%,14%{translate:-110% -20%}20%{translate:2% 0}23%{translate:0}55%,100%{translate:-3% -1%;scale:1.09}}
+@keyframes inkRush{from{translate:3% 2%}to{translate:-3% -2%}}
+@keyframes glassNight{0%,61%{background:transparent}67%,94%{background:#060615}100%{background:transparent}}
+@keyframes glassFade{0%,56%,93%,100%{opacity:0}59%,77%{opacity:1}}
+@keyframes glassSpin{0%,56%{fill-opacity:0}62%{fill-opacity:var(--glint);transform:none}66%{fill-opacity:.9;fill:#fff}74%{fill-opacity:.78;fill:#73deff}93%,100%{transform:translate(var(--dx),var(--dy)) rotate(var(--spin)) rotateY(var(--spin));fill-opacity:.3}}
+@keyframes glassWord{0%,63%{opacity:0;transform:scale(.12)}72%{opacity:1;transform:scale(1.12)}77%{transform:scale(.95)}94%{opacity:1;transform:scale(1.04)}100%{opacity:0;transform:scale(1.6)}}
 [data-still="true"] .interrupt-cut *,[data-still="true"] .interrupt-cut ::before{animation:none}
-@media (max-aspect-ratio:1/1){
-  .interrupt-band{inset:50% 0 auto;height:75vw;transform:translateY(-50%)}
-  .interrupt-portrait{width:88vw;right:-26%}
+@media(max-aspect-ratio:1/1){
+ .interrupt-band{height:65vw;top:50%;transform:translateY(-50%)}
+ .interrupt-letters{width:53%}
+ .interrupt-portrait{width:65vw;left:77%}
 }

@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 360">
+ <defs>
+  <linearGradient id="ice" x2="0" y2="1"><stop stop-color="white"/><stop offset=".25" stop-color="#86faff"/><stop offset=".47" stop-color="#13a7ff"/><stop offset=".49" stop-color="#fff"/><stop offset=".6" stop-color="#32f9ff"/><stop offset="1" stop-color="#2186ff"/></linearGradient>
+  <g id="word" fill-rule="evenodd">
+    <path d="M38 45L147 82Q240 123 171 170Q268 221 154 286L41 321 64 294 61 78ZM100 96L103 148Q170 152 143 117ZM104 187L104 258Q211 217 104 187Z"/>
+    <path d="M207 165L319 142Q405 151 346 218L411 291 344 283 296 221 308 278 251 294 263 272 237 175ZM283 171L291 202Q368 161 283 171Z"/>
+    <path d="M370 86L520 64 522 131 487 99 432 109 441 151 490 126 484 190 465 172 445 181 454 221 530 185 508 240 397 261 411 234 391 111Z"/>
+    <path d="M495 282L596 137 648 150 625 172 661 289 595 273 609 264 599 239 561 237 549 270ZM579 214L600 216 596 185Z"/>
+    <path d="M648 94L740 53 722 83 710 166 821 47 878 41 757 176 857 308 770 283 704 194 698 286 652 263 668 241 679 97Z"/>
+  </g>
+ </defs>
+ <use href="#word" x="-6" y="6" fill="#4174ff" stroke="#00d9ff" stroke-width="5"/>
+ <use href="#word" fill="url(#ice)" stroke="white" stroke-width="5"/>
+ <path d="M32 131L238 190 157 174 0 149M379 174L541 122 490 144M633 232L872 113 743 188" fill="#050817"/>
+</svg>

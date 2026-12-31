@@ -15,7 +15,7 @@ import { Bloom, EffectComposer } from "@react-three/postprocessing";
 import { configured, db, doc, collection, query, where, getDoc, getDocs, setDoc, updateDoc, deleteDoc, onSnapshot, arrayUnion } from "./firebase/firebase.js?v=session2";
 import { watchAuth, isGM } from "./firebase/auth.js?v=session2";
 
-import { TrialHUD } from "./trial-hud.js?v=floor1";
+import { TrialHUD } from "./trial-hud.js?v=wheel25";
 import { useCourt } from "./trial-live.js?v=cue1";
 import { useOpening, frameOpening, throneOffset, SEAT_RADIUS, OPENING_MS } from "./trial-opening.js?v=motion4";
 const h = React.createElement;

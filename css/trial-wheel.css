@@ -7,24 +7,81 @@
   align-items:center;padding-left:12.1em;box-sizing:border-box;
   isolation:isolate;pointer-events:none;
 }
+/* The spindle tilts separately from the hit targets and the text. */
 .hud-dial {
   position:absolute;left:0;top:0;width:14em;aspect-ratio:1;
-  z-index:2;filter:drop-shadow(0 .23em .2em #000b);
+  z-index:2;perspective:45em;pointer-events:none;
 }
-.hud-dial::before {
-  content:"";position:absolute;inset:0;background:center/contain no-repeat url(../assets/court-cylinder.svg);
-  transform:rotate(var(--turn));transition:transform .28s cubic-bezier(.22,.82,.3,1.18);
+.dial-frame,.dial-frame > *,.dial-frame > b::before,.dial-frame > b::after {
+  position:absolute;inset:0;border-radius:50%;
 }
-.hud-dial::after {
-  content:"";position:absolute;inset:-2%;border-radius:50%;
-  background:conic-gradient(from 0deg,transparent 9deg,#ffe397 9deg 61deg,transparent 61deg 72deg,#ff2046 72deg 108deg,transparent 108deg 119deg,#ffe397 119deg 171deg,transparent 171deg);
+.dial-frame {
+  transform-style:preserve-3d;
+  transform:rotateX(8deg) rotateY(-18deg);
+  transition:transform .32s cubic-bezier(.22,.81,.28,1);
+}
+.hud-actions:is(:hover,:focus-within) .dial-frame{transform:rotateX(3deg) rotateY(-10deg)}
+.dial-frame::before {
+  content:"";position:absolute;inset:1%;border-radius:50%;
+  background:linear-gradient(140deg,#b49771,#170f1c 24%,#700e1e 66%,#110d18);
+  box-shadow:-.1em .1em #4b2725,-.25em .2em #190e18,-.37em .3em #c38948,
+    -.44em .4em #361820,-.56em .47em #0d0913,-.68em .62em .34em #000a;
+}
+.dial-rotor {
+  background:center/contain no-repeat url(../assets/court-cylinder.svg);
+  transform:translateZ(.3em) rotate(var(--turn));
+  transition:transform .32s cubic-bezier(.16,.86,.35,1.14);
+}
+.dial-glass {
+  inset:2%;transform:translateZ(.35em);
+  background:linear-gradient(118deg,transparent 24%,#fff6c516 35%,#fff4bc35 36%,transparent 49%,#0c00182e 71%,transparent 94%);
+  box-shadow:inset .05em .1em .14em #fff9;
+}
+.dial-frame .dial-hub{
+  inset:38.3%;transform:translateZ(.71em) rotate(calc(-1 * var(--turn)));
+  background:radial-gradient(circle at 38% 22%,#49404a,#110c14 63%);
+  border:.1em solid #b58d63;box-shadow:-.12em .15em #160e18,-.2em .18em .17em #0009;
+  transition:transform .44s cubic-bezier(.15,.77,.13,1.14);
+}
+.dial-hub::before,.dial-hub::after{
+  content:"";position:absolute;inset:10%;
+  background:conic-gradient(#ffec97,#c77114 12.5%,#ffdf86 25%,#ab4408 37.5%,#ffe694 50%,#cb6710 62.5%,#ffedac 75%,#b75506 87.5%,#ffec97);
+  clip-path:polygon(50% 0,64% 36%,100% 50%,64% 64%,50% 100%,36% 64%,0 50%,36% 36%);
+}
+.dial-hub::after{inset:41%;background:#1d0c13;clip-path:none;transform:rotate(45deg)}
+.dial-frame > b{transform:translateZ(.43em)}
+.dial-frame > b::before,.dial-frame > b::after{
+  content:"";inset:-2%;
+  background:conic-gradient(from 0deg,transparent 9deg,#956126 9deg,#fff2b0 44deg,#ffd372 61deg,transparent 61deg 119deg,#ffbd4d 119deg,#fff0c8 143deg,#af7739 171deg,transparent 171deg);
   mask:radial-gradient(closest-side,transparent 96%,black 97%);
+  transform:rotate(var(--turn));
+  transition:transform .46s cubic-bezier(.18,.82,.16,1);
 }
-.hud-dial i {
-  position:absolute;left:77.65%;top:50%;transform:translate(-50%,-50%);
-  width:23%;aspect-ratio:1;border-radius:50%;border:.12em solid #fff4a9;
+.dial-frame > b::after{
+  inset:-5%;background:conic-gradient(transparent 2%,#ff2844 2% 6%,transparent 6% 8%,#fff0b4 8% 9%,transparent 9% 39%,#fff0b4 39% 42%,transparent 42% 77%,#f32a44 77% 88%,transparent 88%);
+  mask:radial-gradient(closest-side,transparent 98.3%,black 99%);
+  transform:rotate(calc(-1 * var(--turn)));
+  transition-duration:.55s;
+}
+.dial-orbit{
+  inset:-2%;background:conic-gradient(transparent 0 76%,#ffc4571a 82%,#ffe297 97%,white 99%,transparent 99%);
+  mask:radial-gradient(closest-side,transparent 96%,black 97%);
+  animation:wheel-orbit 5.4s linear infinite;
+}
+.dial-frame .dial-lock{
+  inset:50% auto auto 77.65%;transform:translate3d(-50%,-50%,.67em);
+  width:22%;aspect-ratio:1;border:.1em solid #fff5bd;
   box-shadow:0 0 .6em #ff9c21,inset 0 0 .6em #ffbd26;
+  animation:wheel-lock .38s ease-out both;
 }
+.dial-lock::after{
+  content:"";position:absolute;left:127%;top:50%;height:105%;width:.5em;
+  background:linear-gradient(#ae0022,#ff4755 40%,#fff6a7 50%,#ff4755 60%,#ae0022);
+  clip-path:polygon(16% 0,75% 0,100% 50%,75% 100%,16% 100%,38% 50%);
+  transform:translateY(-50%);
+}
+@keyframes wheel-orbit {from{transform:translateZ(.46em) rotate(0deg)}to{transform:translateZ(.46em) rotate(360deg)}}
+@keyframes wheel-lock {0%,38%{opacity:0}62%{opacity:1;box-shadow:0 0 1.2em #ffa411,inset 0 0 .85em #ffed86}}
 .hud-actions button {
   pointer-events:auto;cursor:pointer;position:relative;display:grid;place-items:center;
   font:900 1em/1 Arial,sans-serif;padding:0;border-radius:0;letter-spacing:.025em;
@@ -53,17 +110,29 @@
 }
 .hud-primary span {
   width:100%;height:100%;display:flex;flex-direction:column;align-items:center;justify-content:center;
-  padding-right:16%;box-sizing:border-box;background:center/100% 100% no-repeat url(../assets/court-cartridge.svg);
-  font-size:1.21em;font-weight:1000;letter-spacing:-.025em;animation:load-cartridge .24s ease-out;
+  padding:0 26% 0 12%;position:relative;box-sizing:border-box;background:center/100% 100% no-repeat url(../assets/court-cartridge.svg);
+  font-size:1.16em;font-weight:1000;letter-spacing:-.025em;animation:load-cartridge .31s cubic-bezier(.22,.78,.28,1);
 }
 .hud-primary small{font-size:.52em;letter-spacing:.06em;margin-top:.23em}
 .hud-actions .hud-primary:is(:hover,:focus-visible){color:#180509;filter:brightness(1.15) drop-shadow(0 0 .35em #ffa722aa);translate:.25em 0}
 .hud-actions .hud-primary:active{translate:-.32em 0}
 .hud-actions .hud-primary:disabled{filter:grayscale(.75);cursor:wait}
-@keyframes load-cartridge{from{transform:translateX(-2em);opacity:.3}70%{transform:translateX(.25em)}}
+
+.hud-primary span::before,.hud-primary span::after {
+  content:"";position:absolute;pointer-events:none;left:12%;right:23%;height:4%;top:9%;
+  background:linear-gradient(90deg,transparent,#fffbe0 21%,transparent 39%) 100% 0 / 320% 100% no-repeat;
+  animation:cartridge-trace 2.8s ease-in-out infinite;
+}
+.hud-primary span::after{top:86%;animation-delay:.09s}
+.hud-primary small{max-width:100%;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+@keyframes cartridge-trace {0%{background-position:100% 0}42%,100%{background-position:0 0}}
+@keyframes load-cartridge{from{transform:perspective(28em) translateX(-1.7em) rotateY(-21deg);opacity:.48}68%{transform:translateX(.27em)}}
+.tribunal-app[data-still=true] .hud-actions .dial-frame{transform:rotateX(8deg) rotateY(-18deg)}
+.tribunal-app[data-still=true] .hud-actions .dial-orbit{opacity:0}
+
 @media(max-width:1000px),(max-height:540px){
   .hud-actions{font-size:clamp(7px,1.19vw,10px);bottom:1.6em}
   .hud-actions button:not(.hud-primary){font-size:1.13em;height:3.2em;width:15.3em}
   .hud-actions .hud-primary span{font-size:1.22em}
 }
-@media(max-width:540px){.hud-actions{font-size:clamp(7px,2.05vw,9px)}}
+@media(max-width:540px){.hud-actions{font-size:clamp(7px,2.34vw,10px)}}

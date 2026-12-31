@@ -1,12 +1,12 @@
 import {playerSprite} from "./test-sprites.js";
-import {useCourtAudio,VoicePanel,icon} from "./voice-audio.js?v=floor1";
-import { VoiceControls } from "./trial-voice.js?v=chat1";
+import {useCourtAudio,VoicePanel,icon} from "./voice-audio.js?v=clash1";
+import { VoiceControls } from "./trial-voice.js?v=clash1";
 import {OpeningTitle} from "./trial-opening.js?v=motion4";
 import React, { useEffect, useState } from "react";
 
 const h = React.createElement;
 
-import {Stage,Wheel,Archive,VoteScreen,Chat} from "./trial-scenes.js?v=chat1";
+import {Stage,Wheel,Archive,VoteScreen,Chat} from "./trial-scenes.js?v=clash1";
 import {MasterMenu,SettingsButton,sections} from "./trial-preparation.js?v=untimed3";
 function Affirmations({court,seats,portrait,session}){
   const [now,tick]=useState(Date.now);
@@ -253,7 +253,7 @@ export function TrialHUD(props) {
       session?.phase==="debate" && !puppet && !props.focusedDummy && h(Wheel,{...props,person,key:session.phase}),
     faces),
     session?.phase==="debate" && h(Affirmations,props),
-    session && h(Stage,{...props,faces,unread}),
+    session && h(Stage,{...props,faces,unread,audio}),
     session?.phase==="preparacao" && !panel && graphics,
     ["display","voice"].includes(panel) && h(DisplayPanel,{display:props.display,close,voice:panel==="voice",audio,session,canSpeak:!props.spectator||puppet}),
     !panel && !props.spectator && ["votacao","encerrado"].includes(session?.phase) &&

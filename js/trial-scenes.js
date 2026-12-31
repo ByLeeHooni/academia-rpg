@@ -1,3 +1,4 @@
+import {microphone,disposeMic} from "./voice-audio.js?v=clash1";
 import {Preparation,sections} from "./trial-preparation.js?v=untimed3";
 import React, { useEffect, useState, useRef } from "react";
 const h = React.createElement;
@@ -146,31 +147,16 @@ export function Chat({spectator,dummy,seats,session,send,message,setMessage,chat
       h("div",{className:"chat-readonly"},dummy?"Volte à sua ficha para escrever.":"Somente leitura"));
 }
 
-export function Stage({unread,panel,duelView,court,session,seats,portrait,isMaster,uid,busy,setPanel,selectedCard,faces,backUrl}){
-  const {stage,duel,count,choice,participate}=court;
+export function Stage(props){
+  const {panel,court,session,seats,isMaster,uid,busy,setPanel,selectedCard,backUrl}=props;
+  const {stage,duel}=court;
   const actor=seats.find(p=>p.id===stage?.actor), target=seats.find(p=>p.id===stage?.target);
-  const [all,showAll]=useState(false);
   const [now,tick]=useState(Date.now);
-  useEffect(()=>{if(!stage)return;const timer=setInterval(()=>tick(Date.now()),250);return ()=>clearInterval(timer)},[stage]);
+  useEffect(()=>{if(!stage || duel)return;tick(Date.now());const timer=setTimeout(()=>tick(Date.now()),2200);return ()=>clearTimeout(timer)},[stage,duel]);
   const at=stage?.at?.toMillis()||stage?.start?.toMillis();
   const recent=at && Math.abs(now-at)<2100;
-  const controls=h("div",{className:"stage-tools"},h("button",{onClick:()=>setPanel("chat")},unread?"Chat · "+unread:"Chat"),h("a",{href:backUrl},"‹ Campanha"));
   if(session?.phase==="preparacao")return h(Preparation,{isMaster,uid,court,session,seats,selectedCard,busy,backUrl,setPanel,panel});
-  if(duel){
-    const left=count("left"),right=count("right");
-    const playing=[actor,target].some(p=>p && (p.ownerUid||p.id)===uid);
-    const split=50+25*(left-right)/Math.max(1,left+right);
-    return h("section",{className:"court-screen versus"+(duelView?" live-split":""),style:{"--split":split+"%"}},
-      ...[actor,target].map((p,i)=>h("article",{key:i,className:i?"blue":"red"},
-        h("header",null,h("strong",null,i?right:left),p?.name||"Participante"),
-        p&&!duelView&&h("img",{src:portrait(p),alt:p.name}))),
-      h("div",{className:"seam"}),isMaster&&h("div",{className:"duel-controls"},
-        h("button",{disabled:busy,onClick:court.finish},"Finalizar")),
-      controls,
-      court.spectator?null:playing?h("footer",null,React.cloneElement(faces,{favoritesOnly:!all}),h("button",{onClick:()=>showAll(!all)},all?"Favoritas":"Todas as expressões")):
-        h("footer",null,...["left","right"].map((side,i)=>h("button",{key:side,disabled:busy,"aria-pressed":choice===side,onClick:()=>participate(side)},choice===side?"Apoiado ✓":"Apoiar "+([actor,target][i]?.name||"")))),
-      recent && h("div",{className:"impact",key:at},"Objeção!"));
-  }
+  if(duel)return h(Clash,{...props,key:at});
   if(!recent || (session.phase==="debate" && stage.kind==="phase" && session.debateOpenedAt))return null;
   return h("div",{className:"impact",key:at},stage.kind==="agree"?"Concordo!":stage.kind==="resume"?"Debate retomado":session.phase==="debate"?"Tribunal aberto!":session.phase==="votacao"?"Hora do voto":"Veredito",
     actor&&h("small",null,actor.name+"  ›  "+(target?.name||"")));
@@ -206,4 +192,134 @@ export function Wheel({interrupt,court,setPanel,person,busy,seats,uid,activeVoic
         title:d?"Selecionar "+name:affirm?hint:cost?"Gastar "+cost+" de Concentração em "+(person?.name||""):""},
         d?name:h("span",{key:index},name,cost&&h("small",null,affirm?hint:"−"+cost+" Concentração")));
     }));
+}
+
+function DuelMic({audio,round}){
+  const job=useRef(null);
+  const [state,set]=useState("off");
+  const [talking,level]=useState(false);
+  const link=audio.link;
+  function stop(next="off"){
+    const j=job.current;
+    if(j){
+      job.current=null;
+      disposeMic(j);
+      j.link.setDuel(undefined);
+    }
+    level(false);
+    set(next);
+  }
+  React.useLayoutEffect(()=>{
+    const hide=()=>{if(document.hidden)stop()};
+    document.addEventListener("visibilitychange",hide);
+    return ()=>{document.removeEventListener("visibilitychange",hide);stop()};
+  },[link,link?.ready,round]);
+  async function toggle(){
+    if(job.current)return stop();
+    if(!link)return audio.connect();
+    if(!link.ready || document.hidden)return;
+    const j=job.current={link,duel:round,master:audio.isMaster,stop:()=>stop("error")};
+    set("waiting");
+    try{
+      await microphone(j,audio.options,audio.fx,false,level);
+      if(j.closed || job.current!==j)return;
+      if(!link.ready || document.hidden)return stop();
+      link.setDuel(round);
+      j.manual=true;
+      j.updateGate();
+      set("live");
+    }catch{if(job.current===j)stop("error")}
+  }
+  return h("button",{className:"clash-mic",onClick:toggle,"aria-pressed":state==="live","data-talking":talking},
+    h("svg",{width:16,height:16,viewBox:"0 0 24 24",stroke:"currentColor",strokeWidth:2,fill:"none","aria-hidden":true},
+      h("rect",{x:9,y:2,width:6,height:13,rx:3}),h("path",{d:"M5 10v2a7 7 0 0 0 14 0v-2M12 19v3"})),
+    !link?"Reconectar áudio":!link.ready?"Conectando…":state==="live"?"Mic aberto · Silenciar":state==="waiting"?"Cancelar microfone":state==="error"?"Permitir microfone":"Abrir microfone");
+}
+
+function Clash({audio,court,session,seats,portrait,isMaster,uid,busy,setPanel,selectedCard,faces,duelView,unread,backUrl,message,setMessage,send,chatBusy,chatError,dummy}){
+  const {stage,choice,participate,entries}=court;
+  const pair=[stage.actor,stage.target].map(id=>seats.find(p=>p.id===id));
+  const self=pair.find(p=>p?.ownerUid===uid);
+  const valid=pair.every(p=>p?.ownerUid && !p.memorial) && pair[0].ownerUid!==pair[1].ownerUid;
+  const voter=valid && !self && court.inRoster && !court.spectator && !dummy && selectedCard;
+  const at=stage.at.toMillis();
+  const [cool,lock]=useState(false),[all,showAll]=useState(false);
+  const cooldown=useRef();
+  useEffect(()=>()=>clearTimeout(cooldown.current),[]);
+  const swipe=useRef(null);
+  const moves=(session.messages||[]).filter(m=>m.duel===at && pair.some(p=>p?.ownerUid===m.uid && m.characterId===p.id));
+  let claim=null,cut=null;
+  for(const m of moves){
+    if(m.action==="claim" && !claim){claim=m;cut=null}
+    else if(m.action==="cut" && claim && claim.uid!==m.uid){cut={...claim,at:m.createdAt};claim=null}
+  }
+  const canAct=valid && self && !court.spectator && !dummy && selectedCard?.id===self.id;
+  const canCut=canAct && claim && claim.uid!==uid && !chatBusy;
+  const text=claim||cut;
+  const lines=(session.messages||[]).filter(m=>m.duel===at && !pair.some(p=>p?.ownerUid===m.uid));
+  const latest=lines.at(-1);
+  const [flash,setFlash]=useState(null);
+  useEffect(()=>{
+    if(!latest || Date.now()-latest.createdAt>6000)return;
+    setFlash(latest);
+    const timer=setTimeout(()=>setFlash(null),4600);
+    return ()=>clearTimeout(timer);
+  },[latest?.createdAt,latest?.uid]);
+  const support=side=>{
+    if(cool || busy || choice===side)return;
+    lock(true);
+    cooldown.current=setTimeout(()=>lock(false),1000);
+    participate(side);
+  };
+  const total=entries.length;
+  const left=court.count("left"),right=court.count("right");
+  const lead=left===right?null:pair[left>right?0:1];
+  return h("section",{className:"court-screen versus clash"+(duelView?" live-split":""),style:{"--split":(50+15*(left-right)/Math.max(1,total))+"%"}},
+    ...pair.map((p,i)=>h("article",{key:i,className:i?"blue":"red"},
+      p&&!duelView&&h("img",{src:portrait(p),alt:p.name}))),
+    h("div",{className:"seam","aria-hidden":true},h("i",null,"VS")),
+    h("div",{className:"stage-tools"},
+      h("button",{onClick:()=>setPanel("chat")},unread?"Chat · "+unread:"Chat"),
+      h("a",{href:backUrl},"‹ Campanha")),
+    h("div",{className:"clash-title"},"Contra-argumento"),
+    isMaster && h("div",{className:"duel-controls"},h("button",{disabled:busy,onClick:court.finish},"Finalizar")),
+    h("div",{className:"clash-sides"},...pair.map((p,i)=>{
+      const side=i?"right":"left";
+      const names=entries.filter(e=>e.choice===side).map(e=>e.name);
+      return h("button",{key:side,disabled:!voter || busy || cool,onClick:()=>support(side),"aria-pressed":choice===side,
+        title:names.join(", ")||"Sem apoios"},
+        h("b",{key:names.length},names.length),
+        h("span",null,h("small",null,voter?(choice===side?"✓ Seu apoio":"Apoiar"):(i?"Defesa":"Desafio")),h("strong",null,p?.name||"Ausente")),
+        h("em",null,names.join(" · ")));
+    })),
+    text && h("button",{key:text.uid+text.createdAt,className:"clash-claim"+(cut?" sliced":""),disabled:!canCut,
+      onPointerDown:e=>{swipe.current=e.clientX;e.currentTarget.setPointerCapture(e.pointerId)},
+      onPointerCancel:()=>{swipe.current=null},
+      onPointerUp:e=>{
+        if(swipe.current!==null && Math.abs(e.clientX-swipe.current)>38)send(e,"cut");
+        swipe.current=null;
+      },
+      onClick:e=>send(e,"cut")},
+      h("small",null,pair.find(p=>p?.ownerUid===text.uid)?.name),
+      h("span",null,text.text),canCut && h("em",null,"Clique ou deslize para rebater")),
+    flash && h("div",{key:flash.uid+flash.createdAt,className:"clash-line",role:"status"},
+      h("small",null,seats.find(p=>p.id===flash.characterId)?.name||"Plateia"),flash.text),
+    h("div",{className:"clash-dock"},
+      !valid?h("strong",null,"Duelo indisponível. Aguarde o Mestre encerrar."):
+      self?h(React.Fragment,null,
+        !court.spectator && h(DuelMic,{audio,round:at}),
+        canAct && !claim && h("form",{className:"clash-write",onSubmit:e=>{e.preventDefault();if(message.length<=90)send(e,"claim")}},
+          h("input",{value:message,maxLength:90,placeholder:"Seu argumento…","aria-label":"Seu argumento",onChange:e=>setMessage(e.target.value)}),
+          h("button",{disabled:chatBusy||!message.trim()||message.length>90},"Lançar"),
+          h("small",null,chatError || (message.length>90?"Reduza para 90 caracteres.":"Enter para lançar · "+message.length+"/90"))),
+        canAct && claim && h("small",null,chatError || (claim.uid===uid?"Aguardando contestação":"Rebata a frase na tela")),
+        selectedCard?.id===self.id && faces && h("button",{onClick:()=>showAll(!all),"aria-expanded":all},"Expressões"),
+        all && selectedCard?.id===self.id && faces):
+      voter?h("form",{onSubmit:e=>{e.preventDefault();if(!chatBusy)send(e,true)}},
+        h("input",{value:message,maxLength:120,placeholder:"Comente o duelo…","aria-label":"Comentário para a tela do duelo",onChange:e=>setMessage(e.target.value)}),
+        h("button",{disabled:chatBusy||!message.trim()||message.length>120},chatBusy?"1 s":"Enviar"),
+        h("small",{role:"status"},chatError || (message.length>120?"Reduza o rascunho para 120 caracteres.":"Visível para todos · "+message.length+"/120"))):
+      h("strong",null,"Assistindo ao duelo"),
+      isMaster && !self && h("small",null,lead?lead.name+" lidera":total?"Empate":"Sem apoios")),
+    h("div",{className:"clash-intro","aria-hidden":true},"Desafio!"));
 }

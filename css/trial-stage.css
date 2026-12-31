@@ -98,3 +98,63 @@
 .ballot-body{grid-template-columns:40% 60%}.ballot-body>div{padding-inline:3vw}.ballot-body nav{gap:4px}.ballot-body h3{font-size:11px}
 .versus footer>button{font-size:10px;white-space:normal}.duel-controls{top:2%}
 }
+/* Desafiar */
+.clash{--gold:#ffda65;--cut:#ff3861;--ice:#68e7ff;--pad:clamp(10px,2vw,38px)}
+.clash .red{background:linear-gradient(100deg,#ec003445,transparent 67%),linear-gradient(#120310cf,transparent 30% 65%,#28030af2)}
+.clash .blue{background:linear-gradient(-100deg,#008dff44,transparent 67%),linear-gradient(#020e22cf,transparent 30% 65%,#020d23f2)}
+.clash:after{content:"";position:absolute;inset:0;pointer-events:none;background:repeating-linear-gradient(165deg,transparent 0 13px,#fffb 14px,transparent 15px 27px);mask-image:linear-gradient(90deg,black,transparent 32% 68%,black);animation:rush .54s ease-out both}
+.clash .stage-tools{display:flex;top:2.8%;left:calc(2vw + 43px);gap:3px}
+.clash .stage-tools :is(button,a),.clash .duel-controls button{display:grid;align-items:center;min-height:34px;padding:5px 10px;font:900 clamp(10px,.73vw,15px) Arial}
+.clash .duel-controls{top:2.8%;right:calc(2vw + 46px);left:auto;transform:none}
+.clash-title{position:absolute;top:3%;left:50%;transform:translateX(-50%) skew(-12deg);text-transform:uppercase;font:1000 clamp(13px,1.25vw,27px) Arial;letter-spacing:.06em;white-space:nowrap;background:#140b18;padding:5px 20px;box-shadow:-6px 0 var(--cut),6px 0 var(--ice)}
+.clash .seam{position:absolute;left:var(--split);top:0;bottom:0;width:4px;mask:none;transform:translateX(-50%);background:#fff9ce;box-shadow:-3px 0 0 #cb1039,3px 0 0 #0fbdea,0 0 22px #ffd038;overflow:visible}
+.clash .seam i{position:absolute;top:46%;left:50%;transform:translate(-50%,-50%) rotate(-12deg);background:#160712;color:var(--gold);font:italic 1000 clamp(19px,2.6vw,55px) Arial;padding:.15em .38em;border:2px solid;box-shadow:-6px 4px var(--cut),6px -4px var(--ice)}
+.clash-sides{position:absolute;top:11%;left:var(--pad);right:var(--pad);display:flex;justify-content:space-between;pointer-events:none}
+.clash .clash-sides button{pointer-events:auto;--side:var(--cut);display:flex;text-align:left;align-items:center;padding:0;gap:12px;width:min(31vw,480px);background:linear-gradient(100deg,#160a17 65%,#160a17ab);height:clamp(48px,7vh,86px);border:0;border-bottom:3px solid var(--side);transform:skew(-10deg);position:relative;color:white;opacity:1}
+.clash .clash-sides button:last-child{--side:var(--ice);flex-direction:row-reverse;text-align:right}
+.clash-sides button b{background:var(--side);font:1000 clamp(22px,2.6vw,54px) Arial;color:#160914;text-shadow:none;display:grid;place-items:center;height:100%;min-width:1.8em;animation:score-hit .23s ease-out}
+.clash-sides span{min-width:0;max-width:70%}
+.clash-sides small{display:block;color:var(--side);font:900 clamp(9px,.72vw,14px) Arial;letter-spacing:.09em}
+.clash-sides strong,.clash-sides em{display:block;font:1000 clamp(12px,1.42vw,26px) Arial;white-space:nowrap;text-overflow:ellipsis;overflow:hidden}
+.clash-sides em{position:absolute;top:110%;width:100%;text-transform:none;font:700 clamp(11px,.88vw,17px) Arial;text-shadow:0 2px 4px black,0 0 7px black}
+.clash .clash-sides button:is([aria-pressed=true],:enabled:hover){box-shadow:0 0 0 2px var(--gold),0 0 24px #ffad2966;color:white}
+.clash-dock{position:absolute;bottom:6%;left:50%;transform:translateX(-50%);display:flex;gap:6px;justify-content:center;align-items:center;background:#140b17ea;padding:6px;border-bottom:2px solid var(--gold);white-space:nowrap}
+.clash-dock>small,.clash-dock form small{position:absolute;top:108%;left:50%;transform:translateX(-50%);font:700 12px Arial;color:white;text-shadow:0 1px 5px black}
+.clash-dock>small{top:auto;bottom:113%;color:var(--gold)}
+.clash-dock form{display:flex;width:min(520px,85vw)}
+.clash-dock input{min-width:0;flex:1;background:#130d19;color:white;border:1px solid #ffda6555;padding:10px;font:16px Arial}
+.clash-dock form button{background:var(--gold);color:#201420;text-shadow:none}
+.clash-dock .hud-faces{position:absolute;bottom:115%;width:min(80vw,680px);right:auto;left:50%;transform:translateX(-50%);background:#120914db}
+.clash-dock .clash-mic{display:flex;align-items:center;gap:6px}
+.clash-dock .clash-mic[aria-pressed=true]{background:#00644b;color:white;border-color:#62efc4}
+.clash-dock .clash-mic[data-talking=true]{box-shadow:0 0 16px #5fffb680}
+.clash-line{position:absolute;bottom:24%;left:50%;transform:translateX(-50%) rotate(-3deg);width:max-content;max-width:76%;text-align:center;background:#110a17d9;padding:.3em .8em;box-shadow:-7px 0 var(--gold);font:italic 1000 clamp(17px,2.1vw,44px)/1.12 Arial;overflow-wrap:anywhere;pointer-events:none;animation:cut-in .32s ease-out both}
+.clash-line small{display:block;text-transform:uppercase;color:var(--gold);font:900 .52em Arial;letter-spacing:.1em;margin-bottom:.22em}
+.clash-intro{position:absolute;left:0;right:0;top:38%;padding:.1em 0;font:italic 1000 8vw Arial;text-transform:uppercase;text-align:center;background:linear-gradient(100deg,#bc002f,#190c18 40% 60%,#006ed3);color:white;letter-spacing:-.04em;text-shadow:4px 5px #140411;border-block:4px solid #ffe081;pointer-events:none;animation:clash-in 1.15s both}
+@keyframes clash-in{0%{transform:translateX(-110%) rotate(-5deg)}18%,76%{transform:rotate(-5deg)}100%{transform:translateX(110%) rotate(-5deg)}}
+@keyframes rush{from{transform:scale(1.65)}to{opacity:0}}
+@keyframes score-hit{from{transform:scale(1.36);filter:brightness(2)}}
+@keyframes cut-in{from{clip-path:inset(0 100% 0 0)}to{clip-path:inset(0)}}
+.tribunal-app[data-still=true] .clash :is(.clash-line,b){animation:none}
+.tribunal-app[data-still=true] .clash .clash-intro,.tribunal-app[data-still=true] .clash:after{display:none}
+@media(max-width:800px),(max-height:540px){
+ .clash-title{display:none}.clash .clash-sides button{width:44vw;gap:6px}.clash-sides{top:max(55px,10%)}.clash .stage-tools a{display:none}
+ .clash-dock{bottom:max(24px,5%)}.clash-line{max-height:28vh;overflow:auto;font-size:15px}.clash .clash-mic,.clash-dock button{font-size:10px;padding:8px}
+}
+@media(prefers-reduced-motion:reduce){.clash .clash-intro,.clash:after{display:none}.clash :is(.clash-line,b){animation:none}}
+
+.clash article>img{grid-row:1/-1}
+.clash .clash-claim{position:absolute;top:53%;left:50%;width:max-content;max-width:min(76%,860px);transform:translate(-50%,-50%) rotate(2deg);background:#130a18e8;border:0;border-block:2px solid #ffda65;box-shadow:0 5px 22px #13051082;white-space:normal;opacity:1;padding:.45em 1em;font:italic 1000 clamp(18px,2vw,44px)/1.1 Arial;text-transform:none;overflow-wrap:anywhere;touch-action:none;animation:cut-in .2s ease-out both}
+.clash-claim small,.clash-claim em{display:block;text-transform:uppercase;font:900 clamp(10px,.76vw,16px) Arial;letter-spacing:.08em;margin:.3em}
+.clash-claim small{color:#ffd881}
+.clash .clash-claim:enabled:hover small{color:#6f0b18}
+.clash .clash-claim.sliced{animation:shatter .55s ease-in both;pointer-events:none}
+.clash-claim.sliced:after{content:"";position:absolute;left:-20%;right:-20%;height:5px;top:50%;transform:rotate(-9deg);background:white;box-shadow:0 0 8px #f12,0 0 24px #f12;animation:cut-in .16s ease-out}
+@keyframes shatter{30%{filter:brightness(2);transform:translate(-50%,-50%) rotate(-2deg)}100%{opacity:0;transform:translate(-50%,-30%) scale(1.18)}}
+.clash-dock .clash-write{width:min(32vw,460px)}
+.clash-dock:has(.clash-write) .hud-faces{max-height:20vh}
+@media(max-width:740px){.clash-dock:has(.clash-write){flex-wrap:wrap;width:94%}.clash-dock .clash-write{order:3;width:100%}.clash-claim+ .clash-line{bottom:29%;font-size:13px}.clash .clash-claim{font-size:16px}.clash-dock form input{padding:5px}}
+@media(max-height:520px){.clash .clash-claim{font-size:14px;top:48%;width:74%}.clash .clash-line{bottom:22%;font-size:12px;max-height:14vh}.clash-dock:has(.clash-write){width:auto;flex-wrap:nowrap}.clash-dock .clash-write{width:34vw}}
+.tribunal-app[data-still=true] .clash .clash-claim{animation:none}
+.tribunal-app[data-still=true] .clash .sliced{display:none}
+@media(prefers-reduced-motion:reduce){.clash .clash-claim{animation:none}.clash .sliced{display:none}}

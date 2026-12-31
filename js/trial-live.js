@@ -92,6 +92,9 @@ export function useCourt({spectator,user,seats,campaign,session,campaignId,sessi
   function react(kind,target){
     if(spectator || seats.find(p=>p.id===target)?.memorial)return;
     const actor=selectedCard?.id;
+    const other=seats.find(p=>p.id===target);
+    if(kind==="duel" && (!other?.ownerUid || other.ownerUid===uid || selectedCard?.ownerUid!==uid))
+      return setError("Desafie uma ficha viva de outro jogador.");
     if(!actor)return setError("Escolha sua ficha antes de agir.");
     if(!target || actor===target)return setError("Selecione outro personagem nos pontos abaixo do nome.");
     return perform(()=>runTransaction(db,async tx=>{
@@ -122,6 +125,11 @@ export function useCourt({spectator,user,seats,campaign,session,campaignId,sessi
     }));
   }
   const key=duel?stage.at.toMillis():stage?.round||"initial";
-  const entries=Object.values(players).filter(p=>(p.key?.toMillis?.()??p.key)===key);
-  return {affirm,confirmations,spectator,roster,readyCount,canStart,inRoster,stage,phase,duel,react,participate,finish,choice:(players[uid]?.key?.toMillis?.()??players[uid]?.key)===key?players[uid].choice:"",count:c=>entries.filter(p=>p.choice===c).length};
+  const entries=Object.entries(players).flatMap(([owner,p])=>{
+    if((p.key?.toMillis?.()??p.key)!==key)return [];
+    const card=seats.find(s=>s.id===p.characterId && s.ownerUid===owner && !s.memorial);
+    if(!card || seats.some(s=>s.ownerUid===owner && [stage?.actor,stage?.target].includes(s.id)))return [];
+    return [{...p,name:card.name||card.player}];
+  });
+  return {entries,affirm,confirmations,spectator,roster,readyCount,canStart,inRoster,stage,phase,duel,react,participate,finish,choice:(players[uid]?.key?.toMillis?.()??players[uid]?.key)===key?players[uid].choice:"",count:c=>entries.filter(p=>p.choice===c).length};
 }

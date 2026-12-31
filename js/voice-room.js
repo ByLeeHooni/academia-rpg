@@ -5,7 +5,7 @@ export function joinVoice(room, notify) {
   const ctx = new AudioContext(),
     output = ctx.createMediaStreamDestination(),
     peers = new Map();
-  let socket,
+  let duel, socket,
     closed = false,
     ready = false,
     attempt = 0,
@@ -27,7 +27,7 @@ export function joinVoice(room, notify) {
   }
   function transmit({ data }) {
     if (!ready || !peers.size || socket.bufferedAmount > 16000) return;
-    send({ voice: btoa(String.fromCharCode(...new Uint8Array(data.buffer))) });
+    send({ duel, voice: btoa(String.fromCharCode(...new Uint8Array(data.buffer))) });
   }
   async function startFrames() {
     await ctx.audioWorklet.addModule(
@@ -161,6 +161,7 @@ export function joinVoice(room, notify) {
     output,
     close,
     resume,
+    setDuel: id=>{duel=id},
     prepare: () => (starting ??= startFrames()),
     get ready() {
       return ready;

@@ -5,7 +5,7 @@ export function speakerFor(seats, presence, session, now) {
   const turn = session.currentSpeakerId ?? session.currentSpeakerUid;
   const manual = Math.max(millis(session.debateOpenedAt), millis(session.speakerSetAt));
   let latest = { at: manual, id: turn }, interrupt = null;
-  const msg = session.messages?.findLast(m=>m.channel!=="chat");
+  const msg = session.messages?.findLast(m=>!m.channel);
   if (msg?.createdAt > latest.at)
     latest = { at: msg.createdAt, id: msg.characterId || msg.uid };
   const queue = [];
@@ -36,7 +36,7 @@ export function speakerFor(seats, presence, session, now) {
     requests:queue.map(q=>q.id)
   };
 }
-import {microphone,disposeMic} from "./voice-audio.js?v=floor1";
+import {microphone,disposeMic} from "./voice-audio.js?v=clash1";
 export function VoiceControls({ publish, locked, allowed, line, audio, settings }) {
   const [mic,setMic]=useState("off"),[notice,note]=useState("");
   const job=useRef(null), latest=useRef(), blocked=useRef(false),timer=useRef();

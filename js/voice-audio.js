@@ -1,5 +1,5 @@
 import React,{useState,useEffect,useRef} from "react";
-import {joinVoice} from "./voice-room.js?v=floor1";
+import {joinVoice} from "./voice-room.js?v=clash1";
 const h=React.createElement;
 const defaults={noise:true,echo:true,auto:false,filter:true,gain:100,gate:-48,device:""};
 const presets={
@@ -92,7 +92,7 @@ export async function microphone(job,opt,fx,local,levels){
   let last=-1000,active=false,passing=false;
   // Open push-to-talk on the input event, even during a slow render frame.
   job.updateGate=()=>{
-    const pass=!!(local?active:job.manual);
+    const pass=!!(local?active:job.manual && (!job.duel || active));
     if(passing===pass)return;
     passing=pass;
     gate.gain.setTargetAtTime(pass?(local ? .52:1):0,ctx.currentTime,pass ? .004:.018);

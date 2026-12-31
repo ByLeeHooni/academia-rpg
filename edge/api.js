@@ -95,10 +95,23 @@ export class Reverie extends DurableObject {
   }
   // Authorize speech from committed room state, never a client-supplied turn.
   voiceFloor(room, now) {
-    if(this.floor?.room===room && now<this.floor.until)return this.floor.uid;
+    if(this.floor?.room===room && now<this.floor.until)return this.floor;
     const read=path=>JSON.parse([...this.sql.exec("SELECT data FROM docs WHERE path=?",path)][0]?.data||"null");
     const trial=read(room), camp=room.split("/")[1];
-    if(!trial || read(room+"/live/state")?.kind==="duel")return;
+    if(trial?.phase!=="debate")return;
+    const stage=read(room+"/live/state");
+    if(stage?.kind==="duel"){
+      const duel=stage.at?.$ms;
+      if(!Number.isSafeInteger(duel))return;
+      const owners=[stage.actor,stage.target].map(id=>{
+        if(typeof id!=="string" || id.includes("/"))return;
+        const card=read("cards/"+id);
+        if(card?.character?.camp!==camp || ["Morto","Executado"].includes(card.extra?.st))return;
+        return card.ownerUid;
+      });
+      if(!owners.every(Boolean) || owners[0]===owners[1])return;
+      return this.floor={room,duel,owners,until:now+2000};
+    }
     const start=Math.max(trial.debateOpenedAt?.$ms||0,trial.speakerSetAt?.$ms||0);
     let until=now+2000,cut=0;
     const queue=[],cards=new Map();
@@ -123,8 +136,7 @@ export class Reverie extends DurableObject {
     const hostPulse=Math.max(trial.judgePulse?.$ms||0,trial.testsEnabled!==false&&trial.testSpeaker?trial.testPulse?.$ms||0:0);
     const uid=cards.get(id) || (!id && hostPulse>=start && hostPulse>now-24000 && read("campaigns/"+camp)?.ownerUid);
     if(!id)until=Math.min(until,hostPulse+24000);
-    this.floor={room,uid,until};
-    return uid;
+    return this.floor={room,owners:[uid],until};
   }
   signal(ws,state,msg) {
     if(msg.length>16000)return ws.close(1009);
@@ -150,7 +162,8 @@ export class Reverie extends DurableObject {
     if(!state.windowAt||now-state.windowAt>=1000){state.windowAt=now;state.n=0}
     if(++state.n>20)return;
     ws.serializeAttachment(state);
-    if(this.voiceFloor(state.room,now)!==state.uid)return;
+    const floor=this.voiceFloor(state.room,now);
+    if(!floor || floor.duel!==packet.duel || !floor.owners.includes(state.uid))return;
     const frame=JSON.stringify({from:state.peer,voice:packet.voice});
     this.voicePeers(ws,state,peer=>peer.send(frame));
   }

@@ -14,7 +14,7 @@ for(const action of ["rolla","rollsk"]){
  const bonus=action==="rollsk"?3:0;
  for(const [v,random,rolls,base,tag] of [
    [1,[.11],[3],3,""],[0,[.99,.05],[20,2],2,"MENOR"],[-1,[0,.9],[1,19],1,"MENOR"],
-   [3,[0,.4,.999],[1,9,20],20,"20 NATURAL"],["2",[.12,.37],[3,8],8,""]
+   [3,[0,.4,.999],[1,9,20],20,"20 NATURAL"],[1,[.2],[5],5,""],["2",[.12,.37],[3,8],8,""]
  ]){
    sequence=[...random];c.attrs[0].v=v;
    vm.runInContext('ACT.'+action+'({ci:"0",i:"0"})',ctx);

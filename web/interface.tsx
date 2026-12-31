@@ -475,14 +475,12 @@ function Sheet({
                   <>
                     <input
                       data-p={prefix + "attrs." + i + ".v"}
-                      data-r="1"
                       type="number"
                       defaultValue={a.v}
                     />
                     <input
                       className="n"
                       data-p={prefix + "attrs." + i + ".n"}
-                      data-r="1"
                       defaultValue={a.n}
                     />
                   </>

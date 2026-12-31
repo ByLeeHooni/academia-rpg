@@ -33,7 +33,7 @@ function InterruptCut({activeVoice,voiceTurn,presence,interruptPortrait}){
         const img=e.currentTarget,{x,y,w,h}=portraitCrop(img);
         if(w>0&&h>0)Object.assign(img.style,{width:100/w+"%",height:100/h+"%",left:-100*x/w+"%",top:-100*y/h+"%"});
       }})),
-      h("img",{className:"interrupt-letters",src:"assets/duel/errado.svg?v=ink2",alt:"Isso está errado!"})));
+      h("img",{className:"interrupt-letters",src:"assets/duel/counter.svg",alt:"Counter! Interrupção"})));
 }
 
 function Affirmations({court,seats,portrait,session}){

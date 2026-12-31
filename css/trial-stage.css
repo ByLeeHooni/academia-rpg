@@ -118,6 +118,7 @@
 @media(prefers-reduced-motion:reduce){.clash .clash-intro,.clash:after{display:none}.clash :is(.clash-line,b){animation:none}}
 
 .clash article>img{grid-row:1/-1}
+@font-face{font-family:TrialCaption;src:url(../assets/fonts/lato/Lato-Bold.ttf) format("truetype");font-weight:700;font-display:swap}
 @font-face{font-family:TrialCut;src:url(../assets/fonts/barlow/BarlowCondensed-ExtraBoldItalic.ttf) format("truetype");font-display:swap}
 .mic-info{position:absolute;bottom:100%;right:2%;max-width:95%;padding:5px 10px;background:#130911ed;color:#ffdf91;font:600 clamp(10px,1vw,15px)/1.25 Arial;text-transform:none;white-space:normal}
 .clash .clash-dock button{font-size:clamp(15px,1.1vw,22px)}
@@ -183,10 +184,10 @@
 .clash .clash-dock form button:enabled:hover{background:white}
 .clash .clash-dock form button:disabled{opacity:.78}
 .clash-lines{position:absolute;inset:0;pointer-events:none;overflow:hidden;z-index:3}
-.clash-lines .clash-line{position:absolute;left:0;top:calc(57% + var(--lane) * 7%);width:max-content;white-space:nowrap;display:flex;align-items:center;gap:.3em;animation:duel-flow var(--fly) linear var(--wait) both;font:normal clamp(25px,3.6vw,78px)/1 TrialCut;letter-spacing:.012em;color:#fffbed;paint-order:stroke fill;-webkit-text-stroke:.13em #0d0711;filter:drop-shadow(.05em .07em 0 #100915) drop-shadow(0 0 5px #0009)}
+.clash-lines .clash-line{position:absolute;left:0;top:calc(57% + var(--lane) * 7%);width:max-content;white-space:nowrap;display:flex;align-items:center;gap:.3em;animation:duel-flow var(--fly) linear var(--wait) both;font:700 clamp(20px,min(2.76vw,4.96vh),66px)/1.14 TrialCaption,sans-serif;color:#fff;letter-spacing:.028em;-webkit-text-stroke:.015em currentColor;text-shadow:0 1px 3px #100915aa,0 0 5px #10091588}
 .clash-line:nth-child(even){color:white}
 
-@keyframes duel-flow{from{transform:translate(101vw,-50%) rotate(-2deg)}to{transform:translate(-102%,-50%) rotate(-2deg)}}
+@keyframes duel-flow{from{transform:translate(101vw,-50%)}to{transform:translate(-102%,-50%)}}
 .clash[data-intro=true] .clash-vs,.clash[data-intro=true] .clash-sides{visibility:hidden}
 @media(max-width:940px){.clash .stage-tools a{display:none}.clash-sides{width:70%}}
 @media(max-width:760px){.clash{--rail:63px;--board:52px}.clash-sides{width:97%}.clash .stage-tools{display:flex}.clash .clash-sides button{padding-left:4%}.clash .clash-sides button:last-child{padding-right:4%}.clash-sides b{font-size:30px}.clash-dock form small{font-size:11px}.clash .clash-dock form button{font-size:16px}}

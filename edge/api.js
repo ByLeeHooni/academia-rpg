@@ -264,14 +264,21 @@ export class Reverie extends DurableObject {
         keys.push("campaigns/" + id, "campaigns/" + id + "/tribunals/" + room);
       if (base === "cards" && sub) keys.push("cards/" + id);
       loadKeys(keys, false);
-      if (base === "cards")
+      if (base === "cards" || base === "bondRewards")
         load(
           this.sql.exec(
             "SELECT path,json_remove(data,'$.cover') data FROM docs WHERE parent='campaigns'",
           ),
           false,
         );
-      load(
+      // Project only friendship rewards. Never load a full card for the public directory.
+      if (path === "bondRewards" && list) {
+        load(this.sql.exec(`SELECT 'bondRewards/' || substr(path,7) AS path, version,
+          json_object('camp',json_extract(data,'$.character.camp'),
+                      'rewards',json_extract(data,'$.extra.rewards')) AS data
+          FROM docs WHERE parent='cards' AND json_type(data,'$.extra.rewards')='array'
+          AND json_array_length(data,'$.extra.rewards')>0`));
+      } else load(
         this.sql.exec(
           list
             ? "SELECT * FROM docs WHERE parent=?"
@@ -373,6 +380,7 @@ export class Reverie extends DurableObject {
       const roots = new Set(changes.map((c) => c.root));
       if (changes.some(c => c.root === "cards" && docs[c.path]?.extra?.st !== c.data?.extra?.st))
         roots.add("pub");
+      if (roots.has("cards") || roots.has("campaigns")) roots.add("bondRewards");
       this.broadcast([...roots]);
     }
     return Response.json([]);

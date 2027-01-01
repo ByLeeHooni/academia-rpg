@@ -193,6 +193,8 @@ impl Access<'_> {
             ["users" | "campaignJoinClaims", id] => *id == u,
             ["users", id, "private", _] => *id == u || self.gm,
             ["profiles" | "handles" | "campaignInvites", _] => !list,
+            ["bondRewards", _] => list && data["camp"].as_str()
+                .is_some_and(|camp| !camp.is_empty() && !camp.contains('/') && self.member(camp)),
             ["pub" | "shared", _] => true,
             ["gm", _] => self.gm,
             ["pend" | "log", _] => self.gm || data["uid"] == u,

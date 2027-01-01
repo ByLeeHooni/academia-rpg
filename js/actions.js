@@ -39,6 +39,16 @@ function rollAttribute(ci, index, skillTest=false){
 const ACT={
 rolla:e=>rollAttribute(e.ci,e.i),
 lf:e=>{lf=e.k;render()},
+askbond:e=>{
+  const c=S.chars[e.ci],b=c?.bonds?.[e.bi],f=b&&card(b.id),lv=Number(e.lv);
+  if(!b||!f||!ownsCard(c)||!c.camp||c.camp!==f.camp||b.hearts<lv||
+    !f.rewards?.some(r=>+r.hearts===lv)||b.lv?.[lv]==="ok"||
+    S.pend.some(q=>q.cid===c.id&&q.fid===f.id&&+q.lv===lv))return;
+  b.lv=b.lv||{};
+  b.lv[lv]="pending";
+  S.pend.push({id:uid(),cid:c.id,uid:AC.uid,fid:f.id,lv});
+  render();
+},
 hstep:e=>{const c=S.chars[e.ci],b=c.bonds[e.bi];b.hearts=Math.max(0,Math.min(HM,b.hearts+ +e.d));hchk(c,b);pendToasts();render()},
 pok:e=>{const q=S.pend.find(x=>x.id===e.pid);if(!q)return;S.pend=S.pend.filter(x=>x!==q);const c=card(q.cid),b=(c.bonds||[]).find(x=>x.id===q.fid),f=card(q.fid);if(b){b.lv=b.lv||{};b.lv[q.lv]="ok"}lg(S.chars.indexOf(c),"amizade","ok:"+q.lv,`liberou as habilidades de ${q.lv} ♥ (vínculo com ${f.name})`,"liberou habilidades de amizade",q.lv+" ♥");pendToasts();render()},
 pno:e=>{const q=S.pend.find(x=>x.id===e.pid);if(!q)return;S.pend=S.pend.filter(x=>x!==q);const c=card(q.cid),b=(c.bonds||[]).find(x=>x.id===q.fid),f=card(q.fid);if(b){b.lv=b.lv||{};b.lv[q.lv]="no"}lg(S.chars.indexOf(c),"amizade","no:"+q.lv,`recusou as habilidades de ${q.lv} ♥ (vínculo com ${f.name})`,"recusou habilidades de amizade",q.lv+" ♥");pendToasts();render()},
@@ -48,7 +58,7 @@ fxdel:e=>{getP(e.p).splice(+e.j,1);render()},
 addbond:e=>{const id=$("#fr")?.value;if(!id)return;const c=S.chars[e.ci],f=card(id);if(!c.camp||!f||f.camp!==c.camp)return;(c.bonds=c.bonds||[]).push({id,hearts:0,claimed:[]});render()},
 heart:e=>{const c=S.chars[e.ci],b=c.bonds[e.bi],n=+e.n;b.hearts=b.hearts===n?n-1:n;if(b.hearts===n)pulse=`[data-a=heart][data-ci="${e.ci}"][data-bi="${e.bi}"][data-n="${n}"]`;hchk(c,b);pendToasts();render()},
 rmbond:e=>{const b=S.chars[e.ci].bonds;if(isM()||!b[e.bi].hearts){b.splice(e.bi,1);render()}},
-claim:e=>{const c=S.chars[e.ci],b=c.bonds[e.bi],f=card(b.id),r=(f.rewards||[]).find(x=>x.id===e.rid);if(!can(c)||!r)return;b.claimed=b.claimed||[];if((f.rewards||[]).some(x=>+x.hearts===+r.hearts&&b.claimed.includes(x.id))||b.hearts<r.hearts||(b.lv||{})[r.hearts]!=="ok")return;b.claimed.push(r.id);const src="rw:"+f.id+":"+r.id;(c.powers=c.powers||[]).push({id:uid(),name:r.name,cat:"Amizade",desc:`${r.desc||""}\n(Vínculo com ${f.name}, ${r.hearts} ♥)`,src});fxApply(c,src,r.effs);toast(r.name,"Habilidade escolhida"+(fxT(r.effs)?" · "+fxT(r.effs):""),null,0,null,"♥","NOVA");render()},
+claim:e=>{const c=S.chars[e.ci],b=c.bonds[e.bi],f=card(b.id),r=(f.rewards||[]).find(x=>x.id===e.rid);if(!can(c)||!r)return;b.claimed=b.claimed||[];if((f.rewards||[]).some(x=>+x.hearts===+r.hearts&&b.claimed.includes(x.id))||b.hearts<r.hearts||(b.lv||{})[r.hearts]!=="ok")return;b.claimed.push(r.id);const src="rw:"+f.id+":"+r.id;(c.powers??=[]).push({id:uid(),name:r.name,cat:"Amizade",desc:`${r.desc||""}\n(Vínculo com ${f.name}, ${r.hearts} ♥)`,src});fxApply(c,src,r.effs);toast(r.name,"Habilidade escolhida"+(fxT(r.effs)?" · "+fxT(r.effs):""),null,0,null,"♥","NOVA");render()},
 aed:()=>{aed=!aed;render()},trn:e=>{S.chars[e.ci].skills[e.i].t=+e.v;pulse=`[data-a=trn][data-ci="${e.ci}"][data-i="${e.i}"][data-v="${e.v}"]`;render()},
 lt:e=>{lt=e.k;render()},open:e=>{if(e.k==="ult"&&!isM())return;mod={k:e.k,ci:e.ci,cat:"",q:""};render()},close:()=>{mod=null;render()},mcat:e=>{mod.cat=e.v;render()},
 mtake:e=>{const o=S.lib[mod.k].find(x=>x.id===e.id);if(o&&mod.k==="ult"){if(!isM())return;const c=S.chars[mod.ci];fxRevoke(c,"ult");c.talent=o.name;c.talentDesc=o.desc||"";c.talentId=o.id;fxApply(c,"ult",o.effs);mod=null}else if(o)arr(mod.ci,mod.k).push({...o,id:uid()});render()},

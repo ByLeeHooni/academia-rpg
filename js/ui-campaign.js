@@ -1,7 +1,7 @@
 /* Interface da campanha: avisos do Mestre, log agrupado e abas da campanha. */
 function pendToasts(){let box=$("#toasts");if(!box){box=document.createElement("div");box.id="toasts";document.body.append(box)}
  box.querySelectorAll(".toast[data-pid]").forEach(el=>{if(!isM()||!S.pend.some(q=>q.id===el.dataset.pid))el.remove()});if(!isM())return;
- S.pend.slice().forEach(q=>{if(box.querySelector(`[data-pid="${q.id}"]`))return;const c=card(q.cid),f=card(q.fid),rs=f?(f.rewards||[]).filter(x=>+x.hearts===+q.lv):[];if(!c||!f||!rs.length){S.pend=S.pend.filter(x=>x!==q);return}
+ S.pend.slice().forEach(q=>{if(box.querySelector(`[data-pid="${q.id}"]`))return;const c=card(q.cid),f=card(q.fid),rs=f?(f.rewards||[]).filter(x=>+x.hearts===+q.lv):[];if(!c||!f||!rs.length||!campaignAccess(c)||c.camp!==f.camp||!(c.bonds||[]).some(b=>b.id===q.fid&&b.hearts>=q.lv))return;
   const el=document.createElement("div");el.className="toast pend";el.dataset.pid=q.id;
   el.innerHTML=`<div class="hx"><span>♥</span></div><div class="tb"><div class="tt">${esc(c.player||c.name)}<em>${q.lv} ♥</em></div><div class="ts">${esc(c.name)} atingiu ${q.lv} corações com ${esc(f.name)}. ${rs.length>1?"Opções (escolhe uma): ":"Habilidade: "}${rs.map(r=>"“"+esc(r.name||"sem nome")+"”").join(" ou ")}.</div><div class="row" style="margin-top:8px;flex-wrap:nowrap"><button class="btn" data-a="pok" data-pid="${q.id}">Liberar habilidade</button><button data-a="pno" data-pid="${q.id}">Recusar</button></div></div>`;box.append(el)})}
 const logRow=e=>{const f=t=>new Date(t).toLocaleString("pt-BR",{day:"2-digit",month:"2-digit",hour:"2-digit",minute:"2-digit"}),g=e.n>1,num=e.vals.every(v=>typeof v==="number"),sum=e.vals.reduce((a,b)=>num?a+b:0,0),dl=e.type==="vida"||e.type==="dano";

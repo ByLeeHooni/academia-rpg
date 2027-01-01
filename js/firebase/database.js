@@ -177,8 +177,22 @@ export async function startSync(user, gm) {
     if (!snap.exists()) { if (gm && !Object.keys(S.lib).length) S.lib = a.libSeed(); return; }
     const d = snap.data(); S.lib = Object.assign({ powers: [], rit: [], inv: [], ult: [] }, d.lib || {});
   }));
+  // The directory and the campaign-only projection can arrive in either order.
+  const rewards=new Map();
+  function linkRewards(id){
+    const entry=S.pub[id],source=rewards.get(id);
+    if(entry)entry.rewards=source && source.camp===entry.camp ? source.rewards : [];
+  }
+  ps.push(on(collection(db,"bondRewards"),"bondRewards",snap=>{
+    for(const change of snap.docChanges()){
+      const id=change.doc.id;
+      if(change.type==="removed")rewards.delete(id);
+      else rewards.set(id,change.doc.data());
+      linkRewards(id);
+    }
+  }));
   ps.push(on(collection(db, "pub"), "pub", snap => snap.docChanges().forEach(ch => {
-    if (ch.type === "removed") delete S.pub[ch.doc.id]; else S.pub[ch.doc.id] = cardFromPub(ch.doc.id, ch.doc.data());
+    if (ch.type === "removed") delete S.pub[ch.doc.id]; else { S.pub[ch.doc.id] = cardFromPub(ch.doc.id, ch.doc.data()); linkRewards(ch.doc.id); }
   })));
   if (gm) ps.push(on(doc(db, "gm", "data"), "gmd", snap => {
     if (!snap.exists()) return;

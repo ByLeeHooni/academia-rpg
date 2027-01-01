@@ -151,7 +151,7 @@ async fn read(
         _ => {}
     }
     let mut docs = Docs::new();
-    for row in tx.query("SELECT path, data - 'avatar' - 'cover' - 'messages' FROM documents WHERE path=ANY($1) OR ($2 AND parent='campaigns')", &[&keys, &(parts[0]=="cards"||q.path=="campaigns")]).await.map_err(internal)? {
+    for row in tx.query("SELECT path, data - 'avatar' - 'cover' - 'messages' FROM documents WHERE path=ANY($1) OR ($2 AND parent='campaigns')", &[&keys, &(parts[0]=="cards"||q.path=="campaigns"||q.path=="bondRewards")]).await.map_err(internal)? {
        docs.insert(row.get(0),row.get(1));
     }
     let access = Access {
@@ -161,7 +161,13 @@ async fn read(
     };
     let rows = tx
         .query(
-            if q.list {
+            if q.list && q.path == "bondRewards" {
+                "SELECT $1::text || '/' || substr(path,7), jsonb_build_object(
+                    'camp', data #>> '{character,camp}', 'rewards', data #> '{extra,rewards}'
+                 ), version, NULL::text FROM documents WHERE parent='cards'
+                 AND jsonb_typeof(data #> '{extra,rewards}')='array'
+                 AND data #> '{extra,rewards}' <> '[]'::jsonb ORDER BY path"
+            } else if q.list {
                 "SELECT path,data,version,sprite FROM documents WHERE parent=$1 ORDER BY path"
             } else {
                 "SELECT path,data,version,sprite FROM documents WHERE path=$1"
@@ -341,6 +347,9 @@ async fn commit(
         roots.insert(root(&p));
     }
     tx.commit().await.map_err(internal)?;
+    if roots.contains("cards") || roots.contains("campaigns") {
+        roots.insert("bondRewards".to_owned());
+    }
     if !roots.is_empty() {
         let _ = s.events.send(roots.into_iter().collect());
     }
